@@ -185,6 +185,7 @@
       :ranking="ranking"
       :complete="game.isGameComplete"
       :net="isNet"
+      :date="game.startedAt"
       @close="shareOpen = false"
     />
   </div>

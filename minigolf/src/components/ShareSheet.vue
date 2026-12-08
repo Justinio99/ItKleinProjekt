@@ -75,7 +75,7 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { track } from '../lib/analytics'
 
@@ -84,6 +84,13 @@ const props = defineProps({
   complete: { type: Boolean, default: true },
   /** True when the ranking shows Netto scores (handicap mode). */
   net: { type: Boolean, default: false },
+  /** ISO timestamp when the game was started (null for older saved games -> today). */
+  date: { type: String, default: null },
+})
+
+const gameDate = computed(() => {
+  const d = props.date ? new Date(props.date) : null
+  return d && !Number.isNaN(d.getTime()) ? d : new Date()
 })
 const emit = defineEmits(['close'])
 
@@ -124,13 +131,14 @@ async function render() {
       complete: props.complete,
       showAces: showAces.value,
       net: props.net,
+      date: gameDate.value,
     })
     const b = await lib.canvasToBlob(canvas)
     if (token !== renderToken) return
     if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
     blob.value = b
     previewUrl.value = URL.createObjectURL(b)
-    const file = new File([b], lib.shareFileName(format.value), { type: 'image/png' })
+    const file = new File([b], lib.shareFileName(format.value, gameDate.value), { type: 'image/png' })
     nativeShare.value = lib.canShareFiles(file)
   } catch (err) {
     if (token === renderToken) error.value = 'Das Bild konnte nicht erstellt werden.'
@@ -156,14 +164,14 @@ function triggerDownload(file) {
 
 function download() {
   if (!blob.value || !lib) return
-  triggerDownload(new File([blob.value], lib.shareFileName(format.value), { type: 'image/png' }))
+  triggerDownload(new File([blob.value], lib.shareFileName(format.value, gameDate.value), { type: 'image/png' }))
   status.value = 'Bild gespeichert.'
   track('share_result', { method: 'download' })
 }
 
 async function share() {
   if (!blob.value || !lib) return
-  const file = new File([blob.value], lib.shareFileName(format.value), { type: 'image/png' })
+  const file = new File([blob.value], lib.shareFileName(format.value, gameDate.value), { type: 'image/png' })
   try {
     await navigator.share({ files: [file], title: 'Minigolf Bern-Waldau – Rangliste' })
     status.value = 'Geteilt.'

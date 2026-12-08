@@ -16,7 +16,7 @@ function load() {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const data = JSON.parse(raw)
-      if (data && Array.isArray(data.players)) return data
+      if (data && Array.isArray(data.players)) return { ...data, startedAt: validIso(data.startedAt) }
     }
     // Migrate a game saved by the old app, if there is one.
     const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null')
@@ -29,12 +29,17 @@ function load() {
           played: emptyPlayed().map((_, h) => Boolean(u.track?.[h]?.played)),
         })),
         currentHole: 1,
+        startedAt: null, // unknown for games migrated from the old app
       }
     }
   } catch {
     /* corrupt storage: start fresh */
   }
-  return { players: [], currentHole: 1 }
+  return { players: [], currentHole: 1, startedAt: null }
+}
+
+function validIso(v) {
+  return typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null
 }
 
 export function playerTotal(player, upToHole = HOLE_COUNT) {
@@ -93,7 +98,7 @@ export const useGameStore = defineStore('game', {
       try {
         localStorage.setItem(
           STORAGE_KEY,
-          JSON.stringify({ players: this.players, currentHole: this.currentHole }),
+          JSON.stringify({ players: this.players, currentHole: this.currentHole, startedAt: this.startedAt }),
         )
       } catch {
         /* storage unavailable (private mode) */
@@ -114,6 +119,7 @@ export const useGameStore = defineStore('game', {
         }
       })
       this.currentHole = 1
+      this.startedAt = new Date().toISOString()
       try {
         localStorage.removeItem(LEGACY_KEY)
       } catch {
@@ -124,6 +130,7 @@ export const useGameStore = defineStore('game', {
     resetGame() {
       this.players = []
       this.currentHole = 1
+      this.startedAt = null
       try {
         localStorage.removeItem(STORAGE_KEY)
         localStorage.removeItem(LEGACY_KEY)
