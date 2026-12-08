@@ -61,6 +61,13 @@ const routes = [
     meta: { can: 'tournament.view' },
   },
   {
+    // Live leaderboard + big-screen mode (needs a login: reads need isAccount() in the rules)
+    path: '/turniere/:id/live',
+    name: 'turnier-live',
+    component: () => import('../views/TournamentLiveView.vue'),
+    meta: { can: 'tournament.view' },
+  },
+  {
     path: '/turniere/:id/bearbeiten',
     name: 'turnier-bearbeiten',
     component: () => import('../views/TournamentEditView.vue'),
