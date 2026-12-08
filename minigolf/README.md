@@ -82,11 +82,10 @@ Statistik › Bahnen), Info-Button (i) bei jeder Bahn im Spiel, Admin-Seite `/ad
   (nur für eingeloggte Mitglieder, nur wenn mind. 3 Mitglieder zur Bahn beitragen). Dafür schreibt jedes Mitglied mit
   Klub-Rangliste zusätzlich `holeN` (wie oft gespielt) und `holeAces` (Asse) je Bahn – reine Zähler. Ältere Dokumente
   ohne diese Felder werden nach Rundenzahl gewichtet („ungefähr“).
-- **Fotos:** liegen im ZUSÄTZLICHEN Bucket `minigolf-club-bern-holes` (us-central1, Standard, Uniform bucket-level access,
-  für Firebase verknüpft). Der Standard-Bucket `minigolf-club-bern.firebasestorage.app` liegt in der EU-Multi-Region und wird
-  nicht benutzt; `storageBucket` in `firebaseApp.js` bleibt dieser Standard-Bucket. Upload (Verkleinern auf max. 1200 px,
+- **Fotos:** liegen im Bucket `minigolf-club-bern-holes` (us-central1, Standard, Uniform bucket-level access,
+  für Firebase verknüpft). Der frühere Standard-Bucket in der EU-Multi-Region wurde mit Justins OK gelöscht.
+  `storageBucket` in `firebaseApp.js` zeigt auf `minigolf-club-bern-holes`. Upload (Verkleinern auf max. 1200 px,
   WebP/JPEG) ist im Code eingeschaltet (`STORAGE_ENABLED = true` in `src/lib/holePhoto.js`).
-  `firebase.json` deployt `storage.rules` auf beide Buckets.
 - **Regeln:** `firestore.rules` (Block `holes`, `publicStats` + `holeN`/`holeAces`) und `storage.rules` – nicht ohne OK deployen.
   Tests (Emulator): `npx firebase-tools emulators:exec --only firestore,storage --config firebase.rules-test.json --project demo-minigolf "node tests/rules/holes.rules.check.mjs"`.
 
