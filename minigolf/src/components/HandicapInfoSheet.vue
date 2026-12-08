@@ -141,7 +141,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   bottom: 0;
   margin: 0 auto;
   max-width: 36rem;
-  max-height: 88dvh;
+  max-height: calc(92dvh - var(--tabbar));
+  padding-bottom: var(--tabbar);
   display: flex;
   flex-direction: column;
   border-radius: 1.75rem 1.75rem 0 0;
@@ -154,7 +155,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .bar { width: 42px; height: 5px; border-radius: 9999px; background: rgba(255, 255, 255, 0.25); }
 .body {
   overflow-y: auto;
-  padding: 0.5rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  padding: 0.5rem 1.25rem 1.25rem;
 }
 .formula {
   @apply flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-2xl bg-sun/10 ring-1 ring-sun/25 px-4 py-3 text-sm text-white/85;
