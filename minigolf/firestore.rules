@@ -1,0 +1,42 @@
+rules_version = '2';
+
+// Minigolf Bern-Waldau – proposed rules (NOT deployed from this branch).
+// Raw games stay private to their owner; only opt-in aggregates are readable by members.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // Profile (firstname, lastname, isClubMember, clubOptIn, clubDisplayName)
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+    }
+
+    // Saved rounds: playedGames/{uid}/{uid}/{gameId} – owner only.
+    match /playedGames/{uid}/{sub}/{gameId} {
+      allow read, delete: if isOwner(uid) && sub == uid;
+      allow create, update: if isOwner(uid) && sub == uid
+        && request.resource.data.userId == uid
+        && request.resource.data.caclHits is number
+        && request.resource.data.playedGame is list;
+    }
+
+    // Opt-in club leaderboard: aggregated numbers only, written by the owner.
+    match /publicStats/{uid} {
+      allow read: if signedIn();
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(
+             ['displayName', 'rounds', 'avg', 'best', 'holeAvg', 'aces', 'updatedAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 30
+        && request.resource.data.rounds is int && request.resource.data.rounds >= 0
+        && (request.resource.data.avg == null || request.resource.data.avg is number)
+        && (request.resource.data.best == null || request.resource.data.best is int)
+        && request.resource.data.holeAvg is list && request.resource.data.holeAvg.size() == 18
+        && request.resource.data.aces is int
+        && request.resource.data.updatedAt == request.time;
+    }
+  }
+}
