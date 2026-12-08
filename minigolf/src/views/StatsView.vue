@@ -5,6 +5,9 @@
       <h1 class="text-4xl font-bold">Statistik</h1>
     </header>
 
+    <!-- Handicap (all saved rounds, independent of the selected period) -->
+    <HandicapCard class="mt-5" />
+
     <div class="seg-wrap mt-5" role="tablist">
       <button
         v-for="opt in intervals"
@@ -80,6 +83,7 @@ import {
   Legend,
 } from 'chart.js'
 import AppIcon from '../components/AppIcon.vue'
+import HandicapCard from '../components/HandicapCard.vue'
 import { useAuthStore } from '../stores/auth'
 import { track } from '../lib/analytics'
 

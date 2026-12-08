@@ -4,7 +4,6 @@
       <Podium
         :ranking="podium"
         :replay-key="replayKey"
-        :decimals="podiumAvg ? 1 : 0"
         :unit="podiumAvg ? 'Ø Schläge' : ''"
       />
     </div>

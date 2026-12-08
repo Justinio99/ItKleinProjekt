@@ -40,6 +40,33 @@ statistics. Firebase Auth and Firestore are loaded lazily (separate chunks), the
   (games, average, best) and chart.
 - Local scoring works without login.
 
+## Handicap (feature/handicap) – Vorschlag
+
+The formula is a **proposal** and still has to be confirmed by the club. All parameters are in one
+object, `HANDICAP_CONFIG` in `src/lib/handicap.js`:
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `referenceScore` | 36 | Course reference (Par 2 × 18 holes) |
+| `windowSize` | 8 | Only the last 8 counted rounds are considered |
+| `bestOf` | 4 | Of those, the best (lowest) 4 are averaged |
+| `minRounds` | 3 | Fewer counted rounds → handicap is "provisorisch" |
+| `maxHandicap` / `minHandicap` | 36 / −10 | Caps |
+| `decimals` | 1 | Rounding |
+| `maxChangePerRound` | `null` | Optional limit on the change per counted round |
+
+**Handicap** = average of the best 4 of the last 8 complete 18-hole rounds − 36, rounded to 1 decimal.
+**Netto** = Brutto − Handicap.
+
+- Counted rounds: saved games in `playedGames/{uid}/{uid}` whose legacy `playedGame[0].track` has all
+  18 holes marked `played` (if there is no per-hole data, the game is assumed complete).
+- UI: handicap card with history chart and explanation sheet "So wird dein Handicap berechnet" on
+  **Statistik**; optional manual handicap per player in **Neues Spiel**; **Brutto / Netto** toggle in
+  the **Rangliste** (players without a handicap are ranked by their gross score).
+- For other features: pure functions in `src/lib/handicap.js` (`computeHandicap`, `handicapHistory`,
+  `netScore`, `rankPlayers`, …) and the composable `useHandicap()` (logged-in user's handicap, cached).
+- Nothing new is written to Firestore; manual handicaps live only in the local game state.
+
 The Firestore document layout and field names (`playedGame`, `caclHits`, `userId`, `createdAt`)
 are unchanged, so existing saved games keep showing up in the statistics.
 
@@ -53,6 +80,7 @@ npm run dev       # http://localhost:3000
 npm run build     # production build -> dist/
 npm run preview   # preview dist/
 npm run lint
+npm test      # unit tests (vitest)
 ```
 
 ## Google Analytics & consent

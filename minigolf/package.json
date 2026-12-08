@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "deploy:test": "npm run build && npx firebase-tools deploy --only hosting:test",
-    "deploy:prod": "npm run build && npx firebase-tools deploy --only hosting:prod"
+    "deploy:prod": "npm run build && npx firebase-tools deploy --only hosting:prod",
+    "test": "vitest run"
   },
   "engines": {
     "node": ">=20.19.0"
@@ -36,6 +37,7 @@
     "eslint-plugin-vue": "^10.13.0",
     "globals": "^17.15.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "vitest": "^4.1.12"
   }
 }
