@@ -10,6 +10,8 @@
       <p class="mt-2 text-sm text-white/55">Erstelle dein Club-Member-Konto.</p>
     </section>
 
+    <OfflineNote class="mt-6">Du bist offline. Ein Konto erstellen ist nur mit Internetverbindung möglich.</OfflineNote>
+
     <form class="glass mt-6 p-5 space-y-4" @submit.prevent="signUp">
       <div class="grid grid-cols-2 gap-3">
         <label class="block">
@@ -40,7 +42,7 @@
 
       <p v-if="error" class="text-sm text-[#ff8b84] font-semibold">{{ error }}</p>
       <p v-if="success" class="text-sm text-mint font-semibold">Dein Account wurde erfolgreich erstellt!</p>
-      <button type="submit" class="btn btn-primary w-full !py-4" :disabled="loading">
+      <button type="submit" class="btn btn-primary w-full !py-4" :disabled="loading || !online">
         {{ loading ? 'Wird erstellt…' : 'Registrieren' }}
       </button>
     </form>
@@ -53,6 +55,8 @@
 </template>
 
 <script setup>
+import OfflineNote from '../components/OfflineNote.vue'
+import { online } from '../lib/pwa'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore, authErrorMessage } from '../stores/auth'

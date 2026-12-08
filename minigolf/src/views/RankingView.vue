@@ -151,8 +151,13 @@
     <section v-if="auth.isLoggedIn && (!isLive || game.isFinished)" class="glass mt-4 p-4">
       <template v-if="saved">
         <p class="font-display font-bold text-mint flex items-center gap-2">
-          <AppIcon name="check" :size="20" /> Dein Resultat wurde gespeichert.
+          <AppIcon name="check" :size="20" />
+          {{ savedQueued && pendingSync > 0 ? 'Dein Resultat ist auf diesem Gerät gespeichert.' : 'Dein Resultat wurde gespeichert.' }}
         </p>
+        <p v-if="savedQueued && pendingSync > 0" class="mt-1 text-sm text-white/60">
+          Es wird automatisch hochgeladen, sobald du wieder Internet hast.
+        </p>
+        <p v-if="statsStore.lateSaveError" class="mt-1 text-sm text-brand">{{ statsStore.lateSaveError }}</p>
         <p v-if="statsStore.lastSave?.newBadges?.length" class="mt-1 text-sm text-white/60">
           {{ statsStore.lastSave.newBadges.length }} neue(s) Abzeichen freigeschaltet.
         </p>
@@ -249,6 +254,7 @@ import BadgeUnlock from '../components/stats/BadgeUnlock.vue'
 import { colorFor } from '../lib/players'
 import { track } from '../lib/analytics'
 import { trackFeature } from '../stores/badges'
+import { pendingSync } from '../lib/pwa'
 import { confirmDialog } from '../lib/dialog'
 
 // Loaded only when the user opens the share sheet, so the canvas renderer stays out of the main bundle.
@@ -306,6 +312,7 @@ const selectedId = ref(null)
 const saving = ref(false)
 const saved = ref(isLive ? game.saved : false)
 const saveError = ref('')
+const savedQueued = ref(false) // saved on this device, still waiting for the server (offline)
 const own = useHandicap()
 const ownValue = computed(() => own.handicap.value.value)
 const shareOpen = ref(false)
@@ -337,7 +344,8 @@ async function saveToDatabase() {
     const playedGame = game.toLegacyPlayers(selectedId.value)
     const caclHits = playedGame[0].track.reduce((sum, t) => sum + (t.played ? t.hits : 0), 0)
     // Same path and field names as the original app: playedGames/{uid}/{uid}/{autoId}
-    await statsStore.saveGame(playedGame, caclHits)
+    const res = await statsStore.saveGame(playedGame, caclHits)
+    savedQueued.value = Boolean(res?.queued)
     saved.value = true
     showUnlock.value = true
     own.reload() // include the newly saved round in the handicap

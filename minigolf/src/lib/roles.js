@@ -7,6 +7,8 @@
 // The old admins/{uid} collection of the first tournament iteration is dropped (it was
 // never deployed to the live project).
 
+import { assertOnline, readDoc } from './offline'
+
 export const ROLE = {
   guest: 'gast',
   member: 'mitglied',
@@ -79,8 +81,8 @@ async function fs() {
 
 export async function fetchStoredRole(uid) {
   if (!uid) return null
-  const { db, doc, getDoc } = await fs()
-  const snap = await getDoc(doc(db, 'roles', uid))
+  const { db, doc } = await fs()
+  const snap = await readDoc(doc(db, 'roles', uid)) // offline: from the local cache
   return snap.exists() ? snap.data().role || null : null
 }
 
@@ -115,6 +117,7 @@ export async function listMembersWithRoles() {
 
 /** Admin only. The rules additionally forbid changing your own role doc. */
 export async function assignRole(uid, role, byUid) {
+  assertOnline()
   if (!ASSIGNABLE.includes(role)) throw new Error('Ungültige Rolle.')
   if (uid === byUid) throw new Error('Du kannst deine eigene Rolle nicht ändern.')
   const { db, doc, setDoc, serverTimestamp } = await fs()
@@ -123,6 +126,7 @@ export async function assignRole(uid, role, byUid) {
 
 /** Admin only: back to plain member. Refuses to remove your own role (last-admin protection). */
 export async function removeRole(uid, byUid) {
+  assertOnline()
   if (uid === byUid) throw new Error('Du kannst deine eigene Rolle nicht entfernen.')
   const { db, doc, deleteDoc } = await fs()
   await deleteDoc(doc(db, 'roles', uid))

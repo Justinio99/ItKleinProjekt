@@ -89,6 +89,15 @@ Statistik › Bahnen), Info-Button (i) bei jeder Bahn im Spiel, Admin-Seite `/ad
 - **Regeln:** `firestore.rules` (Block `holes`, `publicStats` + `holeN`/`holeAces`) und `storage.rules` – nicht ohne OK deployen.
   Tests (Emulator): `npx firebase-tools emulators:exec --only firestore,storage --config firebase.rules-test.json --project demo-minigolf "node tests/rules/holes.rules.check.mjs"`.
 
+## PWA & Offline (feature/pwa)
+
+- **Installierbar:** Manifest + Icons (`public/icon-*.png`, `apple-touch-icon.png`), erzeugt durch `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'prompt'`). Installieren: Start-Seite / Mein Konto («App installieren», Android/Desktop) bzw. iOS: Teilen → Zum Home-Bildschirm.
+- **Service Worker:** precacht App-Shell + alle Route-Chunks (ohne nicht-lateinische Schriften), SPA-Fallback auf `index.html` (ausser `/__/…`, `/api/…`, Dateien). Firestore/Auth/Analytics-Aufrufe sind cross-origin und werden vom SW **nie** angefasst; Google Analytics lädt weiterhin nur nach Einwilligung.
+- **Updates:** nie automatisch. Ein Hinweis «Neue Version verfügbar – Aktualisieren» erscheint oben (`PwaStatus.vue`), erst der Tipp wendet die neue Version an. Das laufende Spiel liegt in `localStorage` und bleibt erhalten.
+- **Offline:** Solo-Spiel zählen/beenden geht ohne Netz. «Resultat speichern» schreibt in den persistenten Firestore-Cache (`persistentLocalCache`) und synchronisiert automatisch (`stores/stats.js` → `saveGame`, wartet offline nicht auf den Server). Live/QR-Spiele, Turniere, Klub-Rangliste, Login und Konto-Aktionen brauchen Netz und zeigen einen Hinweis (`OfflineNote.vue`, `lib/offline.js`).
+- **Hosting-Header (`firebase.json`):** `sw.js`, `index.html` (alle SPA-Routen) und `manifest.webmanifest` → `no-cache`; `/assets/**` (gehasht) → 1 Jahr `immutable`.
+- Lokal testen: `npm run build && npm run preview` (der SW ist nur im Produktions-Build aktiv).
+
 ## Development
 
 Requires Node.js ≥ 20.19.

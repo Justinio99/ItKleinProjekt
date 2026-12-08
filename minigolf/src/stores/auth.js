@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { AUTH_PROVIDERS } from '../lib/constants'
+import { assertOnline } from '../lib/offline'
 // Firebase Auth / Firestore are loaded lazily (dynamic import) to keep the main bundle small.
 const loadAuth = async () => {
   const [{ auth }, fa] = await Promise.all([import('../lib/firebaseAuth'), import('firebase/auth')])
@@ -161,12 +162,14 @@ export const useAuthStore = defineStore('auth', {
       this.sessionExpired = false
     },
     async login(email, password) {
+      assertOnline()
       const { auth, signInWithEmailAndPassword } = await loadAuth()
       await signInWithEmailAndPassword(auth, email, password)
       this.sessionExpired = false
     },
     /** Google / Apple sign-in. Only reachable when the provider flag is on. */
     async loginWithProvider(name) {
+      assertOnline()
       if (!AUTH_PROVIDERS[name]) throw new Error('Anmeldeart nicht aktiviert.')
       const fa = await loadAuth()
       const provider =
@@ -198,6 +201,7 @@ export const useAuthStore = defineStore('auth', {
       await setDoc(ref, { firstname, lastname: rest.join(' '), isClubMember: false }, { merge: true })
     },
     async signup({ email, password, firstname, lastname, isClubMember }) {
+      assertOnline()
       const { auth, createUserWithEmailAndPassword } = await loadAuth()
       const cred = await createUserWithEmailAndPassword(auth, email, password)
       // Same document layout as the original app: users/{uid}
@@ -230,6 +234,7 @@ export const useAuthStore = defineStore('auth', {
      * not exist, so the UI never reveals whether an e-mail is registered.
      */
     async sendPasswordReset(email) {
+      assertOnline()
       const { auth, sendPasswordResetEmail } = await loadAuth()
       auth.languageCode = 'de'
       try {

@@ -16,6 +16,8 @@
       role="status"
     >Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.</p>
 
+    <OfflineNote class="mt-6">Du bist offline. Anmelden ist nur mit Internetverbindung möglich.</OfflineNote>
+
     <form class="glass mt-6 p-5 space-y-4" @submit.prevent="login">
       <label class="block">
         <span class="label">E-Mail</span>
@@ -33,7 +35,7 @@
           class="text-sm font-bold text-sun underline underline-offset-4 py-1"
         >Passwort vergessen?</router-link>
       </div>
-      <button type="submit" class="btn btn-primary w-full !py-4" :disabled="loading">
+      <button type="submit" class="btn btn-primary w-full !py-4" :disabled="loading || !online">
         {{ loading ? 'Anmelden…' : 'Login' }}
       </button>
     </form>
@@ -45,14 +47,14 @@
         v-if="auth.providers.google"
         type="button"
         class="btn btn-ghost w-full"
-        :disabled="loading"
+        :disabled="loading || !online"
         @click="loginWith('google')"
       >Mit Google anmelden</button>
       <button
         v-if="auth.providers.apple"
         type="button"
         class="btn btn-ghost w-full"
-        :disabled="loading"
+        :disabled="loading || !online"
         @click="loginWith('apple')"
       >Mit Apple anmelden</button>
     </div>
@@ -65,6 +67,8 @@
 </template>
 
 <script setup>
+import OfflineNote from '../components/OfflineNote.vue'
+import { online } from '../lib/pwa'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore, authErrorMessage } from '../stores/auth'

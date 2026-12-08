@@ -5,6 +5,8 @@ import { badgeStates, diffAfterSave } from '../lib/badges'
 import { track } from '../lib/analytics'
 import { useBadgesStore, trackFeature } from './badges'
 import { holeCounts } from '../lib/holes'
+import { isOnline, readDocs, readDoc, settleWithin, timedOut } from '../lib/offline'
+import { pendingSync } from '../lib/pwa'
 
 export function isPermissionDenied(err) {
   const code = String(err?.code || '')
@@ -46,6 +48,7 @@ export const useStatsStore = defineStore('stats', {
     uid: null,
     games: [], // normalised, sorted by date asc
     loaded: false,
+    fromCache: false, // list shown from the local cache while offline
     loading: false,
     error: '',
     profile: { clubOptIn: false, clubDisplayName: '', firstname: '', lastname: '' },
@@ -55,6 +58,7 @@ export const useStatsStore = defineStore('stats', {
     clubLocked: false, // publicStats not readable yet (rules for it not deployed)
     noHoleCounts: false, // live rules do not know holeN/holeAces yet (Bahn-Infos)
     clubPending: false, // preference saved, but publicStats write was denied
+    lateSaveError: '', // a queued (offline) round was rejected by the server later
     lastSave: null, // result of diffAfterSave() for the unlock overlay
   }),
   getters: {
@@ -84,14 +88,15 @@ export const useStatsStore = defineStore('stats', {
     },
     async load(force = false) {
       const uid = await this.ensureUser()
-      if (!uid || (this.loaded && !force) || this.loading) return
+      if (!uid || (this.loaded && !force && !(this.fromCache && isOnline())) || this.loading) return
       this.loading = true
       this.error = ''
       try {
-        const { db, collection, getDocs, doc, getDoc } = await fs()
+        const { db, collection, doc } = await fs()
+        // Offline (or no answer from the server): fall back to the local cache.
         const [snap, userSnap] = await Promise.all([
-          getDocs(collection(db, 'playedGames', uid, uid)),
-          getDoc(doc(db, 'users', uid)).catch(() => null),
+          readDocs(collection(db, 'playedGames', uid, uid)),
+          readDoc(doc(db, 'users', uid)).catch(() => null),
         ])
         this.games = snap.docs
           .map((d) => normalizeGame(d.id, d.data()))
@@ -103,6 +108,12 @@ export const useStatsStore = defineStore('stats', {
           clubDisplayName: u.clubDisplayName || '',
           firstname: u.firstname || '',
           lastname: u.lastname || '',
+        }
+        // Data that came only from the local cache is shown, but fetched again once online.
+        this.fromCache = Boolean(snap.metadata?.fromCache)
+        if (this.fromCache && !isOnline() && snap.empty) {
+          // Nothing cached on this device yet: don't claim "no rounds saved".
+          throw Object.assign(new Error('offline-empty'), { code: 'offline-empty' })
         }
         this.loaded = true
         // Feature-use map + badge meta live in the same user doc (no extra read).
@@ -118,7 +129,9 @@ export const useStatsStore = defineStore('stats', {
         }
       } catch (err) {
         if (!(await useAuthStore().handleSessionError(err)))
-          this.error = 'Resultate konnten nicht geladen werden.'
+          this.error = isOnline()
+            ? 'Resultate konnten nicht geladen werden.'
+            : 'Offline – deine gespeicherten Resultate sind auf diesem Gerät noch nicht verfügbar.'
       } finally {
         this.loading = false
       }
@@ -133,15 +146,23 @@ export const useStatsStore = defineStore('stats', {
       if (!this.loaded) await this.load()
       const badges = useBadgesStore()
       badges.ensureBaseline(this.games) // before the new round changes anything
-      const { db, addDoc, collection, serverTimestamp } = await fs()
+      const { db, doc, setDoc, collection, serverTimestamp } = await fs()
       try {
-        // playedGames/{uid}/{uid}/{autoId}
-        const ref = await addDoc(collection(db, 'playedGames', uid, uid), {
+        // playedGames/{uid}/{uid}/{autoId}. The id is generated locally, so the round is usable
+        // at once; the returned promise settles only when the server has confirmed the write.
+        const ref = doc(collection(db, 'playedGames', uid, uid))
+        const write = setDoc(ref, {
           playedGame,
           caclHits,
           userId: uid,
           createdAt: serverTimestamp(),
         })
+        // Offline: do not wait (it is queued in the persistent cache and syncs by itself).
+        // Online: wait briefly so rule errors (permission denied, …) are shown to the user;
+        // on a very slow connection the write simply continues in the background.
+        let queued = !isOnline()
+        if (!queued) queued = timedOut(await settleWithin(write, 8000))
+        if (queued) this._trackPending(ref.id, write)
         const game = normalizeGame(ref.id, { playedGame, caclHits, createdAt: new Date() })
         const diff = diffAfterSave(this.games, game, badges.ctx)
         this.games = [...this.games, game]
@@ -149,11 +170,25 @@ export const useStatsStore = defineStore('stats', {
         badges.markAnnounced(diff.newBadges) // shown in the unlock sheet right now
         if (diff.newBest) track('personal_best')
         if (this.profile.clubOptIn) this.syncPublic().catch(() => {})
-        return diff
+        return { ...diff, queued }
       } catch (err) {
         await useAuthStore().handleSessionError(err)
         throw err
       }
+    },
+    /** Counts a write that is still waiting for the server; rolls the round back if it is rejected. */
+    _trackPending(id, write) {
+      pendingSync.value++
+      write
+        .catch((err) => {
+          this.games = this.games.filter((g) => g.id !== id)
+          this.lateSaveError =
+            'Eine offline gespielte Runde konnte nicht synchronisiert werden: ' +
+            (isPermissionDenied(err) ? 'Zugriff verweigert (bitte neu einloggen).' : err?.message || 'unbekannter Fehler')
+        })
+        .finally(() => {
+          pendingSync.value = Math.max(0, pendingSync.value - 1)
+        })
     },
     clearLastSave() {
       this.lastSave = null
@@ -216,6 +251,7 @@ export const useStatsStore = defineStore('stats', {
     },
     async loadClub(force = false) {
       if (this.clubLoaded && !force) return
+      if (!isOnline()) return // needs the server; the view shows an offline hint
       this.clubError = ''
       try {
         const { db, collection, getDocs } = await fs()

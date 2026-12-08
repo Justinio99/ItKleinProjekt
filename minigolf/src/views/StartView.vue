@@ -73,6 +73,8 @@
       </router-link>
     </section>
 
+    <InstallCard variant="start" />
+
     <!-- Resume shared game -->
     <section v-if="liveCode" class="glass p-4 mb-4 anim-rise ring-1 !ring-sun/30">
       <div class="flex items-center gap-3">
@@ -130,6 +132,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
+import InstallCard from '../components/InstallCard.vue'
 import ProgressRing from '../components/ProgressRing.vue'
 import { useGameStore } from '../stores/game'
 import { useLiveStore } from '../stores/live'

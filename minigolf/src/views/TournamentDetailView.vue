@@ -8,7 +8,8 @@
       <router-link v-if="manage && t" :to="`/turniere/${id}/bearbeiten`" class="pill">Bearbeiten</router-link>
     </header>
 
-    <p v-if="loading" class="mt-10 text-center text-white/50">Lade Turnier…</p>
+    <OfflineNote v-if="!online && !t" class="mt-8">Offline – dieses Turnier kann erst mit Internetverbindung geladen werden. Einreichen und Bestätigen geht nur online.</OfflineNote>
+    <p v-else-if="loading" class="mt-10 text-center text-white/50">Lade Turnier…</p>
     <p v-else-if="error" class="mt-10 text-center text-brand font-bold">{{ error }}</p>
     <p v-else-if="!t" class="mt-10 text-center text-white/55">Dieses Turnier gibt es nicht (mehr).</p>
 
@@ -201,6 +202,8 @@
 </template>
 
 <script setup>
+import OfflineNote from '../components/OfflineNote.vue'
+import { online } from '../lib/pwa'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'

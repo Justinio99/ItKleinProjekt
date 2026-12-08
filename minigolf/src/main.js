@@ -6,6 +6,7 @@ import App from './App.vue'
 import router from './router'
 import { useAuthStore } from './stores/auth'
 import './style.css'
+import { initPwa } from './lib/pwa'
 
 const app = createApp(App)
 app.use(createPinia())
@@ -24,3 +25,6 @@ else setTimeout(kick, 300)
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') authStore.verifySession()
 })
+
+// Service worker (update prompt), online/offline state and install prompt.
+initPwa()

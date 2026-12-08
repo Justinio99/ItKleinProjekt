@@ -14,6 +14,8 @@
       ><AppIcon name="replay" :size="18" /></button>
     </header>
 
+    <OfflineNote v-if="!online" class="mt-4">Offline – du siehst den zuletzt geladenen Stand. Neu gespeicherte Runden erscheinen nach der Synchronisierung.</OfflineNote>
+
     <!-- Handicap (all saved rounds, independent of the selected period) -->
     <HandicapCard class="mt-5" />
 
@@ -67,7 +69,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import HandicapCard from '../components/HandicapCard.vue'
@@ -78,6 +80,8 @@ import BadgeGrid from '../components/stats/BadgeGrid.vue'
 import ClubPanel from '../components/stats/ClubPanel.vue'
 import { useStatsStore } from '../stores/stats'
 import { track } from '../lib/analytics'
+import OfflineNote from '../components/OfflineNote.vue'
+import { online } from '../lib/pwa'
 
 const route = useRoute()
 const router = useRouter()
@@ -111,6 +115,8 @@ onMounted(() => {
   track('stats_tab', { tab: tab.value })
   statsStore.load()
 })
+// Back online: replace the cached list with the server state.
+watch(online, (v) => v && statsStore.load(true))
 </script>
 
 <style scoped>

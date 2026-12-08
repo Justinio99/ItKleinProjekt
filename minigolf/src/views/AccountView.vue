@@ -50,6 +50,8 @@
       <p v-if="verifyError" class="msg err mt-2">{{ verifyError }}</p>
     </section>
 
+    <InstallCard variant="account" />
+
     <!-- Admin tools (role: admin only) -->
     <router-link v-if="isAdmin" to="/admin/rollen" class="glass mt-4 p-4 flex items-center gap-3">
       <span class="grid h-11 w-11 place-items-center rounded-2xl bg-sun/15 text-sun ring-1 ring-sun/25"><AppIcon name="user" :size="20" /></span>
@@ -193,6 +195,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
+import InstallCard from '../components/InstallCard.vue'
 import HandicapMiniCard from '../components/HandicapMiniCard.vue'
 import ClubOptInCard from '../components/stats/ClubOptInCard.vue'
 import { useAuthStore } from '../stores/auth'

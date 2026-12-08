@@ -14,6 +14,7 @@
 // Pure helpers (leaderboard, validation) are exported separately from the Firestore
 // calls so they can be unit-tested and reused (e.g. by the handicap feature).
 import { HOLE_COUNT, MAX_HITS } from './constants'
+import { assertOnline } from './offline'
 
 export const STATUS = {
   planned: 'geplant',
@@ -317,6 +318,7 @@ export function validateTournament(form) {
 }
 
 export async function saveTournament(id, form, uid) {
+  assertOnline()
   const { db, doc, collection, addDoc, updateDoc, serverTimestamp, Timestamp } = await fs()
   const data = {
     name: form.name.trim(),
@@ -341,6 +343,7 @@ export async function saveTournament(id, form, uid) {
 }
 
 export async function setTournamentStatus(id, status) {
+  assertOnline()
   const { db, doc, updateDoc, serverTimestamp } = await fs()
   await updateDoc(doc(db, 'tournaments', id), { status, updatedAt: serverTimestamp() })
 }
@@ -381,6 +384,7 @@ export async function suggestDisplayName(uid, email) {
 }
 
 export async function joinTournament(id, uid, displayName) {
+  assertOnline()
   const { db, doc, setDoc, serverTimestamp } = await fs()
   await setDoc(doc(db, 'tournaments', id, 'participants', uid), {
     uid,
@@ -389,6 +393,7 @@ export async function joinTournament(id, uid, displayName) {
   })
 }
 export async function leaveTournament(id, uid) {
+  assertOnline()
   const { db, doc, deleteDoc } = await fs()
   await deleteDoc(doc(db, 'tournaments', id, 'participants', uid))
 }
@@ -411,6 +416,7 @@ export async function loadSavedRounds(uid) {
  * `flags` come from computeFlags() (soft, client-side plausibility check).
  */
 export async function submitRound(tournament, round) {
+  assertOnline()
   const { uid, displayName, hits, source, sourceGameId, playedAt, marker, flags = [], handicap = null } = round
   const err = validateHits(hits)
   if (err) throw new Error(err)
@@ -457,6 +463,7 @@ export async function submitRound(tournament, round) {
  * plausibility check flagged it. Rejecting moves it to 'rejected'. Only `status`/`markedAt` change.
  */
 export async function markerDecision(tournamentId, entry, approve) {
+  assertOnline()
   const { db, doc, updateDoc, serverTimestamp } = await fs()
   const status = !approve ? ENTRY.rejected : entry.flags && entry.flags.length ? ENTRY.review : ENTRY.confirmed
   await updateDoc(doc(db, 'tournaments', tournamentId, 'entries', entry.id), {
@@ -468,6 +475,7 @@ export async function markerDecision(tournamentId, entry, approve) {
 
 /** Turnierleiter / admin resolves an entry in 'review'. */
 export async function resolveReview(tournamentId, entryId, approve, reviewerUid, note = '') {
+  assertOnline()
   const { db, doc, updateDoc, serverTimestamp } = await fs()
   const data = {
     status: approve ? ENTRY.confirmed : ENTRY.rejected,
@@ -479,6 +487,7 @@ export async function resolveReview(tournamentId, entryId, approve, reviewerUid,
 }
 
 export async function removeEntry(tournamentId, entryId) {
+  assertOnline()
   const { db, doc, deleteDoc } = await fs()
   await deleteDoc(doc(db, 'tournaments', tournamentId, 'entries', entryId))
 }

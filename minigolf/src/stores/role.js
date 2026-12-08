@@ -37,6 +37,7 @@ export const useRoleStore = defineStore('role', {
           // e.g. rules not deployed yet -> behave like a plain member
           if (loadedFor === uid) {
             this.stored = null
+            loadedFor = undefined // try again on the next call (e.g. once back online)
             this.error = e?.message || 'Rolle konnte nicht geladen werden.'
           }
         })

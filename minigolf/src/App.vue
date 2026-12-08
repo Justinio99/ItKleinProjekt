@@ -1,6 +1,9 @@
 <template>
   <div class="min-h-dvh" :class="{ 'consent-open': consent.bannerOpen }">
-    <VerifyBanner />
+    <div class="top-stack">
+      <PwaStatus />
+      <VerifyBanner />
+    </div>
     <router-view v-slot="{ Component }">
       <transition name="page" mode="out-in">
         <component :is="Component" />
@@ -34,6 +37,7 @@ import TabBar from './components/TabBar.vue'
 import ConsentBanner from './components/ConsentBanner.vue'
 import VerifyBanner from './components/VerifyBanner.vue'
 import BadgeToast from './components/BadgeToast.vue'
+import PwaStatus from './components/PwaStatus.vue'
 import TournamentModeBanner from './components/TournamentModeBanner.vue'
 import { useConsentStore } from './stores/consent'
 import { useAuthStore } from './stores/auth'
@@ -65,6 +69,10 @@ watch(
 </script>
 
 <style>
+/* Offline / update strips + e-mail banner share one sticky slot at the top. */
+.top-stack { position: sticky; top: 0; z-index: 35; }
+.top-stack > * { position: static !important; }
+
 /* Keep page content scrollable above the consent banner while it is open. */
 .consent-open .page { padding-bottom: calc(var(--tabbar) + 17rem); }
 </style>

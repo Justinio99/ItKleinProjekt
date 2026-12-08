@@ -131,18 +131,21 @@
     <button
       type="button"
       class="btn btn-ghost w-full mt-3 !py-4"
-      :disabled="!players.length || creating"
+      :disabled="!players.length || creating || !online"
       @click="startLive"
     >
       <AppIcon name="qr" :size="22" />
       {{ creating ? 'Spiel wird erstellt…' : 'Gemeinsames Spiel per QR-Code' }}
     </button>
+    <OfflineNote class="mt-3">Offline: Gemeinsame Spiele brauchen Internet. «Los geht’s» funktioniert auch ohne Netz.</OfflineNote>
     <p v-if="liveError" class="mt-2 text-center text-sm text-brand">{{ liveError }}</p>
     <p class="mt-3 text-center text-xs text-white/40">Bis zu {{ MAX }} Spieler · Reihenfolge = Abschlag-Reihenfolge</p>
   </div>
 </template>
 
 <script setup>
+import OfflineNote from '../components/OfflineNote.vue'
+import { online } from '../lib/pwa'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'

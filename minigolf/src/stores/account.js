@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { useAuthStore } from './auth'
+import { assertOnline } from '../lib/offline'
 
 // Account management (Firebase Auth modular SDK + Firestore), all lazily loaded.
 async function loadAuthSdk() {
@@ -12,6 +13,7 @@ async function loadDb() {
 }
 
 function requireUser(auth) {
+  assertOnline() // every account action needs the server
   if (!auth.currentUser) throw Object.assign(new Error('Nicht eingeloggt'), { code: 'auth/no-user' })
   return auth.currentUser
 }

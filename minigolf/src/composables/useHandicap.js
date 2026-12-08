@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import { readDocs } from '../lib/offline'
 import {
   HANDICAP_CONFIG,
   computeHandicap,
@@ -16,12 +17,12 @@ let inflight = null
 let inflightUid = null
 
 async function fetchRounds(uid) {
-  const [{ db }, { collection, getDocs }] = await Promise.all([
+  const [{ db }, { collection }] = await Promise.all([
     import('../lib/firebaseDb'),
     import('firebase/firestore'),
   ])
-  // Same path as the statistics: playedGames/{uid}/{uid}/{doc}
-  const snap = await getDocs(collection(db, 'playedGames', uid, uid))
+  // Same path as the statistics: playedGames/{uid}/{uid}/{doc}. Offline: from the local cache.
+  const snap = await readDocs(collection(db, 'playedGames', uid, uid))
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
 }
 

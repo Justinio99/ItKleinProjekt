@@ -33,7 +33,8 @@
       Spiel deine Runden im Turnierzeitraum und kämpf dich in der Klub-Rangliste nach oben.
     </p>
 
-    <p v-if="loading" class="mt-10 text-center text-white/50">Lade Turniere…</p>
+    <OfflineNote v-if="!online && !list.length" class="mt-8">Offline – Turniere können erst mit Internetverbindung geladen werden.</OfflineNote>
+    <p v-else-if="loading" class="mt-10 text-center text-white/50">Lade Turniere…</p>
     <p v-else-if="error" class="mt-10 text-center text-brand font-bold">{{ error }}</p>
 
     <template v-else>
@@ -69,7 +70,9 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import OfflineNote from '../components/OfflineNote.vue'
+import { online } from '../lib/pwa'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import SeasonPanel from '../components/SeasonPanel.vue'
@@ -96,16 +99,21 @@ const list = ref([])
 const loading = ref(true)
 const error = ref('')
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  error.value = ''
   try {
     await auth.ready()
-    list.value = await listTournaments()
+    if (online.value) list.value = await listTournaments()
   } catch (e) {
     error.value = 'Turniere konnten nicht geladen werden: ' + (e?.message || 'unbekannter Fehler')
   } finally {
     loading.value = false
   }
-})
+}
+onMounted(load)
+// Reception is back: fetch the list now instead of showing the offline hint forever.
+watch(online, (v) => v && !list.value.length && load())
 </script>
 
 <style scoped>

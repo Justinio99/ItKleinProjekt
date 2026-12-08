@@ -28,6 +28,7 @@
           Wenn du oben schon mitmachst, ist deine Einstellung gespeichert – du erscheinst automatisch.
         </p>
       </div>
+      <p v-else-if="!statsStore.clubLoaded && !online" class="mt-6 rounded-2xl bg-[#ff8b84]/10 px-4 py-4 text-center text-sm text-[#ffd9d6]">Offline – die Klub-Rangliste wird mit Internetverbindung geladen.</p>
       <p v-else-if="!statsStore.clubLoaded" class="mt-6 text-center text-white/50">Lade Rangliste…</p>
       <p v-else-if="!board.length" class="mt-6 mb-2 text-center text-white/50">
         Noch niemand in der Rangliste. Sei die/der Erste!
@@ -74,12 +75,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from '../AppIcon.vue'
 import ClubOptInCard from './ClubOptInCard.vue'
 import { useStatsStore } from '../../stores/stats'
 import { trackFeature } from '../../stores/badges'
 import { HOLE_COUNT, MAX_HITS } from '../../lib/constants'
+import { online } from '../../lib/pwa'
 
 const statsStore = useStatsStore()
 const uid = computed(() => statsStore.uid)
@@ -88,6 +90,12 @@ const myStats = computed(() => statsStore.stats)
 onMounted(async () => {
   await statsStore.loadClub()
   // Looking at the club comparison with real data counts as using the feature.
+  if (statsStore.club.length) trackFeature('club_compare')
+})
+// Back online: load the ranking that could not be fetched before.
+watch(online, async (v) => {
+  if (!v) return
+  await statsStore.loadClub()
   if (statsStore.club.length) trackFeature('club_compare')
 })
 

@@ -12,6 +12,8 @@
       </p>
     </section>
 
+    <OfflineNote v-if="!sent" class="mt-6">Du bist offline. Zum Zurücksetzen des Passworts brauchst du eine Internetverbindung.</OfflineNote>
+
     <!-- Success (neutral) -->
     <section v-if="sent" class="glass mt-6 p-5 text-center anim-pop" role="status" aria-live="polite">
       <span class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-mint/15 text-mint">
@@ -41,7 +43,7 @@
         />
       </label>
       <p v-if="error" class="text-sm text-[#ff8b84] font-semibold" role="alert">{{ error }}</p>
-      <button type="submit" class="btn btn-primary w-full !py-4" :disabled="loading">
+      <button type="submit" class="btn btn-primary w-full !py-4" :disabled="loading || !online">
         <span v-if="loading" class="spinner" aria-hidden="true"></span>
         {{ loading ? 'Wird gesendet…' : 'Link senden' }}
       </button>
@@ -56,6 +58,8 @@
 </template>
 
 <script setup>
+import OfflineNote from '../components/OfflineNote.vue'
+import { online } from '../lib/pwa'
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'

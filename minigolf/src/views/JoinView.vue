@@ -110,6 +110,7 @@ import { useLiveStore } from '../stores/live'
 import { formatCode, friendlyError, normalizeCode } from '../lib/live'
 import { track } from '../lib/analytics'
 import { trackFeature } from '../stores/badges'
+import { online } from '../lib/pwa'
 
 const route = useRoute()
 const router = useRouter()
@@ -125,8 +126,13 @@ const code = computed(() => normalizeCode(route.params.code || ''))
 
 async function load() {
   if (!code.value) return
-  state.value = 'loading'
   error.value = ''
+  if (!online.value) {
+    error.value = 'Du bist offline. Gemeinsame Spiele brauchen eine Internetverbindung.'
+    state.value = 'error'
+    return
+  }
+  state.value = 'loading'
   try {
     await live.connect(code.value)
     state.value = 'ready'
