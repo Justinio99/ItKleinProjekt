@@ -14,7 +14,7 @@
           :title="`Bahn ${i + 1}: Ø ${avg ?? '–'}, Rekord ${stats.holeBest[i] ?? '–'}`"
         >
           <span class="n">{{ i + 1 }}</span>
-          <span class="a">{{ avg ?? '–' }}</span>
+          <span class="a">{{ avg != null ? avg.toFixed(1) : "–" }}</span>
           <span class="b">
             <template v-if="stats.holeBest[i] === 1">★ Ass</template>
             <template v-else-if="stats.holeBest[i]">Rek. {{ stats.holeBest[i] }}</template>
