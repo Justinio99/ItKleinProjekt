@@ -1,29 +1,42 @@
 rules_version = '2';
 
-// Minigolf Bern-Waldau – proposed rules (NOT deployed from this branch).
-// Raw games stay private to their owner; only opt-in aggregates are readable by members.
+// Minigolf Bern-Waldau – Cloud Firestore security rules (deployed 2026-12-08 with Justin's OK).
+//
+// Current live rules (read on 2026-12-08) are fully open:
+//   match /{document=**} { allow read, write; }
+// These proposed rules keep the existing data paths but restrict each user to their own data:
+//   users/{uid}
+//   playedGames/{uid}/{uid}/{gameId}
+//
+// Deploy only after Justin's OK (affects prod data too):
+//   npx firebase-tools deploy --only firestore:rules --project minigolf-club-bern
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
 
-    // Profile (firstname, lastname, isClubMember, clubOptIn, clubDisplayName)
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Club member profile: users/{uid}
     match /users/{uid} {
+      allow read, create, update, delete: if isOwner(uid);
+    }
+
+    // Saved games: playedGames/{uid} (parent doc) and playedGames/{uid}/{uid}/{gameId}
+    match /playedGames/{uid} {
       allow read, write: if isOwner(uid);
+
+      match /{sub=**} {
+        allow read, write: if isOwner(uid);
+      }
     }
 
-    // Saved rounds: playedGames/{uid}/{uid}/{gameId} – owner only.
-    match /playedGames/{uid}/{sub}/{gameId} {
-      allow read, delete: if isOwner(uid) && sub == uid;
-      allow create, update: if isOwner(uid) && sub == uid
-        && request.resource.data.userId == uid
-        && request.resource.data.caclHits is number
-        && request.resource.data.playedGame is list;
-    }
-
-    // Opt-in club leaderboard: aggregated numbers only, written by the owner.
+    // Opt-in club leaderboard (feature/stats-badges, NOT deployed yet):
+    // aggregated numbers only, readable by signed-in users, written only by the owner.
+    // Raw games (playedGames) stay owner-only.
     match /publicStats/{uid} {
-      allow read: if signedIn();
+      allow read: if request.auth != null;
       allow delete: if isOwner(uid);
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly(
@@ -38,5 +51,7 @@ service cloud.firestore {
         && request.resource.data.aces is int
         && request.resource.data.updatedAt == request.time;
     }
+
+    // Everything else is denied.
   }
 }

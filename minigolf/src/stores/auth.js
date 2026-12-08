@@ -29,6 +29,16 @@ let readyPromise = null
 let explicitLogout = false
 let lastVerify = 0
 
+export function snapshotUser(user) {
+  return {
+    uid: user.uid,
+    email: user.email,
+    displayName: user.displayName || '',
+    emailVerified: Boolean(user.emailVerified),
+    createdAt: user.metadata?.creationTime || null,
+  }
+}
+
 const ERRORS = {
   'auth/invalid-email': 'Ungültige E-Mail-Adresse.',
   'auth/user-disabled': 'Dieses Konto wurde deaktiviert.',
@@ -60,8 +70,9 @@ export function authErrorMessage(err) {
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    user: null, // { uid, email, emailVerified }
+    user: null, // see snapshotUser()
     initialized: false,
+    revision: 0,
     // true while we expect a restored session (device had one) but Firebase isn't ready yet
     restoring: Boolean(readHint()),
     sessionExpired: false,
@@ -87,7 +98,7 @@ export const useAuthStore = defineStore('auth', {
             onAuthStateChanged(auth, (user) => {
               const hadSession = Boolean(readHint())
               if (user) {
-                this.user = { uid: user.uid, email: user.email, emailVerified: user.emailVerified }
+                this.user = snapshotUser(user)
                 this.sessionExpired = false
                 writeHint(user.uid)
               } else {
@@ -97,6 +108,7 @@ export const useAuthStore = defineStore('auth', {
                 writeHint('')
               }
               explicitLogout = false
+              this.revision = (this.revision || 0) + 1
               this.initialized = true
               this.restoring = false
               resolve(user)
@@ -136,6 +148,11 @@ export const useAuthStore = defineStore('auth', {
       } catch (err) {
         await this.handleSessionError(err)
       }
+    },
+    /** Call before an intended sign-out that doesn't go through logout() (e.g. account deletion). */
+    markExplicitSignOut() {
+      explicitLogout = true
+      this.sessionExpired = false
     },
     dismissSessionExpired() {
       this.sessionExpired = false
@@ -189,6 +206,33 @@ export const useAuthStore = defineStore('auth', {
         lastname,
         isClubMember,
       })
+      // Verification e-mail (German). Failure must not break the signup itself.
+      try {
+        const { sendEmailVerification } = await import('firebase/auth')
+        auth.languageCode = 'de'
+        await sendEmailVerification(cred.user)
+      } catch {
+        /* user can resend from "Mein Konto" */
+      }
+    },
+    /** Re-reads the Firebase user and updates the store snapshot. */
+    setUserSnapshot(user) {
+      this.user = user ? snapshotUser(user) : null
+      this.revision = (this.revision || 0) + 1
+    },
+    /**
+     * Sends a password reset e-mail (German template). Resolves neutrally when the account does
+     * not exist, so the UI never reveals whether an e-mail is registered.
+     */
+    async sendPasswordReset(email) {
+      const { auth, sendPasswordResetEmail } = await loadAuth()
+      auth.languageCode = 'de'
+      try {
+        await sendPasswordResetEmail(auth, email)
+      } catch (err) {
+        if (err?.code === 'auth/user-not-found') return
+        throw err
+      }
     },
     async logout() {
       explicitLogout = true

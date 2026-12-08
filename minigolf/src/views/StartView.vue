@@ -87,7 +87,7 @@
       <span v-if="auth.restoring" class="quick opacity-50" aria-busy="true">
         <AppIcon name="user" /> <span class="h-3 w-10 rounded bg-white/15 animate-pulse"></span>
       </span>
-      <router-link v-else :to="auth.isLoggedIn ? '/statistik' : '/login'" class="quick">
+      <router-link v-else :to="auth.isLoggedIn ? '/konto' : '/login'" class="quick">
         <AppIcon name="user" /> <span>{{ auth.isLoggedIn ? 'Konto' : 'Login' }}</span>
       </router-link>
     </div>
