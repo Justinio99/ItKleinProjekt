@@ -42,6 +42,37 @@
       </button>
     </section>
 
+    <!-- "Neu: Statistik" notice (dismissible, remembered in localStorage) -->
+    <section v-if="showNotice" class="notice glass p-4 mb-4 anim-rise" aria-labelledby="notice-title">
+      <button type="button" class="close" aria-label="Hinweis schliessen" @click="dismissNotice">
+        <AppIcon name="x" :size="16" />
+      </button>
+      <div class="flex items-start gap-3 pr-6">
+        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sun text-ink">
+          <AppIcon name="chart" :size="22" />
+        </span>
+        <div class="min-w-0">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-sun">Neu: Statistik</p>
+          <p id="notice-title" class="font-display text-lg font-bold leading-tight">
+            Verlauf, Bahnen-Heatmap, Rekorde &amp; Abzeichen
+          </p>
+          <p class="mt-1 text-sm text-white/60">
+            {{ auth.isLoggedIn
+              ? 'Sieh dir an, wie du dich entwickelst – und vergleiche dich mit dem Klub.'
+              : 'Logge dich ein und speichere deine Runden, um deine Statistik zu sehen.' }}
+          </p>
+        </div>
+      </div>
+      <router-link
+        :to="auth.isLoggedIn ? '/statistik' : { path: '/login', query: { redirect: '/statistik' } }"
+        class="btn btn-sun w-full mt-3 !py-3"
+        @click="track('stats_notice_click', { logged_in: auth.isLoggedIn })"
+      >
+        {{ auth.isLoggedIn ? 'Statistik ansehen' : 'Einloggen' }}
+        <AppIcon name="right" :size="18" />
+      </router-link>
+    </section>
+
     <button type="button" class="btn btn-primary w-full !py-5 text-xl font-display" @click="newGame">
       <AppIcon name="plus" :size="24" /> Neues Spiel
     </button>
@@ -53,7 +84,10 @@
       <router-link to="/gameinfo" class="quick">
         <AppIcon name="book" /> <span>Reglement</span>
       </router-link>
-      <router-link :to="auth.isLoggedIn ? '/statistik' : '/login'" class="quick">
+      <span v-if="auth.restoring" class="quick opacity-50" aria-busy="true">
+        <AppIcon name="user" /> <span class="h-3 w-10 rounded bg-white/15 animate-pulse"></span>
+      </span>
+      <router-link v-else :to="auth.isLoggedIn ? '/statistik' : '/login'" class="quick">
         <AppIcon name="user" /> <span>{{ auth.isLoggedIn ? 'Konto' : 'Login' }}</span>
       </router-link>
     </div>
@@ -61,6 +95,7 @@
 </template>
 
 <script setup>
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
@@ -73,6 +108,27 @@ import logo from '../assets/logo-mcbern.png'
 const router = useRouter()
 const game = useGameStore()
 const auth = useAuthStore()
+
+const NOTICE_KEY = 'mcbern.notice.stats.v1'
+const noticeDismissed = ref(readDismissed())
+function readDismissed() {
+  try {
+    return localStorage.getItem(NOTICE_KEY) === 'dismissed'
+  } catch {
+    return false
+  }
+}
+// Shown once auth state is known (no flicker between the guest and member text).
+const showNotice = computed(() => !noticeDismissed.value && auth.initialized)
+function dismissNotice() {
+  noticeDismissed.value = true
+  try {
+    localStorage.setItem(NOTICE_KEY, 'dismissed')
+  } catch {
+    /* ignore */
+  }
+  track('stats_notice_dismiss')
+}
 
 function newGame() {
   if (game.hasGame) {
@@ -95,6 +151,23 @@ function resume() {
 </script>
 
 <style scoped>
+.notice {
+  position: relative;
+  background-image: linear-gradient(135deg, rgba(255, 210, 63, 0.16), rgba(255, 255, 255, 0.03) 60%);
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 63, 0.3);
+}
+.close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  height: 30px;
+  width: 30px;
+  border-radius: 9999px;
+  color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.08);
+}
 .quick {
   display: flex;
   flex-direction: column;
