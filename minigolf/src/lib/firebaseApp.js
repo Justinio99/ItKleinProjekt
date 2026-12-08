@@ -1,9 +1,9 @@
 // Firebase modular SDK (v10+). Same project/config as the original Vue 2 app.
+// The app is initialised here; Auth and Firestore live in separate modules so they
+// are loaded lazily (dynamic import) and kept out of the main bundle.
 import { initializeApp } from 'firebase/app'
-import { getAuth } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: 'AIzaSyAFp5CCNfNwObPjYf3FdbtBwUoGl245OJg',
   authDomain: 'minigolf-club-bern.firebaseapp.com',
   databaseURL: 'https://minigolf-club-bern.firebaseio.com',
@@ -13,5 +13,3 @@ const firebaseConfig = {
 }
 
 export const firebaseApp = initializeApp(firebaseConfig)
-export const auth = getAuth(firebaseApp)
-export const db = getFirestore(firebaseApp)

@@ -1,3 +1,5 @@
+import '@fontsource-variable/inter'
+import '@fontsource-variable/space-grotesk'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
@@ -7,10 +9,10 @@ import './style.css'
 
 const app = createApp(App)
 app.use(createPinia())
-
-// Start listening to the Firebase auth state before the first navigation,
-// so route guards know whether someone is logged in.
-useAuthStore().init()
-
 app.use(router)
 app.mount('#app')
+
+// Load Firebase Auth after first paint (separate chunk) so the app renders immediately.
+const kick = () => useAuthStore().init()
+if ('requestIdleCallback' in window) window.requestIdleCallback(kick, { timeout: 1500 })
+else setTimeout(kick, 300)

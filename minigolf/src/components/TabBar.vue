@@ -1,0 +1,115 @@
+<template>
+  <nav class="tabbar" aria-label="Hauptnavigation">
+    <router-link v-for="t in tabs" :key="t.key" :to="t.to" class="tab" :class="{ active: t.active }">
+      <span class="ico">
+        <AppIcon :name="t.icon" :size="22" />
+        <i v-if="t.dot" class="dot"></i>
+      </span>
+      <span class="lbl">{{ t.label }}</span>
+    </router-link>
+    <button v-if="auth.isLoggedIn" type="button" class="tab" @click="logout">
+      <span class="ico"><AppIcon name="logout" :size="22" /></span>
+      <span class="lbl">Logout</span>
+    </button>
+    <router-link v-else to="/login" class="tab" :class="{ active: ['login', 'signup'].includes(route.name) }">
+      <span class="ico"><AppIcon name="user" :size="22" /></span>
+      <span class="lbl">Login</span>
+    </router-link>
+  </nav>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AppIcon from './AppIcon.vue'
+import { useGameStore } from '../stores/game'
+import { useAuthStore } from '../stores/auth'
+
+const route = useRoute()
+const router = useRouter()
+const game = useGameStore()
+const auth = useAuthStore()
+
+const tabs = computed(() => {
+  const list = [
+    { key: 'start', to: '/', icon: 'home', label: 'Start', active: ['start', 'setup'].includes(route.name) },
+  ]
+  if (game.hasGame) {
+    list.push({
+      key: 'play',
+      to: game.isGameComplete ? '/ranking' : '/Traks',
+      icon: 'flag',
+      label: 'Spiel',
+      active: ['play', 'ranking'].includes(route.name),
+      dot: !game.isGameComplete,
+    })
+  }
+  list.push(
+    { key: 'stats', to: '/statistik', icon: 'chart', label: 'Statistik', active: route.name === 'statistik' },
+    { key: 'rules', to: '/gameinfo', icon: 'book', label: 'Reglement', active: route.name === 'gameinfo' },
+  )
+  return list
+})
+
+async function logout() {
+  await auth.logout()
+  router.push('/')
+}
+</script>
+
+<style scoped>
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  height: var(--tabbar);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  background: rgba(7, 18, 11, 0.78);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.tab {
+  flex: 1;
+  max-width: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: rgba(255, 255, 255, 0.5);
+  background: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.ico {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 30px;
+  width: 52px;
+  border-radius: 9999px;
+  transition: background 0.25s, transform 0.25s;
+}
+.lbl { font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em; }
+.tab.active { color: #ffd23f; }
+.tab.active .ico { background: rgba(255, 210, 63, 0.14); transform: translateY(-1px); }
+.tab:active .ico { transform: scale(0.9); }
+.dot {
+  position: absolute;
+  top: 3px;
+  right: 11px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #e5322b;
+  box-shadow: 0 0 0 2px #0a1a10;
+}
+</style>

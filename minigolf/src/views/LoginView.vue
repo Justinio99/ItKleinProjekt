@@ -1,12 +1,16 @@
 <template>
-  <div class="space-y-5">
-    <section class="text-center pt-2">
-      <img :src="logo" alt="Minigolf-Club Bern" class="mx-auto h-20 w-20 rounded-full shadow" />
-      <h1 class="mt-3 text-2xl font-black">Club Member Login</h1>
-      <p class="text-sm text-stone-600">Melde dich an, um deine Resultate zu speichern.</p>
+  <div class="page">
+    <section class="text-center pt-6">
+      <div class="relative inline-block">
+        <div class="absolute inset-0 -m-4 rounded-full bg-brand/35 blur-2xl"></div>
+        <img :src="logo" alt="Minigolf-Club Bern" class="relative h-24 w-24 rounded-full ring-4 ring-white/15" />
+      </div>
+      <p class="kicker mt-6">Club Member</p>
+      <h1 class="text-4xl font-bold">Login</h1>
+      <p class="mt-2 text-sm text-white/55">Melde dich an, um deine Resultate zu speichern.</p>
     </section>
 
-    <form class="card space-y-3" @submit.prevent="login">
+    <form class="glass mt-6 p-5 space-y-4" @submit.prevent="login">
       <label class="block">
         <span class="label">E-Mail</span>
         <input v-model.trim="email" type="email" class="input" autocomplete="email" required />
@@ -15,16 +19,16 @@
         <span class="label">Passwort</span>
         <input v-model="password" type="password" class="input" autocomplete="current-password" required />
       </label>
-      <p v-if="error" class="text-sm text-brand font-bold">{{ error }}</p>
-      <p v-if="success" class="text-sm text-grass font-bold">Du bist jetzt eingeloggt.</p>
-      <button type="submit" class="btn btn-primary w-full" :disabled="loading">
+      <p v-if="error" class="text-sm text-[#ff8b84] font-semibold">{{ error }}</p>
+      <p v-if="success" class="text-sm text-mint font-semibold">Du bist jetzt eingeloggt.</p>
+      <button type="submit" class="btn btn-primary w-full !py-4" :disabled="loading">
         {{ loading ? 'Anmelden…' : 'Login' }}
       </button>
     </form>
 
-    <p class="text-center text-sm text-stone-600">
+    <p class="mt-5 text-center text-sm text-white/55">
       Noch kein Konto?
-      <router-link to="/signup" class="font-bold text-brand underline">Registrieren</router-link>
+      <router-link to="/signup" class="font-bold text-sun underline">Registrieren</router-link>
     </p>
   </div>
 </template>
@@ -63,5 +67,5 @@ async function login() {
 
 <style scoped>
 @reference "../style.css";
-.label { @apply block text-sm font-bold text-stone-700 mb-1; }
+.label { @apply block text-xs font-bold uppercase tracking-wider text-white/50 mb-1.5; }
 </style>

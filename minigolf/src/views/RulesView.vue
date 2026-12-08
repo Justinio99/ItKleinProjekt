@@ -1,16 +1,22 @@
 <template>
-  <div class="space-y-4">
-    <section class="flex items-center gap-3">
-      <img :src="logo" alt="Minigolf-Club Bern" class="h-16 w-16 rounded-full shadow" />
-      <h1 class="text-2xl font-black leading-tight">Minigolf-Reglement<br />(Betonbahnen)</h1>
-    </section>
+  <div class="page">
+    <header class="flex items-center gap-4">
+      <img :src="logo" alt="Minigolf-Club Bern" class="h-16 w-16 rounded-full ring-2 ring-white/20" />
+      <div>
+        <p class="kicker">Reglement</p>
+        <h1 class="text-3xl font-bold leading-tight">Betonbahnen</h1>
+      </div>
+    </header>
 
-    <ol class="card rules space-y-3 !pl-9 list-decimal">
-      <!-- eslint-disable-next-line vue/no-v-html -->
-      <li v-for="(r, i) in rules" :key="i" v-html="r"></li>
+    <ol class="mt-6 space-y-3">
+      <li v-for="(r, i) in rules" :key="i" class="glass !rounded-2xl p-4 flex gap-3">
+        <span class="num">{{ i + 1 }}</span>
+        <!-- eslint-disable-next-line vue/no-v-html -->
+        <p class="text-[15px] leading-relaxed text-white/85 rule" v-html="r"></p>
+      </li>
     </ol>
 
-    <button type="button" class="btn btn-dark w-full" @click="close">Schliessen</button>
+    <button type="button" class="btn btn-ghost w-full mt-6" @click="close">Schliessen</button>
   </div>
 </template>
 
@@ -43,6 +49,8 @@ function close() {
 
 <style scoped>
 @reference "../style.css";
-.rules li { @apply text-[15px] leading-relaxed text-stone-800 pl-1; }
-.rules li::marker { @apply font-black text-brand; }
+.num {
+  @apply h-8 w-8 shrink-0 rounded-full bg-brand/90 text-white font-display font-bold text-sm grid place-items-center;
+}
+.rule :deep(b) { color: #ffd23f; font-weight: 700; }
 </style>

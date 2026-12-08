@@ -1,98 +1,116 @@
 <template>
-  <div class="space-y-5">
-    <h1 class="text-center text-3xl font-black">Rangliste</h1>
+  <div class="page">
+    <header class="text-center">
+      <p class="kicker">Spiel beendet</p>
+      <h1 class="text-4xl font-bold">Rangliste</h1>
+    </header>
 
-    <section class="card !px-3 !pt-4 !pb-3">
+    <section class="glass mt-4 !px-3 !pt-3 !pb-3 overflow-visible">
       <Podium :ranking="ranking" :replay-key="replayKey" />
       <div class="mt-3 flex justify-center">
-        <button type="button" class="chip-btn" @click="replayKey++">↻ Animation wiederholen</button>
+        <button type="button" class="btn btn-ghost !py-2 !px-4 text-sm" @click="replayKey++">
+          <AppIcon name="replay" :size="16" /> Animation wiederholen
+        </button>
       </div>
     </section>
 
-    <!-- Full result list + scorecard -->
-    <section class="card !p-3">
-      <ol class="space-y-1.5">
+    <!-- Full table -->
+    <section class="glass mt-4 p-3">
+      <ol class="space-y-2">
         <li
           v-for="r in ranking"
           :key="r.id"
-          class="flex items-center justify-between rounded-xl px-3 py-2.5"
-          :class="r.rank === 1 ? 'bg-sun/30' : 'bg-stone-50'"
+          class="flex items-center gap-3 rounded-2xl px-3 py-2.5"
+          :class="r.rank === 1 ? 'bg-sun/15 ring-1 ring-sun/40' : 'bg-white/5'"
         >
-          <span class="flex items-center gap-3 min-w-0">
-            <span class="rank-pill" :class="`rank-${Math.min(r.rank, 4)}`">{{ r.rank }}</span>
-            <span class="font-extrabold truncate">{{ r.name }}</span>
-          </span>
-          <span class="font-black text-lg tabular-nums">
-            {{ r.result }} <span class="text-xs font-bold text-stone-500">Schläge</span>
-          </span>
+          <span class="rank-pill" :class="`rank-${Math.min(r.rank, 4)}`">{{ r.rank }}</span>
+          <PlayerAvatar :id="r.id" :name="r.name" size="sm" />
+          <span class="flex-1 min-w-0 truncate font-display font-bold">{{ r.name }}</span>
+          <span class="font-display text-xl font-bold tabular-nums">{{ r.result }}</span>
+          <span class="text-xs text-white/45 -ml-1.5">Schläge</span>
         </li>
       </ol>
-
-      <details class="mt-3">
-        <summary class="cursor-pointer text-sm font-bold text-brand">Scorekarte anzeigen</summary>
-        <div class="mt-2 overflow-x-auto">
-          <table class="w-full text-sm text-center border-separate border-spacing-y-1">
-            <thead>
-              <tr class="text-xs text-stone-500">
-                <th class="text-left px-2">Bahn</th>
-                <th v-for="p in game.players" :key="p.id" class="px-1 truncate max-w-[70px]">{{ p.name }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="h in 18" :key="h">
-                <td class="text-left px-2 font-bold text-stone-600">{{ h }}</td>
-                <td v-for="p in game.players" :key="p.id" class="px-1 tabular-nums">
-                  {{ p.played[h - 1] ? p.hits[h - 1] : '–' }}
-                </td>
-              </tr>
-              <tr class="font-black">
-                <td class="text-left px-2">Total</td>
-                <td v-for="p in game.players" :key="p.id" class="px-1 tabular-nums">{{ total(p) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </details>
     </section>
 
-    <p v-if="!game.isGameComplete" class="text-center text-sm text-amber-700 bg-amber-50 rounded-xl px-3 py-2">
+    <!-- Scorecard -->
+    <section class="glass mt-4 p-0 overflow-hidden">
+      <h2 class="px-4 pt-4 pb-2 font-display text-lg font-bold">Scorekarte</h2>
+      <div class="overflow-x-auto no-scrollbar">
+        <table class="card-table">
+          <thead>
+            <tr>
+              <th class="sticky-col">Spieler</th>
+              <th v-for="h in 18" :key="h">{{ h }}</th>
+              <th class="tot">Σ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in ranking" :key="r.id">
+              <th class="sticky-col">
+                <span class="flex items-center gap-2">
+                  <i class="dot" :style="{ background: colorFor(r.id) }"></i>
+                  <span class="truncate">{{ r.name }}</span>
+                </span>
+              </th>
+              <td v-for="h in 18" :key="h" :class="cellClass(r.player, h)">
+                {{ r.player.played[h - 1] ? r.player.hits[h - 1] : '–' }}
+              </td>
+              <td class="tot">{{ r.result }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <p v-if="!game.isGameComplete" class="mt-4 text-center text-sm text-sun bg-sun/10 rounded-2xl px-3 py-2.5 ring-1 ring-sun/25">
       Es sind noch nicht alle Bahnen eingetragen.
       <router-link to="/Traks" class="font-bold underline">Weiter spielen</router-link>
     </p>
 
     <!-- Save result (only when logged in) -->
-    <section v-if="auth.isLoggedIn" class="card">
+    <section v-if="auth.isLoggedIn" class="glass mt-4 p-4">
       <template v-if="saved">
-        <p class="font-extrabold text-grass">✓ Dein Resultat wurde gespeichert.</p>
+        <p class="font-display font-bold text-mint flex items-center gap-2">
+          <AppIcon name="check" :size="20" /> Dein Resultat wurde gespeichert.
+        </p>
         <router-link to="/statistik" class="btn btn-ghost w-full mt-3">Zur Statistik</router-link>
       </template>
       <template v-else-if="!askForPlayer">
-        <p class="font-extrabold">Möchtest du dein Resultat speichern?</p>
-        <button type="button" class="btn btn-primary w-full mt-3" @click="askForPlayer = true">Speichern</button>
+        <p class="font-display font-bold">Möchtest du dein Resultat speichern?</p>
+        <button type="button" class="btn btn-sun w-full mt-3" @click="askForPlayer = true">Speichern</button>
       </template>
       <template v-else>
-        <p class="font-extrabold">Welcher Spieler warst du?</p>
-        <select v-model="selectedId" class="input mt-2">
-          <option :value="null" disabled>Bitte auswählen</option>
-          <option v-for="p in game.players" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
+        <p class="font-display font-bold">Welcher Spieler warst du?</p>
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <button
+            v-for="p in game.players"
+            :key="p.id"
+            type="button"
+            class="pick"
+            :class="{ 'pick-on': selectedId === p.id }"
+            @click="selectedId = p.id"
+          >
+            <PlayerAvatar :id="p.id" :name="p.name" size="sm" />
+            <span class="truncate">{{ p.name }}</span>
+          </button>
+        </div>
         <p v-if="saveError" class="text-sm text-brand mt-2">{{ saveError }}</p>
         <button
           type="button"
-          class="btn btn-primary w-full mt-3"
+          class="btn btn-sun w-full mt-3"
           :disabled="!selectedId || saving"
           @click="saveToDatabase"
         >{{ saving ? 'Wird gespeichert…' : 'Speichern' }}</button>
       </template>
     </section>
-    <p v-else class="text-center text-sm text-stone-600">
-      <router-link to="/login" class="font-bold text-brand underline">Einloggen</router-link>,
+    <p v-else class="mt-4 text-center text-sm text-white/55">
+      <router-link to="/login" class="font-bold text-sun underline">Einloggen</router-link>,
       um dein Resultat in der Statistik zu speichern.
     </p>
 
-    <div class="grid grid-cols-2 gap-2">
+    <div class="mt-4 grid grid-cols-2 gap-2">
       <router-link to="/Traks" class="btn btn-ghost">Scorekarte ändern</router-link>
-      <button type="button" class="btn btn-dark" @click="closeGame">Schliessen</button>
+      <button type="button" class="btn btn-primary" @click="closeGame">Schliessen</button>
     </div>
   </div>
 </template>
@@ -100,11 +118,12 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
+import AppIcon from '../components/AppIcon.vue'
 import Podium from '../components/Podium.vue'
-import { useGameStore, playerTotal } from '../stores/game'
+import PlayerAvatar from '../components/PlayerAvatar.vue'
+import { useGameStore } from '../stores/game'
 import { useAuthStore } from '../stores/auth'
-import { db } from '../lib/firebase'
+import { colorFor } from '../lib/players'
 
 const router = useRouter()
 const game = useGameStore()
@@ -118,8 +137,12 @@ const saving = ref(false)
 const saved = ref(false)
 const saveError = ref('')
 
-function total(p) {
-  return playerTotal(p)
+function cellClass(p, h) {
+  if (!p.played[h - 1]) return 'empty'
+  const v = p.hits[h - 1]
+  if (v === 1) return 'ace'
+  if (v >= 6) return 'bad'
+  return ''
 }
 
 async function saveToDatabase() {
@@ -128,6 +151,10 @@ async function saveToDatabase() {
   saving.value = true
   saveError.value = ''
   try {
+    const [{ db }, { addDoc, collection, serverTimestamp }] = await Promise.all([
+      import('../lib/firebaseDb'),
+      import('firebase/firestore'),
+    ])
     const playedGame = game.toLegacyPlayers(selectedId.value)
     const caclHits = playedGame[0].track.reduce((sum, t) => sum + (t.played ? t.hits : 0), 0)
     // Same path and field names as the original app: playedGames/{uid}/{uid}/{autoId}
@@ -155,13 +182,52 @@ function closeGame() {
 
 <style scoped>
 @reference "../style.css";
-.chip-btn {
-  @apply rounded-full bg-stone-100 px-4 py-2 text-sm font-bold text-stone-700 hover:bg-stone-200 active:scale-95 transition;
-}
 .rank-pill {
-  @apply h-8 w-8 shrink-0 rounded-full grid place-items-center font-black text-sm bg-stone-200 text-stone-700;
+  @apply h-8 w-8 shrink-0 rounded-full grid place-items-center font-display font-bold text-sm bg-white/10 text-white/80;
 }
 .rank-1 { @apply bg-sun text-ink; }
-.rank-2 { @apply bg-stone-300 text-ink; }
-.rank-3 { @apply bg-[#e2a36b] text-white; }
+.rank-2 { @apply bg-[#c9d1da] text-ink; }
+.rank-3 { @apply bg-[#e09a5c] text-ink; }
+.pick {
+  @apply flex items-center gap-2 rounded-2xl bg-white/8 ring-1 ring-white/10 px-3 py-3 font-bold text-left transition active:scale-95;
+}
+.pick-on { @apply bg-sun/20 ring-2 ring-sun; }
+
+.card-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  min-width: 100%;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+}
+.card-table th,
+.card-table td {
+  padding: 0.55rem 0.5rem;
+  text-align: center;
+  min-width: 2rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.card-table thead th {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.45);
+  border-top: 0;
+}
+.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left !important;
+  min-width: 7rem !important;
+  max-width: 7rem;
+  background: #0c1d13;
+  padding-left: 1rem !important;
+  box-shadow: 6px 0 12px -6px rgba(0, 0, 0, 0.6);
+}
+.card-table tbody th { font-weight: 700; }
+.dot { width: 9px; height: 9px; border-radius: 9999px; flex-shrink: 0; }
+.tot { font-family: var(--font-display); font-weight: 700; color: #ffd23f; min-width: 3rem !important; }
+.empty { color: rgba(255, 255, 255, 0.2); }
+.ace { color: #3ddc97; font-weight: 800; }
+.bad { color: #ff8b84; font-weight: 700; }
 </style>

@@ -1,88 +1,70 @@
 <template>
-  <div class="space-y-5">
-    <section class="text-center pt-2">
-      <img :src="logo" alt="Minigolf-Club Bern" class="mx-auto h-24 w-24 rounded-full shadow-lg" />
-      <h1 class="mt-3 text-2xl font-extrabold leading-snug">
-        Herzlich willkommen auf der<br />Minigolfanlage Waldau
-      </h1>
-    </section>
-
-    <!-- Resume a saved game -->
-    <section v-if="game.hasGame" class="card border-2 border-sun">
-      <p class="font-extrabold text-lg">Laufendes Spiel</p>
-      <p class="text-sm text-stone-600 mt-0.5">
-        {{ game.playerCount }} Spieler ·
-        {{ game.playedHolesCount }} von 18 Bahnen gespielt
-      </p>
-      <div class="mt-3 grid grid-cols-2 gap-2">
-        <button type="button" class="btn btn-primary" @click="resume">
-          {{ game.isGameComplete ? 'Zur Rangliste' : 'Fortsetzen' }}
-        </button>
-        <button type="button" class="btn btn-ghost" @click="discard">Neues Spiel</button>
+  <div class="page flex flex-col" style="min-height: calc(100dvh - var(--tabbar))">
+    <section class="flex-1 flex flex-col items-center justify-center text-center py-6">
+      <div class="relative anim-float">
+        <div class="absolute inset-0 -m-6 rounded-full bg-brand/40 blur-3xl"></div>
+        <div class="absolute inset-0 -m-3 rounded-full bg-sun/20 blur-2xl"></div>
+        <img
+          :src="logo"
+          alt="Minigolf-Club Bern"
+          class="relative h-36 w-36 rounded-full ring-4 ring-white/15 shadow-2xl shadow-black/50"
+        />
       </div>
+      <p class="kicker mt-8">Herzlich willkommen auf der</p>
+      <h1 class="mt-2 text-6xl font-bold leading-[0.92]">
+        Minigolf<br /><span class="text-sun">Waldau</span>
+      </h1>
+      <p class="mt-4 text-white/55 font-medium">MC Bern · 18 Bahnen · Gut Loch!</p>
     </section>
 
-    <section v-else class="card">
-      <h2 class="text-xl font-extrabold">Spieler erfassen</h2>
-      <p class="text-sm text-stone-600">Wer spielt mit? Namen eintragen und los geht’s.</p>
-
-      <ul class="mt-4 space-y-2">
-        <li v-for="(p, i) in players" :key="p.id" class="flex items-center gap-2">
-          <span
-            class="h-9 w-9 shrink-0 rounded-full bg-brand/10 text-brand font-extrabold grid place-items-center"
-          >{{ i + 1 }}</span>
-          <input
-            :ref="(el) => setInputRef(el, i)"
-            v-model="p.name"
-            type="text"
-            class="input flex-1"
-            :placeholder="`Spieler ${i + 1}`"
-            maxlength="20"
-            autocomplete="off"
-            enterkeyhint="next"
-            @keydown.enter.prevent="onEnter(i)"
-          />
-          <button
-            v-if="players.length > 1"
-            type="button"
-            class="h-10 w-10 shrink-0 rounded-full text-stone-500 hover:bg-stone-100 text-xl"
-            :aria-label="`Spieler ${i + 1} entfernen`"
-            @click="removePlayer(i)"
-          >×</button>
-        </li>
-      </ul>
-
-      <button
-        type="button"
-        class="mt-3 w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-300 py-3 font-bold text-stone-700 hover:border-brand hover:text-brand transition-colors"
-        @click="addPlayer"
-      >
-        <span class="text-xl leading-none">+</span> Spieler hinzufügen
-      </button>
-
-      <button type="button" class="btn btn-primary w-full mt-4 text-lg py-4" @click="startGame">
-        Spiel starten
+    <!-- Resume card -->
+    <section v-if="game.hasGame" class="glass p-4 mb-4 anim-rise">
+      <div class="flex items-center gap-4">
+        <ProgressRing :value="game.playedHolesCount" :max="18" :size="58" :stroke="5" />
+        <div class="min-w-0 flex-1">
+          <p class="font-display text-lg font-bold leading-tight">Laufendes Spiel</p>
+          <p class="text-sm text-white/55">{{ game.playedHolesCount }} von 18 Bahnen gespielt</p>
+          <div class="mt-2 flex -space-x-2">
+            <PlayerAvatar
+              v-for="p in game.players.slice(0, 6)"
+              :key="p.id"
+              :id="p.id"
+              :name="p.name"
+              size="sm"
+              class="ring-2 ring-[#0b1c12]"
+            />
+          </div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-sun w-full mt-4" @click="resume">
+        {{ game.isGameComplete ? 'Zur Rangliste' : 'Fortsetzen' }}
+        <AppIcon name="right" :size="20" />
       </button>
     </section>
 
-    <section class="flex items-center justify-center gap-4 text-sm font-bold">
-      <router-link to="/gameinfo" class="text-brand underline underline-offset-4">Reglement</router-link>
-      <span class="text-stone-300">|</span>
-      <router-link v-if="!auth.isLoggedIn" to="/login" class="text-brand underline underline-offset-4">
-        Club-Login
-      </router-link>
-      <router-link v-else to="/statistik" class="text-brand underline underline-offset-4">
-        Meine Statistik
-      </router-link>
-    </section>
+    <button type="button" class="btn btn-primary w-full !py-5 text-xl font-display" @click="newGame">
+      <AppIcon name="plus" :size="24" /> Neues Spiel
+    </button>
 
-    <p class="text-center text-lg font-extrabold text-stone-700">Wir wünschen „Gut Loch“ ⛳</p>
+    <div class="mt-4 grid grid-cols-3 gap-2">
+      <router-link to="/statistik" class="quick">
+        <AppIcon name="chart" /> <span>Statistik</span>
+      </router-link>
+      <router-link to="/gameinfo" class="quick">
+        <AppIcon name="book" /> <span>Reglement</span>
+      </router-link>
+      <router-link :to="auth.isLoggedIn ? '/statistik' : '/login'" class="quick">
+        <AppIcon name="user" /> <span>{{ auth.isLoggedIn ? 'Konto' : 'Login' }}</span>
+      </router-link>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import AppIcon from '../components/AppIcon.vue'
+import PlayerAvatar from '../components/PlayerAvatar.vue'
+import ProgressRing from '../components/ProgressRing.vue'
 import { useGameStore } from '../stores/game'
 import { useAuthStore } from '../stores/auth'
 import logo from '../assets/logo-mcbern.png'
@@ -91,31 +73,13 @@ const router = useRouter()
 const game = useGameStore()
 const auth = useAuthStore()
 
-let nextId = 2
-const players = ref([{ id: 1, name: '' }])
-const inputRefs = []
-
-function setInputRef(el, i) {
-  if (el) inputRefs[i] = el
-}
-
-function addPlayer() {
-  players.value.push({ id: nextId++, name: '' })
-  nextTick(() => inputRefs[players.value.length - 1]?.focus())
-}
-
-function removePlayer(i) {
-  players.value.splice(i, 1)
-}
-
-function onEnter(i) {
-  if (i === players.value.length - 1) addPlayer()
-  else inputRefs[i + 1]?.focus()
-}
-
-function startGame() {
-  game.startGame(players.value.map((p) => p.name))
-  router.push('/Traks')
+function newGame() {
+  if (game.hasGame) {
+    const ok = window.confirm('Das laufende Spiel wird gelöscht. Neues Spiel starten?')
+    if (!ok) return
+    game.resetGame()
+  }
+  router.push('/neu')
 }
 
 function resume() {
@@ -126,9 +90,25 @@ function resume() {
     router.push('/Traks')
   }
 }
-
-function discard() {
-  const ok = window.confirm('Das laufende Spiel wird gelöscht. Neues Spiel starten?')
-  if (ok) game.resetGame()
-}
 </script>
+
+<style scoped>
+.quick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 6px;
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: transform 0.15s, background 0.2s;
+}
+.quick:active {
+  transform: scale(0.95);
+  background: rgba(255, 255, 255, 0.1);
+}
+</style>

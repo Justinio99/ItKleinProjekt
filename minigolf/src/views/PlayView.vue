@@ -1,165 +1,193 @@
 <template>
-  <div class="space-y-4 pb-4">
-    <!-- Hole navigation -->
-    <section class="card !p-3">
-      <div class="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          class="nav-arrow"
-          :disabled="hole === 1"
-          aria-label="Vorherige Bahn"
-          @click="goHole(hole - 1)"
-        >‹</button>
-        <div class="text-center">
-          <p class="text-xs font-bold uppercase tracking-wider text-stone-500">Bahn</p>
-          <p class="text-4xl font-black leading-none">
-            {{ hole }}<span class="text-lg text-stone-400 font-bold"> / 18</span>
-          </p>
+  <div class="play">
+    <!-- Top bar -->
+    <header class="top">
+      <div class="flex items-center justify-between gap-3">
+        <button type="button" class="icon-btn" aria-label="Spiel zurücksetzen" @click="confirmReset">
+          <AppIcon name="trash" :size="20" />
+        </button>
+        <router-link v-if="game.isGameComplete" to="/ranking" class="pill pill-sun anim-pop">
+          <AppIcon name="trophy" :size="16" /> Zur Rangliste
+        </router-link>
+        <div v-else class="flex items-center gap-2">
+          <button type="button" class="pill" @click="showVideo = true">
+            <AppIcon name="play" :size="13" /> Video
+          </button>
+          <router-link to="/gameinfo" class="pill">
+            <AppIcon name="book" :size="15" /> Regeln
+          </router-link>
         </div>
-        <button
-          type="button"
-          class="nav-arrow"
-          :disabled="hole === 18"
-          aria-label="Nächste Bahn"
-          @click="goHole(hole + 1)"
-        >›</button>
+        <ProgressRing :value="game.playedHolesCount" :max="18" :size="46" :stroke="4" />
       </div>
 
-      <!-- Hole strip -->
-      <div ref="strip" class="mt-3 flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 no-scrollbar">
+      <!-- 18 hole segments -->
+      <div class="segs" role="tablist" aria-label="Bahnen">
         <button
           v-for="h in 18"
           :key="h"
           type="button"
-          class="hole-dot"
+          role="tab"
+          class="seg"
           :class="{
-            'hole-dot-current': h === hole,
-            'hole-dot-done': h !== hole && game.isHoleComplete(h),
+            'seg-done': game.isHoleComplete(h),
+            'seg-partial': !game.isHoleComplete(h) && scoredCount(h) > 0,
+            'seg-current': h === hole,
           }"
           :aria-label="`Bahn ${h}`"
+          :aria-selected="h === hole"
           @click="goHole(h)"
-        >{{ h }}</button>
+        ></button>
       </div>
+    </header>
 
-      <div class="mt-2 flex gap-2">
-        <button type="button" class="chip" :class="{ 'chip-on': showVideo }" @click="showVideo = !showVideo">
-          {{ showVideo ? 'Video ausblenden' : 'Video anzeigen' }}
-        </button>
-        <button type="button" class="chip" :class="{ 'chip-on': showTotals }" @click="showTotals = !showTotals">
-          Aktuelles Ergebnis
-        </button>
-        <router-link to="/gameinfo" class="chip ml-auto" aria-label="Reglement">Regeln</router-link>
-      </div>
-    </section>
-
-    <!-- Hole video -->
-    <section v-if="showVideo" class="card !p-2">
-      <div class="relative mx-auto w-full max-w-[280px] aspect-[9/16] overflow-hidden rounded-xl bg-black">
-        <iframe
-          :key="videoId"
-          class="absolute inset-0 h-full w-full"
-          :src="`https://www.youtube-nocookie.com/embed/${videoId}`"
-          title="Bahn-Video"
-          frameborder="0"
-          allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-          allowfullscreen
-        ></iframe>
-      </div>
-    </section>
-
-    <!-- Current standings -->
-    <section v-if="showTotals" class="card">
-      <h2 class="font-extrabold text-lg mb-2">Aktuelle Resultate</h2>
-      <ol class="space-y-1">
-        <li
-          v-for="r in standings"
-          :key="r.id"
-          class="flex justify-between rounded-lg px-3 py-2"
-          :class="r.rank === 1 ? 'bg-sun/30' : 'bg-stone-50'"
-        >
-          <span><b>{{ r.rank }}.</b> {{ r.name }}</span>
-          <span class="font-extrabold">{{ r.result }} <span class="font-normal text-stone-500">Punkte</span></span>
-        </li>
-      </ol>
-    </section>
-
-    <!-- Players on this hole -->
-    <section class="card !p-3">
-      <ul class="space-y-2">
-        <li v-for="p in game.players" :key="p.id">
-          <button
-            type="button"
-            class="player-row"
-            :class="{ 'player-row-active': p.id === activeId }"
-            @click="activeId = p.id"
-          >
-            <span class="flex items-center gap-3 min-w-0">
-              <span class="avatar" :class="{ 'avatar-active': p.id === activeId }">
-                {{ initials(p.name) }}
-              </span>
-              <span class="min-w-0 text-left">
-                <span class="block font-extrabold truncate">{{ p.name }}</span>
-                <span class="block text-xs text-stone-500">Total {{ total(p) }}</span>
-              </span>
-            </span>
-            <span class="score-badge" :class="{ 'score-badge-empty': !p.played[hole - 1] }">
-              {{ p.played[hole - 1] ? p.hits[hole - 1] : '–' }}
-            </span>
+    <!-- Swipeable hole cards -->
+    <div ref="scroller" class="scroller no-scrollbar" @scroll.passive="onScroll">
+      <section v-for="h in 18" :key="h" class="slide no-scrollbar" :aria-label="`Bahn ${h}`">
+        <div class="head">
+          <button type="button" class="arrow" :disabled="h === 1" aria-label="Vorherige Bahn" @click="goHole(h - 1)">
+            <AppIcon name="left" :size="26" />
           </button>
-        </li>
-      </ul>
-    </section>
+          <div class="text-center">
+            <p class="kicker">Bahn</p>
+            <p class="hole-num">{{ h }}</p>
+            <p class="text-xs font-semibold" :class="game.isHoleComplete(h) ? 'text-mint' : 'text-white/45'">
+              {{ scoredCount(h) }}/{{ game.playerCount }} eingetragen
+            </p>
+          </div>
+          <button type="button" class="arrow" :disabled="h === 18" aria-label="Nächste Bahn" @click="goHole(h + 1)">
+            <AppIcon name="right" :size="26" />
+          </button>
+        </div>
 
-    <!-- Score pad -->
-    <section class="card !p-3 sticky bottom-2 z-20 shadow-lg">
-      <p class="text-center text-sm mb-2">
-        <template v-if="activePlayer">
-          <b>{{ activePlayer.name }}</b>
-          <span v-if="activePlayer.played[hole - 1]">
-            hat <b>{{ activePlayer.hits[hole - 1] }}</b> auf Bahn {{ hole }}
+        <ul class="rows">
+          <li v-for="p in game.players" :key="p.id" class="row glass !rounded-2xl">
+            <div class="flex items-center gap-3">
+              <PlayerAvatar :id="p.id" :name="p.name" size="md" />
+              <div class="min-w-0 flex-1 leading-tight">
+                <p class="font-display font-bold truncate">{{ p.name }}</p>
+                <p class="text-xs text-white/45">Total {{ total(p) }}</p>
+              </div>
+              <span class="cur" :class="{ 'cur-empty': !p.played[h - 1] }" :style="{ '--c': colorFor(p.id) }">
+                {{ p.played[h - 1] ? p.hits[h - 1] : '–' }}
+              </span>
+            </div>
+            <div class="pad" role="radiogroup" :aria-label="`Schläge ${p.name}`">
+              <button
+                v-for="n in 7"
+                :key="n"
+                type="button"
+                role="radio"
+                class="num"
+                :class="{ 'num-on': p.played[h - 1] && p.hits[h - 1] === n, 'num-max': n === 7 }"
+                :style="{ '--c': colorFor(p.id) }"
+                :aria-checked="p.played[h - 1] && p.hits[h - 1] === n"
+                @click="score(p, h, n)"
+              >{{ n }}</button>
+            </div>
+          </li>
+        </ul>
+
+        <p class="hint"><b>7</b> = Maximum (6 Schläge + 1 Zusatzpunkt) · nochmals tippen löscht</p>
+
+        <div class="foot">
+          <button
+            v-if="h === 18"
+            type="button"
+            class="btn flex-1"
+            :class="game.isGameComplete ? 'btn-primary' : 'btn-ghost'"
+            @click="finish"
+          >
+            <AppIcon name="trophy" :size="18" /> Rangliste
+          </button>
+          <button
+            v-else
+            type="button"
+            class="btn flex-1"
+            :class="game.isHoleComplete(h) ? 'btn-sun' : 'btn-ghost'"
+            @click="goHole(h + 1)"
+          >
+            Nächste Bahn <AppIcon name="right" :size="18" />
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Live leaderboard bottom sheet -->
+    <div v-if="open" class="backdrop" @click="open = false"></div>
+    <aside
+      ref="sheet"
+      class="sheet"
+      :class="{ dragging }"
+      :style="{ transform: `translateY(${sheetOffset}px)` }"
+      aria-label="Live-Rangliste"
+    >
+      <div
+        class="grab"
+        @pointerdown="dragStart"
+        @pointermove="dragMove"
+        @pointerup="dragEnd"
+        @pointercancel="dragEnd"
+      >
+        <span class="bar"></span>
+        <div class="peek no-scrollbar">
+          <span class="kicker !tracking-widest shrink-0">Live</span>
+          <span v-for="r in standings" :key="r.id" class="chipmini">
+            <b>{{ r.rank }}</b>
+            <i :style="{ background: colorFor(r.id) }"></i>
+            {{ r.name }} <em>{{ r.result }}</em>
           </span>
-          <span v-else> ist dran auf Bahn {{ hole }}</span>
-        </template>
-      </p>
-      <div class="grid grid-cols-7 gap-1.5">
-        <button
-          v-for="n in 7"
-          :key="n"
-          type="button"
-          class="score-btn"
-          :class="{ 'score-btn-selected': activePlayer && activePlayer.played[hole - 1] && activePlayer.hits[hole - 1] === n }"
-          @click="score(n)"
-        >{{ n }}</button>
+        </div>
       </div>
+      <div class="sheet-body">
+        <h2 class="font-display text-xl font-bold">Aktuelle Resultate</h2>
+        <p class="text-xs text-white/45 mb-3">
+          {{ doneHoles.length ? `Wertung nach ${doneHoles.length} abgeschlossenen Bahnen` : 'Noch keine Bahn abgeschlossen' }}
+        </p>
+        <ol class="space-y-2">
+          <li v-for="r in standings" :key="r.id" class="lb" :class="{ 'lb-first': r.rank === 1 && r.result > 0 }">
+            <span class="rk">{{ r.rank }}</span>
+            <PlayerAvatar :id="r.id" :name="r.name" size="sm" />
+            <span class="flex-1 min-w-0 truncate font-bold">{{ r.name }}</span>
+            <span class="text-xs text-white/45 mr-2">{{ playedOf(r.player) }}/18</span>
+            <span class="font-display text-xl font-bold tabular-nums">{{ r.result }}</span>
+          </li>
+        </ol>
+      </div>
+    </aside>
 
-      <div class="mt-3 flex items-center gap-2">
-        <button type="button" class="btn btn-ghost flex-1" :disabled="isFirstTurn" @click="previous">
-          ‹ Zurück
-        </button>
-        <button
-          v-if="game.isGameComplete"
-          type="button"
-          class="btn btn-primary flex-[1.4]"
-          @click="router.push('/ranking')"
-        >Zur Rangliste 🏆</button>
-        <button
-          v-else
-          type="button"
-          class="btn flex-[1.4]"
-          :class="holeComplete ? 'btn-primary' : 'btn-dark'"
-          :disabled="hole === 18 && holeComplete"
-          @click="next"
-        >{{ nextLabel }} ›</button>
+    <!-- Video modal -->
+    <div v-if="showVideo" class="modal" @click.self="showVideo = false">
+      <div class="modal-card">
+        <div class="flex items-center justify-between mb-3">
+          <p class="font-display font-bold text-lg">Bahn {{ hole }} · Video</p>
+          <button type="button" class="icon-btn" aria-label="Schliessen" @click="showVideo = false">
+            <AppIcon name="x" :size="20" />
+          </button>
+        </div>
+        <div class="relative mx-auto w-full max-w-[280px] aspect-[9/16] overflow-hidden rounded-2xl bg-black">
+          <iframe
+            class="absolute inset-0 h-full w-full"
+            :src="`https://www.youtube-nocookie.com/embed/${videoId}`"
+            title="Bahn-Video"
+            frameborder="0"
+            allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+        </div>
       </div>
-    </section>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import AppIcon from '../components/AppIcon.vue'
+import PlayerAvatar from '../components/PlayerAvatar.vue'
+import ProgressRing from '../components/ProgressRing.vue'
 import { useGameStore, playerTotal } from '../stores/game'
 import { HOLE_VIDEOS } from '../lib/constants'
+import { colorFor } from '../lib/players'
 
 const router = useRouter()
 const game = useGameStore()
@@ -167,155 +195,415 @@ const game = useGameStore()
 const hole = computed(() => game.currentHole)
 const videoId = computed(() => HOLE_VIDEOS[hole.value - 1])
 const showVideo = ref(false)
-const showTotals = ref(false)
-const strip = ref(null)
-
-const activeId = ref(null)
-const activePlayer = computed(() => game.players.find((p) => p.id === activeId.value) || null)
-const activeIndex = computed(() => game.players.findIndex((p) => p.id === activeId.value))
-const holeComplete = computed(() => game.isHoleComplete(hole.value))
-const isFirstTurn = computed(() => hole.value === 1 && activeIndex.value <= 0)
-
-const standings = computed(() => game.ranking)
-
-const nextLabel = computed(() => {
-  if (!holeComplete.value && activeIndex.value < game.players.length - 1) return 'Nächster Spieler'
-  return hole.value < 18 ? 'Nächste Bahn' : 'Fertig'
+// Live ranking: compared over the holes every player has finished, so players who
+// have not played yet are not ranked "best" with 0 strokes.
+const doneHoles = computed(() => {
+  const list = []
+  for (let h = 1; h <= 18; h++) if (game.isHoleComplete(h)) list.push(h)
+  return list
 })
+const standings = computed(() => {
+  const list = game.players
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      player: p,
+      result: doneHoles.value.reduce((s, h) => s + p.hits[h - 1], 0),
+    }))
+    .sort((a, b) => a.result - b.result)
+  let rank = 0
+  return list.map((e, i) => {
+    if (i === 0 || e.result !== list[i - 1].result) rank = i + 1
+    return { ...e, rank }
+  })
+})
+const scroller = ref(null)
+
+const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 function total(p) {
   return playerTotal(p)
 }
-
-function initials(name) {
-  return (name || '?')
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
+function playedOf(p) {
+  return p.played.filter(Boolean).length
+}
+function scoredCount(h) {
+  return game.players.filter((p) => p.played[h - 1]).length
 }
 
-function firstUnscored(h) {
-  return game.players.find((p) => !p.played[h - 1]) || null
-}
-
-function selectDefaultPlayer() {
-  const p = firstUnscored(hole.value) || game.players[0]
-  activeId.value = p ? p.id : null
+/* ---------- swipe between holes (native scroll-snap) ---------- */
+function scrollToHole(h, smooth) {
+  const el = scroller.value
+  if (!el) return
+  el.scrollTo({ left: (h - 1) * el.clientWidth, behavior: smooth && !reduced ? 'smooth' : 'instant' })
 }
 
 function goHole(h) {
-  game.setHole(h)
-  selectDefaultPlayer()
+  const target = Math.min(18, Math.max(1, h))
+  // short hops animate, long jumps (via the progress segments) are instant
+  scrollToHole(target, Math.abs(target - game.currentHole) <= 2)
+  if (reduced) game.setHole(target)
 }
 
-function score(n) {
-  if (!activePlayer.value) return
-  game.setScore(activeId.value, hole.value, n)
-  // Auto-advance to the next player on this hole who has no score yet.
-  const idx = activeIndex.value
-  const after = game.players.slice(idx + 1).find((p) => !p.played[hole.value - 1])
-  const before = game.players.slice(0, idx).find((p) => !p.played[hole.value - 1])
-  const nextPlayer = after || before
-  if (nextPlayer) activeId.value = nextPlayer.id
+function onScroll() {
+  const el = scroller.value
+  if (!el || !el.clientWidth) return
+  const idx = Math.round(el.scrollLeft / el.clientWidth) + 1
+  if (idx >= 1 && idx <= 18 && idx !== game.currentHole) game.setHole(idx)
 }
 
-function next() {
-  const idx = activeIndex.value
-  if (!holeComplete.value && idx < game.players.length - 1) {
-    activeId.value = game.players[idx + 1].id
+/* ---------- scoring ---------- */
+let advanceTimer = null
+
+function score(p, h, n) {
+  if (p.played[h - 1] && p.hits[h - 1] === n) {
+    game.clearScore(p.id, h)
     return
   }
-  if (!holeComplete.value) {
-    // Last player, but someone on this hole is missing a score: jump to them.
-    const missing = firstUnscored(hole.value)
-    if (missing) {
-      activeId.value = missing.id
-      return
-    }
-  }
-  if (hole.value < 18) {
-    game.setHole(hole.value + 1)
-    activeId.value = game.players[0]?.id ?? null
+  const wasComplete = game.isHoleComplete(h)
+  game.setScore(p.id, h, n)
+  if (!wasComplete && game.isHoleComplete(h) && h < 18) {
+    clearTimeout(advanceTimer)
+    advanceTimer = setTimeout(() => {
+      if (game.currentHole === h) goHole(h + 1)
+    }, 650)
   }
 }
 
-function previous() {
-  const idx = activeIndex.value
-  if (idx > 0) {
-    activeId.value = game.players[idx - 1].id
-  } else if (hole.value > 1) {
-    game.setHole(hole.value - 1)
-    activeId.value = game.players[game.players.length - 1]?.id ?? null
+function finish() {
+  if (game.isGameComplete) router.push('/ranking')
+  else {
+    const open = game.firstOpenHole
+    goHole(open)
   }
 }
 
-function scrollStrip() {
-  nextTick(() => {
-    const el = strip.value?.children?.[hole.value - 1]
-    el?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
-  })
+function confirmReset() {
+  const ok = window.confirm(
+    'Sämtliche Daten vom aktuellen Spiel werden gelöscht. Willst du das Spiel wirklich zurücksetzen?',
+  )
+  if (!ok) return
+  game.resetGame()
+  router.push('/')
 }
 
-watch(hole, scrollStrip)
+/* ---------- bottom sheet ---------- */
+const PEEK = 74
+const sheet = ref(null)
+const open = ref(false)
+const dragging = ref(false)
+const closedOffset = ref(0)
+const dragOffset = ref(null)
+let startY = 0
+let startOffset = 0
+let moved = 0
 
-onMounted(() => {
-  selectDefaultPlayer()
-  scrollStrip()
+function measure() {
+  closedOffset.value = Math.max(0, (sheet.value?.offsetHeight || 0) - PEEK)
+}
+
+const sheetOffset = computed(() => {
+  if (dragOffset.value !== null) return dragOffset.value
+  return open.value ? 0 : closedOffset.value
+})
+
+function dragStart(e) {
+  measure()
+  dragging.value = true
+  startY = e.clientY
+  startOffset = open.value ? 0 : closedOffset.value
+  moved = 0
+  e.currentTarget.setPointerCapture?.(e.pointerId)
+}
+function dragMove(e) {
+  if (!dragging.value) return
+  const dy = e.clientY - startY
+  moved = Math.max(moved, Math.abs(dy))
+  dragOffset.value = Math.min(closedOffset.value, Math.max(0, startOffset + dy))
+}
+function dragEnd() {
+  if (!dragging.value) return
+  dragging.value = false
+  const end = dragOffset.value ?? startOffset
+  const delta = end - startOffset // negative = dragged up
+  if (moved < 6) open.value = !open.value
+  else if (delta < -40) open.value = true
+  else if (delta > 40) open.value = false
+  else open.value = end < closedOffset.value / 2
+  dragOffset.value = null
+}
+
+onMounted(async () => {
+  await nextTick()
+  scrollToHole(game.currentHole, false)
+  measure()
+  window.addEventListener('resize', measure)
+})
+onBeforeUnmount(() => {
+  clearTimeout(advanceTimer)
+  window.removeEventListener('resize', measure)
 })
 </script>
 
 <style scoped>
 @reference "../style.css";
-.nav-arrow {
-  @apply h-14 w-14 rounded-2xl bg-stone-100 text-4xl font-black text-stone-700 grid place-items-center
-    active:scale-95 disabled:opacity-30 transition;
+
+.play {
+  height: calc(100dvh - var(--tabbar));
+  display: flex;
+  flex-direction: column;
+  max-width: 36rem;
+  margin: 0 auto;
+  overflow: hidden;
 }
-.hole-dot {
-  @apply h-9 w-9 shrink-0 rounded-full text-sm font-extrabold bg-stone-100 text-stone-600 grid place-items-center transition;
+.top {
+  padding: max(0.75rem, env(safe-area-inset-top, 0px)) 1rem 0.5rem;
 }
-.hole-dot-done {
-  @apply bg-grass/15 text-grass;
+
+/* progress segments */
+.segs {
+  display: grid;
+  grid-template-columns: repeat(18, 1fr);
+  gap: 3px;
+  margin-top: 0.85rem;
 }
-.hole-dot-current {
-  @apply bg-brand text-white scale-110 shadow;
+.seg {
+  height: 22px;
+  position: relative;
+  background: none;
+  border: 0;
+  padding: 0;
 }
-.chip {
-  @apply rounded-full bg-stone-100 px-3 py-1.5 text-xs font-bold text-stone-700 transition;
+.seg::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 9px;
+  height: 5px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background 0.3s, height 0.25s, top 0.25s, box-shadow 0.25s;
 }
-.chip-on {
-  @apply bg-ink text-white;
+.seg-partial::after { background: rgba(255, 210, 63, 0.45); }
+.seg-done::after { background: #3ddc97; }
+.seg-current::after {
+  background: #ffd23f;
+  top: 7px;
+  height: 9px;
+  box-shadow: 0 0 12px rgba(255, 210, 63, 0.7);
 }
-.player-row {
-  @apply w-full flex items-center justify-between gap-3 rounded-xl border-2 border-transparent bg-stone-50 px-3 py-2.5 transition;
+
+/* swipe track */
+.scroller {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
 }
-.player-row-active {
-  @apply border-brand bg-brand/5;
+.slide {
+  flex: 0 0 100%;
+  width: 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  overflow-y: auto;
+  padding: 0.25rem 1rem calc(74px + 1rem);
 }
-.avatar {
-  @apply h-10 w-10 shrink-0 rounded-full bg-stone-200 text-stone-700 font-extrabold text-sm grid place-items-center;
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 0.4rem;
 }
-.avatar-active {
-  @apply bg-brand text-white;
+.hole-num {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 4.75rem;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  background: linear-gradient(180deg, #ffffff 30%, #ffd23f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 8px 40px rgba(255, 210, 63, 0.25);
 }
-.score-badge {
-  @apply h-11 w-11 shrink-0 rounded-xl bg-white ring-1 ring-stone-200 text-2xl font-black grid place-items-center;
+.arrow {
+  height: 52px;
+  width: 52px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  transition: transform 0.15s, opacity 0.2s;
 }
-.score-badge-empty {
-  @apply text-stone-300;
+.arrow:active { transform: scale(0.88); }
+.arrow:disabled { opacity: 0.2; }
+
+.rows { display: grid; gap: 0.5rem; }
+.row { padding: 0.55rem 0.65rem 0.6rem; }
+.cur {
+  min-width: 2.4rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--c);
 }
-.score-btn {
-  @apply aspect-square min-h-12 rounded-xl bg-stone-100 text-2xl font-black text-stone-800
-    active:scale-95 transition hover:bg-stone-200;
+.cur-empty { color: rgba(255, 255, 255, 0.25); }
+
+.pad {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin-top: 0.5rem;
 }
-.score-btn-selected {
-  @apply bg-grass text-white hover:bg-grass shadow-md;
+.num {
+  height: 43px;
+  border-radius: 0.85rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: transform 0.12s, background 0.2s, color 0.2s, box-shadow 0.2s;
 }
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+.num:active { transform: scale(0.88); }
+.num-max { color: #ff8b84; box-shadow: inset 0 0 0 1px rgba(229, 50, 43, 0.45); }
+.num-on {
+  background: var(--c);
+  color: #07110b;
+  box-shadow: 0 6px 18px color-mix(in oklab, var(--c) 45%, transparent);
+  animation: pop-in 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
-.no-scrollbar {
-  scrollbar-width: none;
+
+.hint {
+  margin-top: 0.55rem;
+  text-align: center;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.4);
+}
+.hint b { color: #ff8b84; }
+.foot { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+.foot .btn { padding-top: 0.75rem; padding-bottom: 0.75rem; font-size: 0.95rem; }
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+}
+.pill:active { transform: scale(0.94); }
+.pill-sun { background: #ffd23f; color: #07110b; box-shadow: 0 6px 20px rgba(255, 210, 63, 0.35); }
+
+/* bottom sheet */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: fade 0.2s ease;
+}
+@keyframes fade { from { opacity: 0; } }
+.sheet {
+  position: fixed;
+  z-index: 30;
+  left: 0;
+  right: 0;
+  bottom: var(--tabbar);
+  margin: 0 auto;
+  max-width: 36rem;
+  height: min(68dvh, 540px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 1.75rem 1.75rem 0 0;
+  background: rgba(10, 26, 16, 0.92);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.sheet.dragging { transition: none; }
+.grab {
+  height: 74px;
+  flex-shrink: 0;
+  padding: 0.5rem 1rem 0;
+  touch-action: none;
+  cursor: grab;
+}
+.bar {
+  display: block;
+  margin: 0 auto 0.55rem;
+  height: 5px;
+  width: 44px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.28);
+}
+.peek { display: flex; align-items: center; gap: 0.45rem; overflow-x: auto; touch-action: pan-x; }
+.chipmini {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.4rem 0.7rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.09);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.chipmini b { color: #ffd23f; }
+.chipmini i { width: 8px; height: 8px; border-radius: 9999px; }
+.chipmini em { font-style: normal; font-family: var(--font-display); color: #fff; margin-left: 0.15rem; }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.5rem 1rem 1.25rem; }
+.lb {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.06);
+}
+.lb-first { background: rgba(255, 210, 63, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 210, 63, 0.35); }
+.rk {
+  width: 1.4rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: #ffd23f;
+}
+
+/* video modal */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.75);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.modal-card {
+  width: 100%;
+  max-width: 24rem;
+  padding: 1rem;
+  border-radius: 1.75rem;
+  background: #0d1f14;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 30px 80px rgba(0, 0, 0, 0.6);
 }
 </style>

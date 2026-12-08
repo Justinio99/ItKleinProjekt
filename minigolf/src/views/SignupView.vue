@@ -1,12 +1,16 @@
 <template>
-  <div class="space-y-5">
-    <section class="text-center pt-2">
-      <img :src="logo" alt="Minigolf-Club Bern" class="mx-auto h-20 w-20 rounded-full shadow" />
-      <h1 class="mt-3 text-2xl font-black">Registrieren</h1>
-      <p class="text-sm text-stone-600">Erstelle dein Club-Member-Konto.</p>
+  <div class="page">
+    <section class="text-center pt-4">
+      <div class="relative inline-block">
+        <div class="absolute inset-0 -m-4 rounded-full bg-sun/25 blur-2xl"></div>
+        <img :src="logo" alt="Minigolf-Club Bern" class="relative h-20 w-20 rounded-full ring-4 ring-white/15" />
+      </div>
+      <p class="kicker mt-5">Club Member</p>
+      <h1 class="text-4xl font-bold">Registrieren</h1>
+      <p class="mt-2 text-sm text-white/55">Erstelle dein Club-Member-Konto.</p>
     </section>
 
-    <form class="card space-y-3" @submit.prevent="signUp">
+    <form class="glass mt-6 p-5 space-y-4" @submit.prevent="signUp">
       <div class="grid grid-cols-2 gap-3">
         <label class="block">
           <span class="label">Vorname</span>
@@ -23,17 +27,10 @@
       </label>
       <label class="block">
         <span class="label">Passwort</span>
-        <input
-          v-model="password"
-          type="password"
-          class="input"
-          autocomplete="new-password"
-          minlength="6"
-          required
-        />
+        <input v-model="password" type="password" class="input" autocomplete="new-password" minlength="6" required />
       </label>
 
-      <label class="flex items-center justify-between rounded-xl bg-stone-50 px-4 py-3 cursor-pointer">
+      <label class="flex items-center justify-between rounded-2xl bg-white/[0.07] ring-1 ring-white/10 px-4 py-3.5 cursor-pointer">
         <span class="font-bold">Club-Mitglied?</span>
         <span class="switch" :class="{ 'switch-on': isClubMember }">
           <input v-model="isClubMember" type="checkbox" class="sr-only" />
@@ -41,16 +38,16 @@
         </span>
       </label>
 
-      <p v-if="error" class="text-sm text-brand font-bold">{{ error }}</p>
-      <p v-if="success" class="text-sm text-grass font-bold">Dein Account wurde erfolgreich erstellt!</p>
-      <button type="submit" class="btn btn-primary w-full" :disabled="loading">
+      <p v-if="error" class="text-sm text-[#ff8b84] font-semibold">{{ error }}</p>
+      <p v-if="success" class="text-sm text-mint font-semibold">Dein Account wurde erfolgreich erstellt!</p>
+      <button type="submit" class="btn btn-primary w-full !py-4" :disabled="loading">
         {{ loading ? 'Wird erstellt…' : 'Registrieren' }}
       </button>
     </form>
 
-    <p class="text-center text-sm text-stone-600">
+    <p class="mt-5 text-center text-sm text-white/55">
       Schon registriert?
-      <router-link to="/login" class="font-bold text-brand underline">Zum Login</router-link>
+      <router-link to="/login" class="font-bold text-sun underline">Zum Login</router-link>
     </p>
   </div>
 </template>
@@ -96,13 +93,9 @@ async function signUp() {
 
 <style scoped>
 @reference "../style.css";
-.label { @apply block text-sm font-bold text-stone-700 mb-1; }
-.switch {
-  @apply relative inline-block h-7 w-12 rounded-full bg-stone-300 transition-colors;
-}
-.switch-on { @apply bg-grass; }
-.knob {
-  @apply absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform;
-}
+.label { @apply block text-xs font-bold uppercase tracking-wider text-white/50 mb-1.5; }
+.switch { @apply relative inline-block h-7 w-12 rounded-full bg-white/20 transition-colors; }
+.switch-on { @apply bg-mint; }
+.knob { @apply absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform; }
 .switch-on .knob { transform: translateX(20px); }
 </style>

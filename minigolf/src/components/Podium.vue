@@ -10,7 +10,7 @@
         <!-- Player above the block -->
         <div class="who" :class="{ show: risen[slot.place] }">
           <div v-if="slot.place === 1" class="crown" :class="{ bounce: crownOn }" aria-hidden="true">
-            <svg viewBox="0 0 64 48" width="44" height="34">
+            <svg viewBox="0 0 64 48" width="48" height="37">
               <path
                 d="M6 40 L2 12 L18 26 L32 4 L46 26 L62 12 L58 40 Z"
                 fill="#f5c518"
@@ -24,6 +24,7 @@
               <circle cx="48" cy="30" r="2.6" fill="#2f8f4e" />
             </svg>
           </div>
+          <PlayerAvatar :id="slot.entry.id" :name="slot.entry.name" :size="slot.place === 1 ? 'lg' : 'md'" class="av" />
           <p class="name" :title="slot.entry.name">{{ slot.entry.name }}</p>
           <p class="score">
             <span class="score-num">{{ displayed[slot.entry.id] ?? 0 }}</span>
@@ -45,6 +46,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import confetti from 'canvas-confetti'
+import PlayerAvatar from './PlayerAvatar.vue'
 
 const props = defineProps({
   /** Sorted ranking: [{ id, name, result, rank }] ascending (best first). */
@@ -154,14 +156,17 @@ onBeforeUnmount(clearAll)
 <style scoped>
 .podium-wrap {
   position: relative;
-  padding-top: 0.5rem;
+  padding-top: 0.25rem;
 }
 .podium {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 6px;
-  min-height: 330px;
+  gap: 8px;
+  /* content height: crown + avatar + name + score + tallest block, no dead space */
+  height: 318px;
+  /* clip the blocks at the ground line but let the crown/confetti overflow upwards */
+  clip-path: inset(-80px -24px 0 -24px);
 }
 .podium-n1 .slot {
   width: 46%;
@@ -175,14 +180,16 @@ onBeforeUnmount(clearAll)
   justify-content: flex-end;
 }
 
-/* Players fade/slide in when their block has risen */
 .who {
   text-align: center;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   opacity: 0;
   transform: translateY(14px);
   transition: opacity 0.45s ease 0.35s, transform 0.45s ease 0.35s;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 .who.show {
   opacity: 1;
@@ -193,6 +200,8 @@ onBeforeUnmount(clearAll)
   justify-content: center;
   transform-origin: 50% 100%;
   opacity: 0;
+  margin-bottom: -4px;
+  filter: drop-shadow(0 4px 12px rgba(255, 210, 63, 0.55));
 }
 .crown.bounce {
   animation: crown-bounce 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
@@ -203,62 +212,70 @@ onBeforeUnmount(clearAll)
   100% { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
 }
 .name {
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-size: 1rem;
   line-height: 1.2;
+  margin-top: 6px;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 0 2px;
+  color: #fff;
 }
 .score {
-  font-size: 0.8rem;
-  color: #57534e;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.55);
 }
 .score-num {
-  font-weight: 900;
-  font-size: 1.25rem;
-  color: #1c1917;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.4rem;
+  color: #fff;
   font-variant-numeric: tabular-nums;
 }
 .score-unit {
   margin-left: 3px;
 }
 
-/* Blocks start below the ground and rise */
 .block {
   width: 100%;
-  border-radius: 12px 12px 4px 4px;
+  border-radius: 16px 16px 4px 4px;
   display: flex;
   justify-content: center;
-  padding-top: 12px;
+  padding-top: 10px;
   transform: translateY(110%);
   transition: transform 0.8s cubic-bezier(0.22, 1.4, 0.36, 1);
-  box-shadow: inset 0 -10px 0 rgba(0, 0, 0, 0.08), 0 6px 16px rgba(0, 0, 0, 0.08);
+  position: relative;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -14px 24px rgba(0, 0, 0, 0.18),
+    0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.block::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.35), transparent 40%);
+  pointer-events: none;
 }
 .slot.risen .block {
   transform: translateY(0);
 }
-.block-1 { height: 170px; background: linear-gradient(180deg, #f9dc4a, #eec21a); }
-.block-2 { height: 125px; background: linear-gradient(180deg, #e4e7eb, #c3c9d1); }
-.block-3 { height: 90px; background: linear-gradient(180deg, #e2a36b, #c8814a); }
+.block-1 { height: 168px; background: linear-gradient(180deg, #ffe066, #e6a800); box-shadow: 0 0 40px rgba(255, 210, 63, 0.35), inset 0 1px 0 rgba(255,255,255,.5), inset 0 -14px 24px rgba(0,0,0,.18); }
+.block-2 { height: 122px; background: linear-gradient(180deg, #e9edf2, #9ea8b5); }
+.block-3 { height: 88px; background: linear-gradient(180deg, #f0b27a, #b46a2c); }
 .place {
-  font-size: 2.6rem;
-  font-weight: 900;
-  color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.12);
+  font-family: var(--font-display);
+  font-size: 2.8rem;
+  font-weight: 700;
+  color: rgba(7, 17, 11, 0.78);
   line-height: 1;
 }
 .ground {
-  height: 6px;
+  height: 4px;
   border-radius: 3px;
-  background: #d6d3d1;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
   margin-top: -1px;
-}
-
-/* Clip the rising blocks at the ground line */
-.podium {
-  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {

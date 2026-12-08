@@ -1,12 +1,9 @@
 import { defineStore } from 'pinia'
-import {
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut,
-} from 'firebase/auth'
-import { doc, setDoc } from 'firebase/firestore'
-import { auth, db } from '../lib/firebase'
+// Firebase Auth / Firestore are loaded lazily (dynamic import) to keep the main bundle small.
+const loadAuth = async () => {
+  const [{ auth }, fa] = await Promise.all([import('../lib/firebaseAuth'), import('firebase/auth')])
+  return { auth, ...fa }
+}
 
 let readyPromise = null
 
@@ -38,11 +35,18 @@ export const useAuthStore = defineStore('auth', {
     init() {
       if (readyPromise) return readyPromise
       readyPromise = new Promise((resolve) => {
-        onAuthStateChanged(auth, (user) => {
-          this.user = user ? { uid: user.uid, email: user.email } : null
-          this.initialized = true
-          resolve(user)
-        })
+        loadAuth()
+          .then(({ auth, onAuthStateChanged }) => {
+            onAuthStateChanged(auth, (user) => {
+              this.user = user ? { uid: user.uid, email: user.email } : null
+              this.initialized = true
+              resolve(user)
+            })
+          })
+          .catch(() => {
+            this.initialized = true
+            resolve(null)
+          })
       })
       return readyPromise
     },
@@ -50,11 +54,17 @@ export const useAuthStore = defineStore('auth', {
       return this.init()
     },
     async login(email, password) {
+      const { auth, signInWithEmailAndPassword } = await loadAuth()
       await signInWithEmailAndPassword(auth, email, password)
     },
     async signup({ email, password, firstname, lastname, isClubMember }) {
+      const { auth, createUserWithEmailAndPassword } = await loadAuth()
       const cred = await createUserWithEmailAndPassword(auth, email, password)
       // Same document layout as the original app: users/{uid}
+      const [{ db }, { doc, setDoc }] = await Promise.all([
+        import('../lib/firebaseDb'),
+        import('firebase/firestore'),
+      ])
       await setDoc(doc(db, 'users', cred.user.uid), {
         firstname,
         lastname,
@@ -62,6 +72,7 @@ export const useAuthStore = defineStore('auth', {
       })
     },
     async logout() {
+      const { auth, signOut } = await loadAuth()
       await signOut(auth)
     },
   },

@@ -1,47 +1,64 @@
 <template>
-  <div class="space-y-5">
-    <h1 class="text-3xl font-black text-center">Statistik</h1>
+  <div class="page">
+    <header>
+      <p class="kicker">Meine Resultate</p>
+      <h1 class="text-4xl font-bold">Statistik</h1>
+    </header>
 
-    <div class="flex justify-center gap-1.5 rounded-full bg-stone-200/70 p-1">
+    <div class="seg-wrap mt-5" role="tablist">
       <button
         v-for="opt in intervals"
         :key="opt.value"
         type="button"
-        class="seg"
-        :class="{ 'seg-on': interval === opt.value }"
+        role="tab"
+        class="seg-btn"
+        :class="{ on: interval === opt.value }"
+        :aria-selected="interval === opt.value"
         @click="interval = opt.value"
       >{{ opt.label }}</button>
     </div>
 
-    <p v-if="loading" class="text-center text-stone-500">Lade Resultate…</p>
-    <p v-else-if="error" class="text-center text-brand font-bold">{{ error }}</p>
+    <p v-if="loading" class="mt-10 text-center text-white/50">Lade Resultate…</p>
+    <p v-else-if="error" class="mt-10 text-center text-brand font-bold">{{ error }}</p>
 
     <template v-else>
-      <section class="grid grid-cols-3 gap-2">
-        <div class="stat"><span class="stat-v">{{ filtered.length }}</span><span class="stat-l">Spiele</span></div>
-        <div class="stat"><span class="stat-v">{{ average ?? '–' }}</span><span class="stat-l">Ø Schläge</span></div>
-        <div class="stat"><span class="stat-v">{{ best ?? '–' }}</span><span class="stat-l">Bestes</span></div>
+      <section class="mt-4 grid grid-cols-3 gap-2.5">
+        <div class="glass stat">
+          <span class="v">{{ filtered.length }}</span>
+          <span class="l">Spiele</span>
+        </div>
+        <div class="glass stat">
+          <span class="v text-sun">{{ average ?? '–' }}</span>
+          <span class="l">Ø Schläge</span>
+        </div>
+        <div class="glass stat">
+          <span class="v text-mint">{{ best ?? '–' }}</span>
+          <span class="l">Bestes</span>
+        </div>
       </section>
 
-      <section class="card !p-3">
+      <section class="glass mt-4 p-4">
         <div v-if="filtered.length" class="h-64">
           <Line :data="chartData" :options="chartOptions" />
         </div>
-        <p v-else class="text-center text-stone-500 py-10">
+        <div v-else class="py-10 text-center text-white/50">
+          <AppIcon name="chart" :size="36" class="mx-auto mb-2 opacity-60" />
           Keine gespeicherten Spiele in diesem Zeitraum.
-        </p>
+        </div>
       </section>
 
-      <section v-if="filtered.length" class="card !p-3">
-        <h2 class="font-extrabold mb-2 px-1">Gespeicherte Spiele</h2>
-        <ul class="space-y-1.5">
+      <section v-if="filtered.length" class="glass mt-4 p-4">
+        <h2 class="font-display text-lg font-bold mb-3">Gespeicherte Spiele</h2>
+        <ul class="space-y-2">
           <li
             v-for="g in [...filtered].reverse()"
             :key="g.id"
-            class="flex justify-between rounded-xl bg-stone-50 px-3 py-2"
+            class="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3"
           >
-            <span class="text-stone-700">{{ formatDate(g.date) }}</span>
-            <span class="font-black tabular-nums">{{ g.hits }} <span class="text-xs font-bold text-stone-500">Schläge</span></span>
+            <span class="text-white/70">{{ formatDate(g.date) }}</span>
+            <span class="font-display text-xl font-bold tabular-nums">
+              {{ g.hits }} <span class="text-xs font-medium text-white/45">Schläge</span>
+            </span>
           </li>
         </ul>
       </section>
@@ -62,11 +79,11 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js'
-import { collection, getDocs } from 'firebase/firestore'
-import { db } from '../lib/firebase'
+import AppIcon from '../components/AppIcon.vue'
 import { useAuthStore } from '../stores/auth'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend)
+ChartJS.defaults.font.family = "'Inter Variable', system-ui, sans-serif"
 
 const auth = useAuthStore()
 
@@ -95,6 +112,10 @@ onMounted(async () => {
   const uid = auth.user?.uid
   if (!uid) return
   try {
+    const [{ db }, { collection, getDocs }] = await Promise.all([
+      import('../lib/firebaseDb'),
+      import('firebase/firestore'),
+    ])
     const snap = await getDocs(collection(db, 'playedGames', uid, uid))
     games.value = snap.docs
       .map((d) => {
@@ -141,7 +162,6 @@ const chartData = computed(() => {
   let labels
   let values
   if (interval.value === 'year') {
-    // Average per calendar month over the last 12 months
     const months = []
     const now = new Date()
     for (let i = 11; i >= 0; i--) {
@@ -168,14 +188,23 @@ const chartData = computed(() => {
       {
         label: interval.value === 'year' ? 'Ø Schläge pro Monat' : 'Schläge',
         data: values,
-        borderColor: '#d7261e',
-        backgroundColor: 'rgba(215, 38, 30, 0.12)',
-        pointBackgroundColor: '#fff',
-        pointBorderColor: '#d7261e',
-        pointBorderWidth: 2,
+        borderColor: '#ffd23f',
+        backgroundColor: (ctx) => {
+          const { chart } = ctx
+          const area = chart.chartArea
+          if (!area) return 'rgba(255, 210, 63, 0.15)'
+          const g = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom)
+          g.addColorStop(0, 'rgba(255, 210, 63, 0.38)')
+          g.addColorStop(1, 'rgba(255, 210, 63, 0)')
+          return g
+        },
+        pointBackgroundColor: '#0b1c12',
+        pointBorderColor: '#ffd23f',
+        pointBorderWidth: 2.5,
         pointRadius: 4,
+        pointHoverRadius: 6,
         borderWidth: 3,
-        tension: 0.3,
+        tension: 0.35,
         fill: true,
         spanGaps: true,
       },
@@ -186,19 +215,52 @@ const chartData = computed(() => {
 const chartOptions = {
   responsive: true,
   maintainAspectRatio: false,
-  plugins: { legend: { display: true, position: 'bottom' } },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      backgroundColor: 'rgba(5, 11, 7, 0.95)',
+      borderColor: 'rgba(255,255,255,0.15)',
+      borderWidth: 1,
+      titleColor: '#fff',
+      bodyColor: '#ffd23f',
+      padding: 10,
+      cornerRadius: 12,
+    },
+  },
   scales: {
-    y: { beginAtZero: false, ticks: { precision: 0 } },
-    x: { grid: { display: false } },
+    y: {
+      beginAtZero: false,
+      ticks: { precision: 0, color: 'rgba(255,255,255,0.55)' },
+      grid: { color: 'rgba(255,255,255,0.08)' },
+      border: { display: false },
+    },
+    x: {
+      ticks: { color: 'rgba(255,255,255,0.55)', maxRotation: 0 },
+      grid: { display: false },
+      border: { display: false },
+    },
   },
 }
 </script>
 
 <style scoped>
 @reference "../style.css";
-.seg { @apply flex-1 rounded-full px-3 py-2 text-sm font-bold text-stone-600 transition; }
-.seg-on { @apply bg-white text-ink shadow; }
-.stat { @apply card !p-3 text-center flex flex-col; }
-.stat-v { @apply text-2xl font-black tabular-nums; }
-.stat-l { @apply text-xs font-bold text-stone-500; }
+.seg-wrap {
+  @apply flex gap-1 rounded-2xl bg-white/[0.07] ring-1 ring-white/10 p-1;
+}
+.seg-btn {
+  @apply flex-1 rounded-xl px-2 py-2.5 text-sm font-bold text-white/55 transition;
+}
+.seg-btn.on {
+  @apply bg-sun text-ink shadow-md shadow-sun/20;
+}
+.stat {
+  @apply !rounded-2xl p-3.5 text-center flex flex-col gap-0.5;
+}
+.stat .v {
+  @apply font-display text-3xl font-bold tabular-nums leading-tight;
+}
+.stat .l {
+  @apply text-[11px] font-bold uppercase tracking-wider text-white/45;
+}
 </style>

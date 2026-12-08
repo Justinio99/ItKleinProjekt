@@ -10,10 +10,19 @@ Vue 3 + Vite rewrite of the Minigolf-Club Bern (Waldau) scoring app.
 | Bundler | Webpack 3 (vue-cli webpack template) | Vite 8 |
 | State | Vuex 3 | Pinia 4 |
 | Router | vue-router 3 | vue-router 4 |
-| Styling | SCSS (node-sass) + vue-material / Vuetify 1 (declared) | Tailwind CSS 4 |
+| Styling | SCSS (node-sass) + vue-material / Vuetify 1 (declared) | Tailwind CSS 4, dark theme, bundled fonts (`@fontsource-variable` Space Grotesk + Inter) |
 | Firebase | firebase 7 (compat API) | firebase 13 (modular API) |
 | Charts | vue-chartjs 3 / chart.js 2 | vue-chartjs 5 / chart.js 4 |
-| Carousel | vue-flickity | native hole navigation |
+| Carousel | vue-flickity | native scroll-snap swipe between holes |
+
+## UI (redesign-ui)
+
+Dark, native-app-style UI: deep course-green background, MC Bern red/yellow accents, glass cards,
+bottom tab bar (Start · Spiel · Statistik · Reglement · Login/Logout), player setup with coloured
+avatar chips, one full-screen card per hole (swipe or arrows, 1–7 stroke pad, 18-segment progress bar and
+ring, pull-up live leaderboard sheet), animated podium, scorecard with sticky names, dark Chart.js
+statistics. Firebase Auth and Firestore are loaded lazily (separate chunks), the main bundle is ~120 kB
+(was ~685 kB).
 
 ## Features
 
@@ -61,6 +70,15 @@ Scripts:
 npm run deploy:test   # build + firebase deploy --only hosting:test
 npm run deploy:prod   # build + firebase deploy --only hosting:prod
 ```
+
+### Preview channel (keeps the main test site untouched)
+
+```bash
+npm run build
+npx firebase-tools hosting:channel:deploy redesign --only test --expires 30d --project minigolf-club-bern
+```
+
+Prints a URL like `https://minigolf-club-bern-test--redesign-<hash>.web.app`.
 
 ### One-time setup for the test deployment
 
