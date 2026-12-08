@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-dvh">
+  <div class="min-h-dvh" :class="{ 'consent-open': consent.bannerOpen }">
     <router-view v-slot="{ Component }">
       <transition name="page" mode="out-in">
         <component :is="Component" />
@@ -28,6 +28,11 @@ watch(
   { immediate: true },
 )
 </script>
+
+<style>
+/* Keep page content scrollable above the consent banner while it is open. */
+.consent-open .page { padding-bottom: calc(var(--tabbar) + 17rem); }
+</style>
 
 <style>
 .page-enter-active,

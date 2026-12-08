@@ -71,6 +71,20 @@ export const useAuthStore = defineStore('auth', {
         isClubMember,
       })
     },
+    /**
+     * Sends a password reset e-mail (German template). Resolves neutrally when the account does
+     * not exist, so the UI never reveals whether an e-mail is registered.
+     */
+    async sendPasswordReset(email) {
+      const { auth, sendPasswordResetEmail } = await loadAuth()
+      auth.languageCode = 'de'
+      try {
+        await sendPasswordResetEmail(auth, email)
+      } catch (err) {
+        if (err?.code === 'auth/user-not-found') return
+        throw err
+      }
+    },
     async logout() {
       const { auth, signOut } = await loadAuth()
       await signOut(auth)

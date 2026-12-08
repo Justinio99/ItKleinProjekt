@@ -7,6 +7,11 @@ const routes = [
   { path: '/', name: 'start', component: () => import('../views/StartView.vue') },
   { path: '/neu', name: 'setup', component: () => import('../views/SetupView.vue') },
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
+  {
+    path: '/passwort-vergessen',
+    name: 'password-reset',
+    component: () => import('../views/PasswordResetView.vue'),
+  },
   { path: '/signup', name: 'signup', component: () => import('../views/SignupView.vue') },
   {
     path: '/Traks',
