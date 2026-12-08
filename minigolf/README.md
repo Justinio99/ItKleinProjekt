@@ -1,4 +1,4 @@
-# MC Bern Minigolf · Waldau – Scoring App
+# Minigolf Bern-Waldau – Scoring App
 
 Vue 3 + Vite rewrite of the Minigolf-Club Bern (Waldau) scoring app.
 

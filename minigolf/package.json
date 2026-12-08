@@ -1,7 +1,7 @@
 {
   "name": "minigolf",
   "version": "2.0.0",
-  "description": "MC Bern (Waldau) Minigolf Scoring App",
+  "description": "Minigolf Bern-Waldau – Scoring App",
   "author": "Justin Spring",
   "private": true,
   "type": "module",
