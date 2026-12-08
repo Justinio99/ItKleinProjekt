@@ -27,6 +27,23 @@
         </div>
       </section>
 
+      <!-- Live-Rangliste / Bildschirm-Modus -->
+      <section class="glass mt-4 flex items-center gap-3 p-3">
+        <router-link :to="`/turniere/${id}/live`" class="flex min-w-0 flex-1 items-center gap-3">
+          <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-mint/15 text-mint ring-1 ring-mint/30">
+            <AppIcon name="chart" :size="22" />
+          </span>
+          <span class="min-w-0">
+            <span class="block font-display font-bold">Live-Rangliste</span>
+            <span class="block text-xs text-white/55">Für Zuschauer und als Bildschirm im Klubhaus</span>
+          </span>
+        </router-link>
+        <button type="button" class="icon-btn shrink-0" aria-label="Link und QR-Code zur Live-Rangliste" @click="liveShareOpen = true">
+          <AppIcon name="qr" :size="20" />
+        </button>
+      </section>
+      <LiveBoardShare v-if="liveShareOpen" :tournament-id="id" :name="t.name" @close="liveShareOpen = false" />
+
       <!-- Participation -->
       <section class="glass mt-4 p-4">
         <template v-if="t.status === 'abgeschlossen'">
@@ -189,6 +206,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import TournamentStatusChip from '../components/TournamentStatusChip.vue'
 import TournamentLeaderboard from '../components/TournamentLeaderboard.vue'
+import LiveBoardShare from '../components/LiveBoardShare.vue'
 import {
   FLAG_LABELS,
   ENTRY,
@@ -251,6 +269,7 @@ const showSaved = ref(false)
 const saved = ref([])
 const savedLoading = ref(false)
 const replayKey = ref(0)
+const liveShareOpen = ref(false)
 
 const me = computed(() => participants.value.find((p) => p.uid === uid.value) || null)
 const myEntries = computed(() => entries.value.filter((e) => e.uid === uid.value))

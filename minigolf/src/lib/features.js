@@ -28,8 +28,8 @@ export const FEATURES = Object.freeze({
   marker_confirmed: { label: 'Runde als Zähler bestätigt', explore: false, available: true },
   tournament_podium: { label: 'Turnier-Podest', explore: false, available: true },
   tournament_win: { label: 'Turnier gewonnen', explore: false, available: true },
+  live_view: { label: 'Live-Rangliste geöffnet', explore: true, available: true }, // feature/live-leaderboard (merged, wired in TournamentLiveView)
   // ---- NOT merged yet: flip `available` to true when the branch is merged + wired --------
-  live_view: { label: 'Live-Rangliste geöffnet', explore: true, available: false }, // feature/live-leaderboard
   season_view: { label: 'Jahreswertung angeschaut', explore: true, available: false }, // feature/season
   hole_info: { label: 'Bahn-Infos geöffnet', explore: true, available: false }, // feature/hole-info
   pwa_installed: { label: 'App installiert', explore: true, available: false }, // feature/pwa

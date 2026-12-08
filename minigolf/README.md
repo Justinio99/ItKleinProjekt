@@ -177,9 +177,10 @@ Authentication → Settings → Authorized domains. Test and prod share the same
 
 | Branch | Schlüssel | Aufruf einbauen |
 | --- | --- | --- |
-| feature/live-leaderboard | `live_view` | beim Öffnen der Live-Rangliste / Grossbild-Ansicht (`onMounted`) |
 | feature/season | `season_view` | beim Öffnen der Saison-/Jahreswertung (`onMounted`) |
 | feature/hole-info | `hole_info` | beim Öffnen der Bahn-Infos (Sheet/Seite geöffnet) |
 | feature/pwa | `pwa_installed` | im `appinstalled`-Event und wenn `matchMedia('(display-mode: standalone)').matches` |
+
+(`live_view` ist schon eingebaut: `TournamentLiveView.vue`, `available: true`.)
 
 `import { trackFeature } from '../stores/badges'` → `trackFeature('live_view')`.
