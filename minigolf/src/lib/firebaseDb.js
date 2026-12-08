@@ -22,5 +22,5 @@ function createDb() {
 export const db = createDb()
 
 if (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === '1') {
-  connectFirestoreEmulator(db, '127.0.0.1', 8080)
+  connectFirestoreEmulator(db, '127.0.0.1', Number(import.meta.env.VITE_FIRESTORE_EMULATOR_PORT) || 8080)
 }

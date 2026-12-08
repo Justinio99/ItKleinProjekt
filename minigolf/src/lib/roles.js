@@ -40,6 +40,7 @@ const ACTIONS = {
   'tournament.review': 'turnierleiter', // resolve flagged rounds, remove entries
   'tournament.delete': 'admin',
   'roles.manage': 'admin',
+  'holes.edit': 'admin', // Bahn-Infos (Texte, Fotos); Turnierleiter bewusst nicht
 }
 
 /** Friendly German sentence part for "Melde dich an, um …". */
@@ -52,6 +53,7 @@ export const ACTION_PROMPTS = {
   'tournament.submit': 'Turnierrunden einzureichen',
   'tournament.manage': 'Turniere zu verwalten',
   'roles.manage': 'Rollen zu verwalten',
+  'holes.edit': 'Bahn-Infos zu bearbeiten',
   account: 'dein Konto zu verwalten',
 }
 

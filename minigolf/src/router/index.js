@@ -73,11 +73,32 @@ const routes = [
     component: () => import('../views/TournamentEditView.vue'),
     meta: { can: 'tournament.manage' },
   },
+  // Seasons / Jahreswertung: the ranking itself lives on /turniere (tab "Jahreswertung")
+  {
+    path: '/saisons/neu',
+    name: 'saison-neu',
+    component: () => import('../views/SeasonEditView.vue'),
+    meta: { can: 'tournament.manage' },
+  },
+  {
+    path: '/saisons/:id/bearbeiten',
+    name: 'saison-bearbeiten',
+    component: () => import('../views/SeasonEditView.vue'),
+    meta: { can: 'tournament.manage' },
+  },
   {
     path: '/admin/rollen',
     name: 'rollen',
     component: () => import('../views/RolesView.vue'),
     meta: { can: 'roles.manage' },
+  },
+  // Hole info (Bahn-Infos): the overview is public (course info), editing is admin only.
+  { path: '/bahnen', name: 'bahnen', component: () => import('../views/HolesView.vue') },
+  {
+    path: '/admin/bahnen',
+    name: 'bahnen-bearbeiten',
+    component: () => import('../views/HoleEditView.vue'),
+    meta: { can: 'holes.edit' },
   },
   {
     path: '/anmelden-erforderlich',

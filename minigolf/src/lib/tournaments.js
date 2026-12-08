@@ -3,7 +3,7 @@
 // Firestore layout (self-contained, does not touch users/ or playedGames/):
 //   roles/{uid}                                  – { role: 'admin'|'turnierleiter' } (see lib/roles.js)
 //   tournaments/{tid}                            – name, description, startAt, endAt, countedRounds,
-//                                                  status, createdBy, createdAt, updatedAt
+//                                                  status, seasonId?, createdBy, createdAt, updatedAt
 //   tournaments/{tid}/participants/{uid}         – uid, displayName, joinedAt
 //   tournaments/{tid}/entries/{entryId}          – uid, displayName, hits[18], total, aces,
 //                                                  playedAt, source, sourceGameId, createdAt,
@@ -325,6 +325,7 @@ export async function saveTournament(id, form, uid) {
     endAt: Timestamp.fromDate(dayEnd(form.endDate)),
     countedRounds: Number(form.countedRounds),
     status: form.status,
+    seasonId: form.seasonId || null, // season / Jahreswertung (see lib/season.js), organizers only
     updatedAt: serverTimestamp(),
   }
   if (id) {

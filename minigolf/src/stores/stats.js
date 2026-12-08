@@ -4,6 +4,7 @@ import { normalizeGame, computeStats, toPublicStats } from '../lib/stats'
 import { badgeStates, diffAfterSave } from '../lib/badges'
 import { track } from '../lib/analytics'
 import { useBadgesStore, trackFeature } from './badges'
+import { holeCounts } from '../lib/holes'
 
 export function isPermissionDenied(err) {
   const code = String(err?.code || '')
@@ -52,6 +53,7 @@ export const useStatsStore = defineStore('stats', {
     clubLoaded: false,
     clubError: '',
     clubLocked: false, // publicStats not readable yet (rules for it not deployed)
+    noHoleCounts: false, // live rules do not know holeN/holeAces yet (Bahn-Infos)
     clubPending: false, // preference saved, but publicStats write was denied
     lastSave: null, // result of diffAfterSave() for the unlock overlay
   }),
@@ -196,10 +198,21 @@ export const useStatsStore = defineStore('stats', {
     async syncPublic() {
       if (!this.uid || !this.profile.clubOptIn) return
       const { db, doc, setDoc, serverTimestamp } = await fs()
-      await setDoc(doc(db, 'publicStats', this.uid), {
+      const base = {
         ...toPublicStats(this.stats, this.profile.clubDisplayName || this.suggestedDisplayName || 'Mitglied'),
         updatedAt: serverTimestamp(),
-      })
+      }
+      const ref = doc(db, 'publicStats', this.uid)
+      if (this.noHoleCounts) return setDoc(ref, base)
+      // Bahn-Infos: per-hole play/ace counters (aggregates only). Rules deployed before this
+      // feature reject the extra fields -> remember that and write the legacy shape.
+      try {
+        await setDoc(ref, { ...base, ...holeCounts(this.games) })
+      } catch (err) {
+        if (!isPermissionDenied(err)) throw err
+        this.noHoleCounts = true
+        await setDoc(ref, base)
+      }
     },
     async loadClub(force = false) {
       if (this.clubLoaded && !force) return
@@ -215,7 +228,12 @@ export const useStatsStore = defineStore('stats', {
         trackClubRank(this.club, this.uid)
         // Member opted in but their public doc is missing (e.g. opted in before the rules
         // shipped): publish it now.
-        if (this.profile.clubOptIn && !this.club.some((x) => x.uid === this.uid)) {
+        const mine = this.club.find((x) => x.uid === this.uid)
+        // ... or it predates the per-hole counters (Bahn-Infos): refresh it once.
+        if (
+          this.profile.clubOptIn &&
+          (!mine || (this.loaded && !mine.holeN && !this.noHoleCounts))
+        ) {
           await this.syncPublic().catch(() => {})
         }
       } catch (err) {

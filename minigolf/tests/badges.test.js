@@ -67,7 +67,8 @@ describe('catalogue', () => {
   it('hides badges of features that are not merged yet (available: false)', () => {
     const ids = badgeStates([], { uses: {} }).map((b) => b.id)
     expect(ids).toContain('use_live_view') // merged + wired
-    expect(ids).not.toContain('use_season_view')
+    expect(ids).toContain('use_season_view') // merged + wired
+    expect(ids).toContain('use_hole_info') // merged + wired
     expect(ids).not.toContain('use_pwa_installed')
     expect(ids).toContain('use_share_image')
     const all = { uses: {}, features: { ...FEATURES, pwa_installed: { ...FEATURES.pwa_installed, available: true } } }
@@ -188,6 +189,8 @@ describe('Entdecker (feature use)', () => {
     ['use_profile_complete', 'profile_complete'],
     ['use_tournament_registered', 'tournament_registered'],
     ['use_live_view', 'live_view'],
+    ['use_season_view', 'season_view'],
+    ['use_hole_info', 'hole_info'],
   ]
   it.each(single)('%s unlocks with trackFeature(%s) only', (id, key) => {
     expect(on([], id, { uses: {} })).toBe(false)
@@ -195,11 +198,7 @@ describe('Entdecker (feature use)', () => {
     expect(on([], id, ctxWith('qr_crowd'))).toBe(false)
   })
 
-  const unmerged = [
-    ['use_season_view', 'season_view'],
-    ['use_hole_info', 'hole_info'],
-    ['use_pwa_installed', 'pwa_installed'],
-  ]
+  const unmerged = [['use_pwa_installed', 'pwa_installed']]
   it.each(unmerged)('%s is hidden until the feature is available, then driven by %s', (id, key) => {
     expect(badgeStates([], ctxWith(key)).map((b) => b.id)).not.toContain(id)
     const features = { ...FEATURES, [key]: { ...FEATURES[key], available: true } }
@@ -210,19 +209,19 @@ describe('Entdecker (feature use)', () => {
 
   it('explorer (Entdecker): tiers scale with the available features', () => {
     const keys = exploreKeys()
-    expect(keys.length).toBe(10)
+    expect(keys.length).toBe(12)
     expect(lv([], 'explorer', { uses: {} })).toBe(0)
     expect(lv([], 'explorer', ctxWith(...keys.slice(0, 3)))).toBe(0)
-    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 4)))).toBe(1) // ceil(10*0.35) = 4
-    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 7)))).toBe(2) // ceil(10*0.7) = 7
+    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 5)))).toBe(1) // ceil(12*0.35) = 5
+    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 9)))).toBe(2) // ceil(12*0.7) = 9
     expect(lv([], 'explorer', ctxWith(...keys))).toBe(3)
     // unmerged features do not count (and do not raise the bar)
-    expect(lv([], 'explorer', ctxWith(...keys, 'season_view', 'pwa_installed'))).toBe(3)
+    expect(lv([], 'explorer', ctxWith(...keys, 'pwa_installed'))).toBe(3)
     // once all 13 features exist, 13 are needed for gold
     const features = Object.fromEntries(Object.entries(FEATURES).map(([k, v]) => [k, { ...v, available: true }]))
     const all = exploreKeys(features)
     expect(all.length).toBe(13)
-    expect(lv([], 'explorer', { uses: ctxWith(...keys).uses, features })).toBe(2) // 10 of 13: thresholds 5/10/13
+    expect(lv([], 'explorer', { uses: ctxWith(...keys).uses, features })).toBe(2) // 12 of 13: thresholds 5/10/13
     expect(lv([], 'explorer', { uses: ctxWith(...all).uses, features })).toBe(3)
   })
 })

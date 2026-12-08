@@ -65,7 +65,12 @@
             <AppIcon name="left" :size="26" />
           </button>
           <div class="text-center">
-            <p class="kicker">Bahn</p>
+            <p class="kicker flex items-center justify-center gap-1.5">
+              Bahn
+              <button type="button" class="info-btn" :aria-label="`Bahn ${h}: Foto, Tipp und Klub-Schnitt`" @click="openInfo">
+                <AppIcon name="info" :size="16" />
+              </button>
+            </p>
             <p class="hole-num">{{ h }}</p>
             <p class="text-xs font-semibold" :class="game.isHoleComplete(h) ? 'text-mint' : 'text-white/45'">
               {{ scoredCount(h) }}/{{ game.playerCount }} eingetragen
@@ -175,6 +180,18 @@
 
     <LiveShare v-if="isLive && showShare" @close="showShare = false" />
 
+    <!-- Hole info (photo, tip, club average) -->
+    <HoleInfoSheet
+      v-if="showInfo"
+      :number="hole"
+      :hole="holeInfo.hole(hole)"
+      :club="holeInfo.club(hole)"
+      :own="holeInfo.own(hole)"
+      :hint="holeInfo.hint.value"
+      :is-member="holeInfo.isMember.value"
+      @close="showInfo = false"
+    />
+
     <!-- Video modal -->
     <div v-if="showVideo" class="modal" @click.self="showVideo = false">
       <div class="modal-card">
@@ -206,6 +223,8 @@ import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
 import ProgressRing from '../components/ProgressRing.vue'
 import LiveShare from '../components/LiveShare.vue'
+import HoleInfoSheet from '../components/holes/HoleInfoSheet.vue'
+import { useHoleInfo } from '../composables/useHoleInfo'
 import { useGameStore, playerTotal } from '../stores/game'
 import { useLiveStore } from '../stores/live'
 import { HOLE_VIDEOS } from '../lib/constants'
@@ -319,6 +338,14 @@ function finish() {
     const open = game.firstOpenHole
     goHole(open)
   }
+}
+
+const holeInfo = useHoleInfo()
+const showInfo = ref(false)
+function openInfo() {
+  showInfo.value = true
+  holeInfo.load()
+  track('hole_info_open', { hole: hole.value })
 }
 
 function openVideo() {
@@ -673,6 +700,19 @@ onBeforeUnmount(() => {
   font-weight: 700;
   color: #ffd23f;
 }
+
+.info-btn {
+  display: inline-grid;
+  place-items: center;
+  height: 28px;
+  width: 28px;
+  border-radius: 9999px;
+  color: #ffd23f;
+  background: rgba(255, 210, 63, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 63, 0.35);
+  transition: transform 0.15s;
+}
+.info-btn:active { transform: scale(0.9); }
 
 /* video modal */
 .modal {
