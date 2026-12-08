@@ -1,10 +1,12 @@
-// Hole photos (Firebase Storage). READY BUT OFF: the project has no Storage bucket yet.
-// Turn on after Storage was enabled in the Firebase console and storage.rules were deployed:
-//   VITE_ENABLE_STORAGE=1   (and, if the console shows a different bucket than firebaseApp.js:
-//   VITE_STORAGE_BUCKET=minigolf-club-bern.firebasestorage.app)
+// Hole photos (Firebase Storage).
+// Photos live in the ADDITIONAL bucket "minigolf-club-bern-holes" (us-central1, Standard, uniform
+// bucket-level access, linked to Firebase). The default bucket minigolf-club-bern.firebasestorage.app
+// is in the EU multi-region and is left unused. The app config in firebaseApp.js is unchanged.
 // Photos are resized/compressed in the browser first (max 1200 px, WebP or JPEG).
+// Set to false to switch the upload off again (the admin page then offers an https image-URL field).
+export const STORAGE_ENABLED = true
+export const HOLE_PHOTO_BUCKET = 'minigolf-club-bern-holes'
 
-export const STORAGE_ENABLED = import.meta.env.VITE_ENABLE_STORAGE === '1'
 export const MAX_PHOTO_PX = 1200
 export const MAX_PHOTO_BYTES = 1_500_000
 const QUALITY = 0.82
@@ -42,8 +44,7 @@ export async function compressImage(file) {
 
 async function storage() {
   const [{ firebaseApp }, s] = await Promise.all([import('./firebaseApp'), import('firebase/storage')])
-  const bucket = import.meta.env.VITE_STORAGE_BUCKET
-  return { s, st: bucket ? s.getStorage(firebaseApp, `gs://${bucket}`) : s.getStorage(firebaseApp) }
+  return { s, st: s.getStorage(firebaseApp, `gs://${HOLE_PHOTO_BUCKET}`) }
 }
 
 /** Uploads a (compressed) hole photo to holes/{n}/{timestamp}.{ext}; returns { url, path }. */

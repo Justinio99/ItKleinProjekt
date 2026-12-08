@@ -59,7 +59,14 @@
       "port": 9199
     }
   },
-  "storage": {
-    "rules": "storage.rules"
-  }
+  "storage": [
+    {
+      "bucket": "minigolf-club-bern-holes",
+      "rules": "storage.rules"
+    },
+    {
+      "bucket": "minigolf-club-bern.firebasestorage.app",
+      "rules": "storage.rules"
+    }
+  ]
 }
