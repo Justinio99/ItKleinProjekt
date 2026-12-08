@@ -306,6 +306,41 @@ describe('setMemberDisabled', () => {
   })
 })
 
+describe('last admin – cleanup trigger safety net', () => {
+  const roleOf = async (uid) => { const d = await db.doc(`roles/${uid}`).get(); return d.exists ? d.data().role : null }
+  const auditFor = async (uid) => (await db.collection('auditLog').where('targetUid', '==', uid).get()).docs.map((d) => d.data())
+
+  it('an admin who is not the last one: role removed, no warning entry', async () => {
+    await db.doc(`roles/${admin2.uid}`).set({ role: 'admin' })
+    await db.doc(`roles/${admin.uid}`).set({ role: 'admin' })
+    await adminAuth.deleteUser(admin2.uid)
+    await until(async () => (await roleOf(admin2.uid)) === null)
+    assert.equal(await roleOf(admin.uid), 'admin')
+    assert.equal((await auditFor(admin2.uid)).filter((a) => a.action === 'last_admin_self_deleted').length, 0)
+  })
+  it('the LAST admin deleting themselves: role doc is kept and an audit entry is written', async () => {
+    await adminAuth.deleteUser(admin.uid)
+    await until(async () => (await auditFor(admin.uid)).some((a) => a.action === 'last_admin_self_deleted'))
+    assert.equal(await roleOf(admin.uid), 'admin')
+    const e = (await auditFor(admin.uid)).find((a) => a.action === 'last_admin_self_deleted')
+    assert.equal(e.status, 'role_kept')
+    assert.ok(!JSON.stringify(e).includes('example.test'))
+    // trigger retry / repeated run keeps it
+    const { purgeUserData } = await import('../lib/members.js')
+    const c = await purgeUserData(db, admin.uid)
+    assert.equal(c.keptLastAdminRole, 1)
+    assert.equal(await roleOf(admin.uid), 'admin')
+  })
+  it('a normal member who deletes themselves is cleaned up as before', async () => {
+    const m = { email: 'norm@example.test', ...(await signUp('norm@example.test')) }
+    await seedMember(m)
+    await db.doc(`roles/${m.uid}`).delete()
+    await adminAuth.deleteUser(m.uid)
+    await until(async () => !(await exists(`tournaments/t1/entries/${m.uid}_a`)) && !(await exists(`users/${m.uid}`)))
+    assert.equal(await roleOf(m.uid), null)
+  })
+})
+
 describe('audit log', () => {
   it('has a Firestore timestamp on every entry', async () => {
     const all = await db.collection('auditLog').get()

@@ -6,8 +6,11 @@ import {
   buildMemberRows,
   csvCell,
   csvFileName,
+  ADMIN_CHECK_FAILED_MESSAGE,
+  LAST_ADMIN_MESSAGE,
   deletePhrase,
   functionsErrorInfo,
+  isLastAdmin,
   phraseMatches,
   filterMembers,
   formatDate,
@@ -18,6 +21,7 @@ import {
   validateProfile,
 } from '../src/lib/members'
 import { sanitizePath } from '../src/lib/analytics'
+import { ADMIN_CHECK_FAILED_MESSAGE, LAST_ADMIN_MESSAGE, isLastAdmin } from '../src/lib/lastAdmin'
 import { ROLE, roleAllows } from '../src/lib/roles'
 
 const users = [
@@ -200,5 +204,23 @@ describe('Cloud Functions client helpers', () => {
     const r = buildMemberRows({ users: [{ id: 'a', data: { firstname: 'A' } }], locks: [{ id: 'a', data: { reason: 'x', authDisabled: true } }] })[0]
     expect(r.authDisabled).toBe(true)
     expect(by('u2').authDisabled).toBe(false)
+  })
+})
+
+describe('last-admin protection (self-deletion)', () => {
+  const r = (id, role) => ({ id, data: { role } })
+  it('is true only for the single remaining admin', () => {
+    expect(isLastAdmin('a', [r('a', 'admin')])).toBe(true)
+    expect(isLastAdmin('a', [r('a', 'admin'), r('b', 'admin')])).toBe(false)
+    expect(isLastAdmin('a', [r('a', 'admin'), r('t', 'turnierleiter')])).toBe(true)
+  })
+  it('is false for non-admins and unknown users', () => {
+    expect(isLastAdmin('m', [r('a', 'admin'), r('m', 'turnierleiter')])).toBe(false)
+    expect(isLastAdmin('x', [])).toBe(false)
+    expect(isLastAdmin('x', [r('x', 'superuser')])).toBe(false)
+  })
+  it('has a clear German message', () => {
+    expect(LAST_ADMIN_MESSAGE).toMatch(/letzte Admin/)
+    expect(ADMIN_CHECK_FAILED_MESSAGE.length).toBeGreaterThan(10)
   })
 })

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { useAuthStore } from './auth'
 import { assertOnline } from '../lib/offline'
+import { ADMIN_CHECK_FAILED_MESSAGE, LAST_ADMIN_MESSAGE, checkLastAdmin } from '../lib/lastAdmin'
 
 // Account management (Firebase Auth modular SDK + Firestore), all lazily loaded.
 async function loadAuthSdk() {
@@ -88,6 +89,15 @@ export const useAccountStore = defineStore('account', {
       const user = requireUser(sdk.auth)
       if (password) await this.reauthenticate(password)
       const uid = user.uid
+
+      // Last-admin protection: before ANY data is removed, make sure another admin remains.
+      let last
+      try {
+        last = await checkLastAdmin(uid)
+      } catch (err) {
+        throw Object.assign(new Error(ADMIN_CHECK_FAILED_MESSAGE), { code: 'app/admin-check-failed', cause: err })
+      }
+      if (last) throw Object.assign(new Error(LAST_ADMIN_MESSAGE), { code: 'app/last-admin' })
 
       const { db, doc, deleteDoc, collection, getDocs, writeBatch } = await loadDb()
       const games = await getDocs(collection(db, 'playedGames', uid, uid))

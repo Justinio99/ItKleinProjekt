@@ -6,7 +6,7 @@
 //                         user who deleted THEMSELVES leaves behind (roles, tournament entries, …)
 import { initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
-import { getFirestore } from 'firebase-admin/firestore'
+import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { logger } from 'firebase-functions/v2'
 import * as functionsV1 from 'firebase-functions/v1'
@@ -55,6 +55,16 @@ export const cleanupDeletedUser = functionsV1
       validateUid(user.uid)
       const counts = await purgeUserData(db, user.uid)
       logger.info('cleaned up data of a deleted account', counts)
+      if (counts.keptLastAdminRole) {
+        logger.warn('the deleted account was the LAST admin: roles/{uid} kept', { uid: user.uid })
+        await db.collection('auditLog').add({
+          action: 'last_admin_self_deleted',
+          targetUid: user.uid,
+          by: user.uid,
+          status: 'role_kept',
+          at: FieldValue.serverTimestamp(),
+        })
+      }
     } catch (e) {
       logger.error('cleanup after account deletion failed', e)
       throw e // let the platform surface the failure; the data can be purged by retrying deleteMember

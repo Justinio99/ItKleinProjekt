@@ -94,7 +94,7 @@ async function deleteAll(db, refs) {
  */
 export async function purgeUserData(db, uid) {
   validateUid(uid)
-  const counts = { games: 0, participants: 0, entries: 0, markerAnonymised: 0, liveGames: 0 }
+  const counts = { games: 0, participants: 0, entries: 0, markerAnonymised: 0, liveGames: 0, keptLastAdminRole: 0 }
 
   // played games: playedGames/{uid} + subcollection playedGames/{uid}/{uid}/*
   const games = await db.collection(`playedGames/${uid}/${uid}`).count().get()
@@ -129,9 +129,31 @@ export async function purgeUserData(db, uid) {
   counts.liveGames = await deleteAll(db, live.docs.map((d) => d.ref))
 
   // role and lock last: the lock keeps blocking writes while the rest is being removed
-  await db.doc(`roles/${uid}`).delete()
+  const keptRole = await dropRoleUnlessLastAdmin(db, uid)
   await db.doc(`locks/${uid}`).delete()
+  counts.keptLastAdminRole = keptRole ? 1 : 0
   return counts
+}
+
+/**
+ * Deletes roles/{uid} – unless it is the only remaining admin role. The Auth account of a user who deleted
+ * themselves is already gone, but the role doc then stays as a marker that the club has no other admin
+ * (it is listed as "Unbekannt (kein Profil)" in the member list). The app itself refuses the
+ * self-deletion of the last admin beforehand (lib/lastAdmin.js); this is the safety net in the
+ * cleanup trigger. Returns true when the role was kept.
+ */
+export async function dropRoleUnlessLastAdmin(db, uid) {
+  return db.runTransaction(async (tx) => {
+    const ref = db.doc(`roles/${uid}`)
+    const snap = await tx.get(ref)
+    if (!snap.exists) return false
+    if (snap.data().role === 'admin') {
+      const admins = await tx.get(db.collection('roles').where('role', '==', 'admin'))
+      if (!admins.docs.some((d) => d.id !== uid)) return true
+    }
+    tx.delete(ref)
+    return false
+  })
 }
 
 /**
@@ -169,8 +191,10 @@ export async function deleteMember({ db, auth }, caller, targetUid) {
         if (e?.code !== 'auth/user-not-found') throw e
       }
     }
-    await log.update({ status: 'done', authUserDeleted: Boolean(user), ...counts })
-    return { ok: true, authUserDeleted: Boolean(user), ...counts }
+    const publicCounts = { ...counts }
+    delete publicCounts.keptLastAdminRole // internal flag, not part of the callable result / audit
+    await log.update({ status: 'done', authUserDeleted: Boolean(user), ...publicCounts })
+    return { ok: true, authUserDeleted: Boolean(user), ...publicCounts }
   } catch (e) {
     await log.update({ status: 'failed', error: String(e?.code || e?.message || e).slice(0, 200) }).catch(() => {})
     if (e instanceof MemberError) throw e

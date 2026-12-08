@@ -172,6 +172,7 @@
         <p class="mt-2 text-sm text-white/70">
           Dein Konto, dein Profil und alle gespeicherten Spiele werden <b>unwiderruflich gelöscht</b>.
         </p>
+        <p v-if="lastAdmin" class="mt-3 rounded-2xl bg-white/[0.07] px-4 py-3 text-sm text-sun ring-1 ring-sun/30" role="alert" data-testid="last-admin-hint">{{ LAST_ADMIN_MESSAGE }}</p>
         <label class="block mt-4">
           <span class="label">Zur Bestätigung <b class="text-white">LÖSCHEN</b> eingeben</span>
           <input v-model="deleteConfirm" type="text" class="input" autocomplete="off" autocapitalize="characters" />
@@ -186,7 +187,7 @@
           <button
             type="button"
             class="btn btn-danger w-full whitespace-nowrap"
-            :disabled="!canDelete || deleteBusy"
+            :disabled="!canDelete || deleteBusy || lastAdmin"
             @click="confirmDelete"
           >{{ deleteBusy ? 'Wird gelöscht…' : 'Endgültig löschen' }}</button>
         </div>
@@ -208,6 +209,7 @@ import { useAccountStore } from '../stores/account'
 import { useBadgesStore } from '../stores/badges'
 import { useRole } from '../composables/useRole'
 import { track } from '../lib/analytics'
+import { LAST_ADMIN_MESSAGE, checkLastAdmin } from '../lib/lastAdmin'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -252,6 +254,8 @@ const deleteConfirm = ref('')
 const deletePassword = ref('')
 const deleteBusy = ref(false)
 const deleteMsg = ref('')
+// true when the signed-in user is the only admin: self-deletion is refused (see lib/lastAdmin.js)
+const lastAdmin = ref(false)
 
 const fullName = computed(() => {
   const p = profile.value || {}
@@ -422,10 +426,15 @@ function openDelete() {
   deletePassword.value = ''
   deleteMsg.value = ''
   deleteOpen.value = true
+  lastAdmin.value = false
+  if (isAdmin.value && auth.user?.uid) {
+    // best effort: the account store checks again right before deleting
+    checkLastAdmin(auth.user.uid).then((v) => { lastAdmin.value = v }).catch(() => {})
+  }
 }
 
 async function confirmDelete() {
-  if (!canDelete.value) return
+  if (!canDelete.value || lastAdmin.value) return
   deleteBusy.value = true
   deleteMsg.value = ''
   try {
@@ -434,8 +443,11 @@ async function confirmDelete() {
     deleteOpen.value = false
     router.push('/')
   } catch (err) {
+    if (err?.code === 'app/last-admin') lastAdmin.value = true
     deleteMsg.value =
-      err?.code === 'auth/requires-recent-login'
+      err?.code === 'app/last-admin' || err?.code === 'app/admin-check-failed'
+        ? err.message
+        : err?.code === 'auth/requires-recent-login'
         ? 'Bitte melde dich erneut an und versuche es nochmals.'
         : errText(err)
   } finally {
