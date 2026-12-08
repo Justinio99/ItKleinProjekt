@@ -104,6 +104,7 @@ import PlayerAvatar from './PlayerAvatar.vue'
 import { useLiveStore } from '../stores/live'
 import { formatCode, MAX_PLAYERS } from '../lib/live'
 import { track } from '../lib/analytics'
+import { confirmDialog, promptDialog } from '../lib/dialog'
 
 const emit = defineEmits(['close'])
 const router = useRouter()
@@ -150,7 +151,8 @@ async function copy() {
   try {
     await navigator.clipboard.writeText(live.joinUrl)
   } catch {
-    window.prompt('Link kopieren:', live.joinUrl)
+    // Clipboard blocked (e.g. no permission): show the link selected so it can be copied by hand.
+    await promptDialog({ text: 'Link kopieren:', value: live.joinUrl, readonly: true })
   }
   copied.value = true
   track('live_game_share', { method: 'copy' })
@@ -162,35 +164,46 @@ function add() {
   draft.value = ''
 }
 
-function remove(p) {
+async function remove(p) {
   const hasScores = p.played.some(Boolean)
-  const ok = window.confirm(
-    hasScores ? `${p.name} und alle eingetragenen Resultate entfernen?` : `${p.name} entfernen?`,
-  )
+  const ok = await confirmDialog({
+    text:
+      hasScores ? `${p.name} und alle eingetragenen Resultate entfernen?` : `${p.name} entfernen?`,
+    confirmText: 'Entfernen',
+    danger: true,
+  })
   if (ok) live.removePlayer(p.id)
 }
 
-function finish() {
-  const ok = window.confirm('Spiel für alle beenden? Danach sind keine Änderungen mehr möglich.')
+async function finish() {
+  const ok = await confirmDialog({
+    text: 'Spiel für alle beenden? Danach sind keine Änderungen mehr möglich.',
+    confirmText: 'Beenden',
+  })
   if (!ok) return
   live.finish()
   track('live_game_finish', { player_count: live.playerCount, device_count: live.memberCount })
   emit('close')
 }
 
-function leave() {
-  const ok = window.confirm(
+async function leave() {
+  const ok = await confirmDialog({
+    text:
     live.isFinished || live.readOnly
       ? 'Gemeinsames Spiel auf diesem Gerät schliessen?'
       : 'Gemeinsames Spiel verlassen? Es läuft für die anderen weiter, du kannst über den Link zurückkehren.',
-  )
+  })
   if (!ok) return
   live.leave()
   router.push('/')
 }
 
 async function removeGame() {
-  const ok = window.confirm('Spiel für ALLE löschen? Alle Resultate gehen verloren.')
+  const ok = await confirmDialog({
+    text: 'Spiel für ALLE löschen? Alle Resultate gehen verloren.',
+    confirmText: 'Löschen',
+    danger: true,
+  })
   if (!ok) return
   try {
     await live.removeGame()

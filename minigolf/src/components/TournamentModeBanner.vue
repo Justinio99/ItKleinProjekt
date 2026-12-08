@@ -17,6 +17,7 @@ import { useRoute } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import { useTournamentStore } from '../stores/tournament'
 import { useGameStore } from '../stores/game'
+import { confirmDialog } from '../lib/dialog'
 
 const route = useRoute()
 const tstore = useTournamentStore()
@@ -24,8 +25,12 @@ const game = useGameStore()
 tstore.trackGame(game)
 const show = computed(() => tstore.active && ['start', 'setup'].includes(route.name))
 
-function end() {
-  if (window.confirm('Turniermodus beenden? Die Runde wird dann nicht automatisch eingereicht.')) tstore.endMode()
+async function end() {
+  const ok = await confirmDialog({
+    text: 'Turniermodus beenden? Die Runde wird dann nicht automatisch eingereicht.',
+    confirmText: 'Beenden',
+  })
+  if (ok) tstore.endMode()
 }
 </script>
 

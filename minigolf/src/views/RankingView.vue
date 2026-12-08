@@ -248,6 +248,7 @@ import { useStatsStore } from '../stores/stats'
 import BadgeUnlock from '../components/stats/BadgeUnlock.vue'
 import { colorFor } from '../lib/players'
 import { track } from '../lib/analytics'
+import { confirmDialog } from '../lib/dialog'
 
 // Loaded only when the user opens the share sheet, so the canvas renderer stays out of the main bundle.
 const ShareSheet = defineAsyncComponent(() => import('../components/ShareSheet.vue'))
@@ -353,19 +354,24 @@ function finishLive() {
   track('live_game_finish', { player_count: game.playerCount, device_count: game.memberCount })
 }
 
-function closeGame() {
+async function closeGame() {
   if (isLive) {
-    const ok = window.confirm(
-      game.isFinished || game.readOnly
-        ? 'Gemeinsames Spiel auf diesem Gerät schliessen?'
-        : 'Gemeinsames Spiel verlassen? Das Spiel läuft für die anderen weiter, du kannst jederzeit über den Link zurück.',
-    )
+    const ok = await confirmDialog({
+      text:
+        game.isFinished || game.readOnly
+          ? 'Gemeinsames Spiel auf diesem Gerät schliessen?'
+          : 'Gemeinsames Spiel verlassen? Das Spiel läuft für die anderen weiter, du kannst jederzeit über den Link zurück.',
+    })
     if (!ok) return
     game.leave()
     router.push('/')
     return
   }
-  const ok = window.confirm('Spiel schliessen? Die Scorekarte dieses Spiels wird gelöscht.')
+  const ok = await confirmDialog({
+    text: 'Spiel schliessen? Die Scorekarte dieses Spiels wird gelöscht.',
+    confirmText: 'Schliessen',
+    danger: true,
+  })
   if (!ok) return
   game.resetGame()
   router.push('/')

@@ -211,6 +211,7 @@ import { useLiveStore } from '../stores/live'
 import { HOLE_VIDEOS } from '../lib/constants'
 import { colorFor } from '../lib/players'
 import { track } from '../lib/analytics'
+import { confirmDialog } from '../lib/dialog'
 
 const router = useRouter()
 const route = useRoute()
@@ -325,10 +326,13 @@ function openVideo() {
   track('video_view', { hole: hole.value })
 }
 
-function confirmReset() {
-  const ok = window.confirm(
-    'Sämtliche Daten vom aktuellen Spiel werden gelöscht. Willst du das Spiel wirklich zurücksetzen?',
-  )
+async function confirmReset() {
+  const ok = await confirmDialog({
+    text:
+      'Sämtliche Daten vom aktuellen Spiel werden gelöscht. Willst du das Spiel wirklich zurücksetzen?',
+    confirmText: 'Zurücksetzen',
+    danger: true,
+  })
   if (!ok) return
   game.resetGame()
   router.push('/')

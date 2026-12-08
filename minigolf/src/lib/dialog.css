@@ -1,0 +1,149 @@
+/* SweetAlert2 overrides: match the dark glass look of the redesign (see HandicapInfoSheet / account modal).
+   Loaded lazily together with sweetalert2. SweetAlert2's own rules use :where() (0 specificity),
+   so plain class selectors here win regardless of load order. */
+
+.mc-dlg-container.swal2-container {
+  z-index: 1200; /* above tab bar (40), consent banner (60), sheets (61–80) */
+  --swal2-backdrop: rgba(0, 0, 0, 0.65);
+  padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))
+    max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.mc-dlg.swal2-popup {
+  width: min(22.5rem, 100%);
+  padding: 1.5rem 1.25rem 1.25rem;
+  border-radius: 1.75rem;
+  background:
+    radial-gradient(120% 70% at 50% -20%, rgba(31, 122, 68, 0.35) 0%, transparent 65%),
+    #0d1f14;
+  color: #f2f7f3;
+  font-family: var(--font-sans);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 30px 80px rgba(0, 0, 0, 0.6);
+}
+.mc-dlg.mc-dlg-danger.swal2-popup {
+  background:
+    radial-gradient(120% 70% at 50% -20%, rgba(229, 50, 43, 0.28) 0%, transparent 65%),
+    #0d1f14;
+  box-shadow:
+    inset 0 0 0 1px rgba(229, 50, 43, 0.35),
+    0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+.mc-dlg .mc-dlg-title.swal2-title {
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-wrap: balance;
+}
+.mc-dlg.mc-dlg-danger .mc-dlg-title.swal2-title {
+  color: #ff8b84;
+}
+
+.mc-dlg .mc-dlg-text.swal2-html-container {
+  margin: 0.6rem 0 0;
+  padding: 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Buttons: reuse .btn / .btn-sun / .btn-primary / .btn-ghost from style.css.
+   !important: Tailwind utilities live in @layer utilities, which loses to SweetAlert2's unlayered rules. */
+.mc-dlg .mc-dlg-actions.swal2-actions {
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  align-items: stretch;
+  gap: 0.5rem;
+  width: auto;
+  margin: 1.25rem 0 0;
+  padding: 0;
+}
+.mc-dlg .mc-dlg-btn {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0;
+  min-height: 3rem;
+  margin: 0 !important;
+  padding: 0.75rem 0.75rem !important;
+  font-size: 1rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.mc-dlg .mc-dlg-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 210, 63, 0.55);
+}
+.mc-dlg.mc-dlg-danger .mc-dlg-btn:focus-visible {
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.45);
+}
+
+/* Input (prompt) */
+.mc-dlg .mc-dlg-input.swal2-input {
+  width: 100%;
+  height: auto;
+  margin: 1rem 0 0;
+  padding: 0.875rem 1rem;
+  border: 0;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 1rem;
+}
+.mc-dlg .mc-dlg-input.swal2-input:focus {
+  border: 0;
+  box-shadow: inset 0 0 0 2px rgba(255, 210, 63, 0.7);
+}
+
+/* Icons: tint with the app palette and make them smaller */
+.mc-dlg .mc-dlg-icon.swal2-icon {
+  margin: 0 auto 1rem;
+  zoom: 0.8;
+}
+.mc-dlg .swal2-icon.swal2-warning {
+  border-color: #ffd23f;
+  color: #ffd23f;
+}
+.mc-dlg.mc-dlg-danger .swal2-icon.swal2-warning {
+  border-color: #ff8b84;
+  color: #ff8b84;
+}
+.mc-dlg .swal2-icon.swal2-question {
+  border-color: #ffd23f;
+  color: #ffd23f;
+}
+.mc-dlg .swal2-icon.swal2-success {
+  border-color: #3ddc97;
+  color: #3ddc97;
+}
+.mc-dlg .swal2-icon.swal2-success [class^='swal2-success-line'] {
+  background-color: #3ddc97;
+}
+.mc-dlg .swal2-icon.swal2-success .swal2-success-ring {
+  border-color: rgba(61, 220, 151, 0.35);
+}
+.mc-dlg .swal2-icon.swal2-error {
+  border-color: #ff8b84;
+  color: #ff8b84;
+}
+.mc-dlg .swal2-icon.swal2-error [class^='swal2-x-mark-line'] {
+  background-color: #ff8b84;
+}
+.mc-dlg .swal2-icon.swal2-info {
+  border-color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Text selection inside the link field: sun tint instead of the browser's blue */
+.mc-dlg .mc-dlg-input.swal2-input::selection {
+  background: rgba(255, 210, 63, 0.45);
+  color: #fff;
+}

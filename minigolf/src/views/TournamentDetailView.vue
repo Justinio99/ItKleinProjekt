@@ -220,6 +220,7 @@ import { useTournamentStore } from '../stores/tournament'
 import { useRole } from '../composables/useRole'
 import { useHandicap } from '../composables/useHandicap'
 import { track } from '../lib/analytics'
+import { confirmDialog } from '../lib/dialog'
 
 const route = useRoute()
 const router = useRouter()
@@ -310,7 +311,8 @@ async function join() {
 }
 
 async function leave() {
-  if (!window.confirm('Nicht mehr an diesem Turnier teilnehmen?')) return
+  const ok = await confirmDialog({ text: 'Nicht mehr an diesem Turnier teilnehmen?', confirmText: 'Abmelden' })
+  if (!ok) return
   try {
     await leaveTournament(id, uid.value)
     say('Abgemeldet.')
@@ -319,8 +321,16 @@ async function leave() {
   }
 }
 
-function playTournament() {
-  if (game.hasGame && !window.confirm('Es läuft bereits ein Spiel. Neues Turnierspiel starten? (Das aktuelle wird gelöscht.)')) return
+async function playTournament() {
+  if (
+    game.hasGame &&
+    !(await confirmDialog({
+      text: 'Es läuft bereits ein Spiel. Neues Turnierspiel starten? (Das aktuelle wird gelöscht.)',
+      confirmText: 'Neues Spiel',
+      danger: true,
+    }))
+  )
+    return
   game.resetGame()
   // Put the member's tournament name first in the name suggestions on the setup page.
   rememberNames([me.value.displayName])
@@ -382,7 +392,15 @@ async function submitSaved(r) {
 }
 
 async function decide(e, approve) {
-  if (!approve && !window.confirm(`Runde von ${e.displayName} (${e.total}) wirklich ablehnen?`)) return
+  if (
+    !approve &&
+    !(await confirmDialog({
+      text: `Runde von ${e.displayName} (${e.total}) wirklich ablehnen?`,
+      confirmText: 'Ablehnen',
+      danger: true,
+    }))
+  )
+    return
   busy.value = true
   try {
     const status = await markerDecision(id, e, approve)
@@ -419,7 +437,7 @@ async function remove(e) {
   const q = mine && !manage.value
     ? `Deine Runde (${e.total}) zurückziehen?`
     : `Eintrag von ${e.displayName} (${e.total} Schläge, ${formatDay(e.playedAt)}) entfernen?`
-  if (!window.confirm(q)) return
+  if (!(await confirmDialog({ text: q, confirmText: mine && !manage.value ? 'Zurückziehen' : 'Entfernen', danger: true }))) return
   try {
     await removeEntry(id, e.id)
     track('tournament_entry_remove', { by_manager: manage.value && !mine })

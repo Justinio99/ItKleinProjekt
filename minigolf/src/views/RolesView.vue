@@ -63,6 +63,7 @@ import { ROLE_LABELS, assignRole, listMembersWithRoles, removeRole } from '../li
 import { useAuthStore } from '../stores/auth'
 import { useRole } from '../composables/useRole'
 import { track } from '../lib/analytics'
+import { confirmDialog } from '../lib/dialog'
 
 const auth = useAuthStore()
 const { isAdmin } = useRole()
@@ -111,7 +112,11 @@ async function load() {
 async function change(m, role) {
   if ((m.role || 'mitglied') === role) return
   const from = ROLE_LABELS[m.role || 'mitglied']
-  if (!window.confirm(`${m.name}: Rolle von «${from}» zu «${ROLE_LABELS[role]}» ändern?`)) return
+  const ok = await confirmDialog({
+    text: `${m.name}: Rolle von «${from}» zu «${ROLE_LABELS[role]}» ändern?`,
+    confirmText: 'Ändern',
+  })
+  if (!ok) return
   busy.value = m.uid
   msg.value = ''
   try {

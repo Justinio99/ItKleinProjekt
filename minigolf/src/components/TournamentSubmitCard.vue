@@ -76,6 +76,7 @@ import { useGameStore } from '../stores/game'
 import { useTournamentStore } from '../stores/tournament'
 import { useHandicap } from '../composables/useHandicap'
 import { track } from '../lib/analytics'
+import { confirmDialog } from '../lib/dialog'
 
 const auth = useAuthStore()
 const game = useGameStore()
@@ -176,8 +177,12 @@ async function submit() {
 onMounted(prepare)
 watch(() => [game.isGameComplete, auth.user?.uid], prepare)
 
-function end() {
-  if (window.confirm('Turniermodus beenden? Die Runde wird dann nicht eingereicht.')) tstore.endMode()
+async function end() {
+  const ok = await confirmDialog({
+    text: 'Turniermodus beenden? Die Runde wird dann nicht eingereicht.',
+    confirmText: 'Beenden',
+  })
+  if (ok) tstore.endMode()
 }
 </script>
 

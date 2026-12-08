@@ -128,6 +128,7 @@ import { formatCode } from '../lib/live'
 import { track } from '../lib/analytics'
 import { useAuthStore } from '../stores/auth'
 import logo from '../assets/logo-mcbern.png'
+import { confirmDialog } from '../lib/dialog'
 
 const router = useRouter()
 const game = useGameStore()
@@ -135,8 +136,12 @@ const auth = useAuthStore()
 const live = useLiveStore()
 const liveCode = computed(() => live.code)
 
-function leaveLive() {
-  if (window.confirm('Gemeinsames Spiel auf diesem Gerät verlassen? Es läuft für die anderen weiter.')) live.leave()
+async function leaveLive() {
+  const ok = await confirmDialog({
+    text: 'Gemeinsames Spiel auf diesem Gerät verlassen? Es läuft für die anderen weiter.',
+    confirmText: 'Verlassen',
+  })
+  if (ok) live.leave()
 }
 
 const NOTICE_KEY = 'mcbern.notice.stats.v1'
@@ -160,9 +165,13 @@ function dismissNotice() {
   track('stats_notice_dismiss')
 }
 
-function newGame() {
+async function newGame() {
   if (game.hasGame) {
-    const ok = window.confirm('Das laufende Spiel wird gelöscht. Neues Spiel starten?')
+    const ok = await confirmDialog({
+      text: 'Das laufende Spiel wird gelöscht. Neues Spiel starten?',
+      confirmText: 'Neues Spiel',
+      danger: true,
+    })
     if (!ok) return
     game.resetGame()
   }
