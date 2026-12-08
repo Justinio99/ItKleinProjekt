@@ -28,6 +28,13 @@
           <dt>Konto erstellt</dt>
           <dd>{{ createdLabel }}</dd>
         </div>
+        <div class="info col-span-2">
+          <dt>Rolle</dt>
+          <dd>
+            <span class="role-badge" :class="`role-${role}`">{{ roleLabel }}</span>
+            <span class="ml-2 text-xs font-medium text-white/45">{{ roleHint }}</span>
+          </dd>
+        </div>
         <div v-if="profile && typeof profile.isClubMember === 'boolean'" class="info col-span-2">
           <dt>Club-Mitglied</dt>
           <dd>{{ profile.isClubMember ? 'Ja' : 'Nein' }}</dd>
@@ -42,6 +49,18 @@
       >{{ verifySent ? 'Bestätigungs-E-Mail gesendet ✓' : 'Bestätigungs-E-Mail senden' }}</button>
       <p v-if="verifyError" class="msg err mt-2">{{ verifyError }}</p>
     </section>
+
+    <!-- Admin tools (role: admin only) -->
+    <router-link v-if="isAdmin" to="/admin/rollen" class="glass mt-4 p-4 flex items-center gap-3">
+      <span class="grid h-11 w-11 place-items-center rounded-2xl bg-sun/15 text-sun ring-1 ring-sun/25"><AppIcon name="user" :size="20" /></span>
+      <span class="flex-1"><span class="block font-display font-bold">Rollen verwalten</span><span class="block text-xs text-white/55">Admins und Turnierleiter festlegen</span></span>
+      <AppIcon name="right" :size="20" class="text-white/35" />
+    </router-link>
+    <router-link v-if="can('tournament.manage')" to="/turniere/neu" class="glass mt-4 p-4 flex items-center gap-3">
+      <span class="grid h-11 w-11 place-items-center rounded-2xl bg-mint/15 text-mint ring-1 ring-mint/25"><AppIcon name="trophy" :size="20" /></span>
+      <span class="flex-1"><span class="block font-display font-bold">Neues Turnier</span><span class="block text-xs text-white/55">Turnier erstellen</span></span>
+      <AppIcon name="right" :size="20" class="text-white/35" />
+    </router-link>
 
     <!-- Handicap -->
     <HandicapMiniCard class="mt-4" />
@@ -169,11 +188,22 @@ import PlayerAvatar from '../components/PlayerAvatar.vue'
 import HandicapMiniCard from '../components/HandicapMiniCard.vue'
 import { useAuthStore } from '../stores/auth'
 import { useAccountStore } from '../stores/account'
+import { useRole } from '../composables/useRole'
 import { track } from '../lib/analytics'
 
 const router = useRouter()
 const auth = useAuthStore()
 const account = useAccountStore()
+const { role, label: roleLabel, isAdmin, can } = useRole()
+const roleHint = computed(
+  () =>
+    ({
+      admin: 'Alles, inkl. Rollen verwalten',
+      turnierleiter: 'Turniere verwalten',
+      mitglied: 'Spielen, speichern, an Turnieren teilnehmen',
+      gast: '',
+    })[role.value],
+)
 
 const profile = ref(null)
 const refreshing = ref(false)
@@ -401,6 +431,9 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.role-badge { display: inline-block; border-radius: 9999px; padding: 2px 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.7); }
+.role-turnierleiter { background: rgba(61,220,151,0.15); color: #3ddc97; }
+.role-admin { background: rgba(255,210,63,0.16); color: #ffd23f; }
 @reference "../style.css";
 .label { @apply block text-xs font-bold uppercase tracking-wider text-white/50 mb-1.5; }
 .sec-title { @apply font-display text-lg font-bold; }

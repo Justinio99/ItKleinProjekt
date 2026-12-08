@@ -1,6 +1,6 @@
 import { trackPageView } from '../lib/analytics'
 import { createRouter, createWebHistory } from 'vue-router'
-import { useAuthStore } from '../stores/auth'
+import { resolveRole } from '../composables/useRole'
 import { useGameStore } from '../stores/game'
 
 const routes = [
@@ -16,7 +16,7 @@ const routes = [
     path: '/konto',
     name: 'account',
     component: () => import('../views/AccountView.vue'),
-    meta: { requiresAuth: true },
+    meta: { can: 'account' },
   },
   { path: '/signup', name: 'signup', component: () => import('../views/SignupView.vue') },
   {
@@ -36,7 +36,7 @@ const routes = [
     path: '/statistik',
     name: 'statistik',
     component: () => import('../views/StatsView.vue'),
-    meta: { requiresAuth: true },
+    meta: { can: 'stats' },
   },
   { path: '/chart', redirect: '/statistik' },
   // Club tournaments (MBM-4)
@@ -44,25 +44,36 @@ const routes = [
     path: '/turniere',
     name: 'turniere',
     component: () => import('../views/TournamentsView.vue'),
-    meta: { requiresAuth: true },
+    meta: { can: 'tournament.view' },
   },
   {
     path: '/turniere/neu',
     name: 'turnier-neu',
     component: () => import('../views/TournamentEditView.vue'),
-    meta: { requiresAuth: true },
+    meta: { can: 'tournament.manage' },
   },
   {
     path: '/turniere/:id',
     name: 'turnier',
     component: () => import('../views/TournamentDetailView.vue'),
-    meta: { requiresAuth: true },
+    meta: { can: 'tournament.view' },
   },
   {
     path: '/turniere/:id/bearbeiten',
     name: 'turnier-bearbeiten',
     component: () => import('../views/TournamentEditView.vue'),
-    meta: { requiresAuth: true },
+    meta: { can: 'tournament.manage' },
+  },
+  {
+    path: '/admin/rollen',
+    name: 'rollen',
+    component: () => import('../views/RolesView.vue'),
+    meta: { can: 'roles.manage' },
+  },
+  {
+    path: '/anmelden-erforderlich',
+    name: 'gast-hinweis',
+    component: () => import('../views/GuestPromptView.vue'),
   },
   { path: '/gameinfo', name: 'gameinfo', component: () => import('../views/RulesView.vue') },
   { path: '/datenschutz', name: 'datenschutz', component: () => import('../views/PrivacyView.vue') },
@@ -76,10 +87,14 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
-  if (to.meta.requiresAuth) {
-    const authStore = useAuthStore()
-    await authStore.ready()
-    if (!authStore.isLoggedIn) return { name: 'login', query: { redirect: to.fullPath } }
+  // Role check (central, see lib/roles.js): guests get a friendly "Melde dich an, um …" page.
+  const action = to.meta.can
+  if (action || to.meta.requiresAuth) {
+    const roles = await resolveRole()
+    if (roles.role === 'gast') {
+      return { name: 'gast-hinweis', query: { feature: action || 'account', redirect: to.fullPath } }
+    }
+    if (action && !roles.can(action)) return { name: 'start' }
   }
   if (to.meta.requiresGame) {
     const game = useGameStore()

@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
-import { isAdmin as fetchIsAdmin } from '../lib/tournaments'
 
-const MODE_KEY = 'mcbern.minigolf.tournamentMode.v1'
+const MODE_KEY = 'mcbern.minigolf.tournamentMode.v2'
 
 function loadMode() {
   try {
@@ -13,24 +12,29 @@ function loadMode() {
   return null
 }
 
+function freshTracking() {
+  return { holeTimes: Array(18).fill(0), playStart: 0, finishedAt: 0, edited: false }
+}
+
+let tracked = false
+
 /**
- * Tournament mode + admin flag. Kept separate from the game store so the tournament
- * feature merges without touching game.js: a game played while `mode` is set is offered
- * for submission (and submitted automatically when the player is recognised) on the
- * ranking page.
+ * Tournament mode (a game played for a tournament). Kept separate from the game store so the
+ * feature merges without touching game.js. While the mode is active, `trackGame()` records
+ * (a) a timestamp per hole (ms) and (b) whether scores were changed after the round was
+ * complete. Both feed the plausibility check on submit (soft, client-side).
+ * Roles live in stores/role.js.
  */
 export const useTournamentStore = defineStore('tournament', {
   state: () => ({
-    mode: loadMode(), // { id, name, displayName, uid, startedAt }
-    adminUid: null,
-    admin: false,
+    mode: loadMode(), // { id, name, displayName, uid, startedAt, holeTimes[18], playStart, finishedAt, edited }
   }),
   getters: {
     active: (s) => Boolean(s.mode),
   },
   actions: {
     startMode({ id, name, displayName, uid }) {
-      this.mode = { id, name, displayName, uid, startedAt: Date.now() }
+      this.mode = { id, name, displayName, uid, startedAt: Date.now(), ...freshTracking() }
       this.persist()
     },
     endMode() {
@@ -45,16 +49,35 @@ export const useTournamentStore = defineStore('tournament', {
         /* ignore */
       }
     },
-    async loadAdmin(uid) {
-      if (!uid) {
-        this.admin = false
-        this.adminUid = null
-        return false
-      }
-      if (this.adminUid === uid) return this.admin
-      this.admin = await fetchIsAdmin(uid)
-      this.adminUid = uid
-      return this.admin
+    /** Subscribes (once) to the game store's score actions. */
+    trackGame(game) {
+      if (tracked) return
+      tracked = true
+      game.$onAction(({ name, args, after }) => {
+        if (!this.mode) return
+        if (name === 'startGame') {
+          after(() => {
+            Object.assign(this.mode, freshTracking())
+            this.persist()
+          })
+          return
+        }
+        if (name !== 'setScore' && name !== 'clearScore') return
+        const wasComplete = game.isGameComplete
+        after(() => {
+          if (!this.mode) return
+          const now = Date.now()
+          if (wasComplete) {
+            this.mode.edited = true
+          } else if (name === 'setScore') {
+            const h = Number(args[1]) - 1
+            if (!this.mode.playStart) this.mode.playStart = now
+            if (h >= 0 && h < 18 && !this.mode.holeTimes[h]) this.mode.holeTimes[h] = now
+            if (game.isGameComplete) this.mode.finishedAt = now
+          }
+          this.persist()
+        })
+      })
     },
   },
 })

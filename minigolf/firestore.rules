@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Minigolf Bern-Waldau – Cloud Firestore security rules (deployed 2026-12-08 with Justin's OK).
 //
-// feature/tournaments (MBM-4) adds admins/ and tournaments/ below. That part is NOT
+// feature/tournaments (MBM-4) adds roles/, tournaments/ and an admin read rule on users/. That part is NOT
 // deployed yet: until it is, the tournament pages get 'permission denied'.
 //
 // Current live rules (read on 2026-12-08) are fully open:
@@ -24,6 +24,10 @@ service cloud.firestore {
     // Club member profile: users/{uid}
     match /users/{uid} {
       allow read, create, update, delete: if isOwner(uid);
+      // Admins may read all profiles (needed for "Rollen verwalten"). Write stays owner-only.
+      allow get, list: if request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role == 'admin';
     }
 
     // Saved games: playedGames/{uid} (parent doc) and playedGames/{uid}/{uid}/{gameId}
@@ -35,19 +39,30 @@ service cloud.firestore {
       }
     }
 
-    // ---- helpers for club tournaments (MBM-4) ----------------------------------
-    function signedIn() { return request.auth != null; }
+    // ---- roles (MBM-4) ----------------------------------------------------------
+    // roles/{uid} = { role: 'admin' | 'turnierleiter', grantedBy, grantedAt }.
+    // No document = plain member. The FIRST admin is created by hand in the Firebase console
+    // (console writes bypass the rules); nobody can bootstrap or grant themselves a role.
+    function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
     function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
-    function isAdmin() {
-      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
-    }
+    function roleDoc() { return get(/databases/$(database)/documents/roles/$(request.auth.uid)).data; }
+    function hasRoleDoc() { return exists(/databases/$(database)/documents/roles/$(request.auth.uid)); }
+    function isAdmin() { return signedIn() && hasRoleDoc() && roleDoc().role == 'admin'; }
+    // Turnierleiter and admins
+    function isManager() { return signedIn() && hasRoleDoc() && roleDoc().role in ['admin', 'turnierleiter']; }
 
-    // ---- admin role (MBM-4) ---------------------------------------------------
-    // A document admins/{uid} marks that user as admin. Created by hand in the
-    // Firebase console; nobody can write it from the app.
-    match /admins/{uid} {
-      allow get: if isSelf(uid);
-      allow list, write: if false;
+    match /roles/{uid} {
+      // A user reads their own role doc; admins read (and list) all of them.
+      allow get: if isSelf(uid) || isAdmin();
+      allow list: if isAdmin();
+      // Only admins write, never their own doc (no self-grant, no self-demotion => the last
+      // admin cannot lock the club out through the app), and only with valid content.
+      allow create, update: if isAdmin() && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['role', 'grantedBy', 'grantedAt'])
+        && request.resource.data.role in ['admin', 'turnierleiter']
+        && request.resource.data.grantedBy == request.auth.uid
+        && request.resource.data.grantedAt == request.time;
+      allow delete: if isAdmin() && uid != request.auth.uid;
     }
 
     // ---- club tournaments (MBM-4) ---------------------------------------------
@@ -63,9 +78,10 @@ service cloud.firestore {
       }
 
       allow read: if signedIn();
-      allow create: if isAdmin() && validTournament(request.resource.data)
+      // Turnierleiter and admins create, edit and close tournaments; only admins delete.
+      allow create: if isManager() && validTournament(request.resource.data)
         && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isAdmin() && validTournament(request.resource.data)
+      allow update: if isManager() && validTournament(request.resource.data)
         && request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if isAdmin();
 
@@ -82,7 +98,7 @@ service cloud.firestore {
           && request.resource.data.displayName is string
           && request.resource.data.displayName.size() > 0
           && request.resource.data.displayName.size() <= 40;
-        allow delete: if isSelf(uid) || isAdmin();
+        allow delete: if isSelf(uid) || isManager();
       }
 
       match /entries/{entryId} {
@@ -99,17 +115,36 @@ service cloud.firestore {
           return h[0] + h[1] + h[2] + h[3] + h[4] + h[5] + h[6] + h[7] + h[8]
             + h[9] + h[10] + h[11] + h[12] + h[13] + h[14] + h[15] + h[16] + h[17];
         }
+        function validFlags(f) {
+          return f is list && f.size() <= 5
+            && f.hasOnly(['zu_schnell', 'weit_unter_schnitt', 'erste_runde', 'viele_asse', 'nachtraeglich_geaendert']);
+        }
+        function changed(keys) {
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+        }
 
         allow read: if signedIn();
-        // Members submit their own rounds while the tournament is open, after joining.
-        // The round must have 18 valid holes and lie inside the tournament window;
-        // rounds played in Turniermodus use the server time (request.time).
+
+        // CREATE: members submit their OWN round, always as 'pending_marker', naming another
+        // participant as marker (Zähler). A player can never create a confirmed entry.
+        // Window / 18 valid holes / total are validated; Turniermodus rounds use the server time.
         allow create: if isSelf(request.resource.data.uid)
           && entryId.matches(request.auth.uid + '_.*')
           && exists(/databases/$(database)/documents/tournaments/$(tid)/participants/$(request.auth.uid))
           && tournament().status == 'offen'
           && request.resource.data.keys().hasOnly(['uid', 'displayName', 'hits', 'total', 'aces',
-                                                   'source', 'sourceGameId', 'playedAt', 'createdAt'])
+               'source', 'sourceGameId', 'playedAt', 'createdAt', 'status', 'markerUid', 'markerName',
+               'flags', 'handicap', 'holeTimes', 'startedAt', 'finishedAt'])
+          && request.resource.data.status == 'pending_marker'
+          && request.resource.data.markerUid is string
+          && request.resource.data.markerUid != request.auth.uid
+          && exists(/databases/$(database)/documents/tournaments/$(tid)/participants/$(request.resource.data.markerUid))
+          && request.resource.data.markerName is string && request.resource.data.markerName.size() <= 40
+          && validFlags(request.resource.data.flags)
+          && (!('handicap' in request.resource.data) || (request.resource.data.handicap is number
+                && request.resource.data.handicap >= -10 && request.resource.data.handicap <= 36))
+          && (!('holeTimes' in request.resource.data) || (request.resource.data.holeTimes is list
+                && request.resource.data.holeTimes.size() <= 18))
           && validHits(request.resource.data.hits)
           && request.resource.data.total == sum(request.resource.data.hits)
           && request.resource.data.aces is int
@@ -118,10 +153,36 @@ service cloud.firestore {
           && request.resource.data.playedAt >= tournament().startAt
           && request.resource.data.playedAt <= tournament().endAt
           && request.resource.data.createdAt == request.time;
-        allow update: if false;
-        // Admins remove invalid entries; members may withdraw their own while open.
-        allow delete: if isAdmin()
-          || (isSelf(resource.data.uid) && tournament().status == 'offen');
+
+        // UPDATE (status transitions only; the round itself is immutable):
+        //  1) the named marker decides a 'pending_marker' entry, changing only status + markedAt:
+        //       reject            -> 'rejected'
+        //       confirm, no flags -> 'confirmed'
+        //       confirm, flags    -> 'review'
+        //  2) a Turnierleiter/admin (not the player) resolves a 'review' entry -> 'confirmed' |
+        //     'rejected', changing only status + review fields (optional note, max. 300 chars).
+        allow update:
+          if (resource.data.status == 'pending_marker'
+               && signedIn() && resource.data.markerUid == request.auth.uid
+               && resource.data.uid != request.auth.uid
+               && changed(['status', 'markedAt'])
+               && request.resource.data.markedAt == request.time
+               && (request.resource.data.status == 'rejected'
+                   || request.resource.data.status == (resource.data.flags.size() > 0 ? 'review' : 'confirmed')))
+          || (resource.data.status == 'review'
+               && isManager() && resource.data.uid != request.auth.uid
+               && changed(['status', 'reviewNote', 'reviewedBy', 'reviewedAt'])
+               && request.resource.data.status in ['confirmed', 'rejected']
+               && request.resource.data.reviewedBy == request.auth.uid
+               && request.resource.data.reviewedAt == request.time
+               && (!('reviewNote' in request.resource.data)
+                   || (request.resource.data.reviewNote is string && request.resource.data.reviewNote.size() <= 300)));
+
+        // DELETE: Turnierleiter/admins remove invalid entries. Players may only withdraw their
+        // own entries that do not count yet (pending or rejected), while the tournament is open.
+        allow delete: if isManager()
+          || (isSelf(resource.data.uid) && tournament().status == 'offen'
+              && resource.data.status in ['pending_marker', 'rejected']);
       }
     }
 

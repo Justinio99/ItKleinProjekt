@@ -5,14 +5,14 @@
         <AppIcon name="left" :size="22" />
       </button>
       <div>
-        <p class="kicker">Admin</p>
+        <p class="kicker">{{ roleLabel }}</p>
         <h1 class="text-3xl font-bold">{{ id ? 'Turnier bearbeiten' : 'Neues Turnier' }}</h1>
       </div>
     </header>
 
     <p v-if="loading" class="mt-10 text-center text-white/50">Lade…</p>
-    <div v-else-if="!tstore.admin" class="glass mt-5 p-5 text-center text-white/60">
-      Nur Admins können Turniere erstellen und bearbeiten.
+    <div v-else-if="!can('tournament.manage')" class="glass mt-5 p-5 text-center text-white/60">
+      Nur Turnierleiter und Admins können Turniere erstellen und bearbeiten.
     </div>
 
     <form v-else class="glass mt-5 p-4 space-y-4" @submit.prevent="save">
@@ -89,13 +89,13 @@ import {
   validateTournament,
 } from '../lib/tournaments'
 import { useAuthStore } from '../stores/auth'
-import { useTournamentStore } from '../stores/tournament'
+import { useRole } from '../composables/useRole'
 import { track } from '../lib/analytics'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const tstore = useTournamentStore()
+const { can, label: roleLabel } = useRole()
 
 const id = route.params.id || null
 const statuses = [STATUS.planned, STATUS.open, STATUS.closed]
@@ -124,7 +124,6 @@ const error = ref('')
 onMounted(async () => {
   try {
     await auth.ready()
-    await tstore.loadAdmin(auth.user?.uid)
     if (id) {
       const t = await getTournament(id)
       if (!t) {

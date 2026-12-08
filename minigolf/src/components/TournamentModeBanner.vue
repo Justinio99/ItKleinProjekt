@@ -16,9 +16,12 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import { useTournamentStore } from '../stores/tournament'
+import { useGameStore } from '../stores/game'
 
 const route = useRoute()
 const tstore = useTournamentStore()
+const game = useGameStore()
+tstore.trackGame(game)
 const show = computed(() => tstore.active && ['start', 'setup'].includes(route.name))
 
 function end() {

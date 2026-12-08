@@ -5,7 +5,7 @@
         <p class="kicker">MC Bern-Waldau</p>
         <h1 class="text-4xl font-bold">Turniere</h1>
       </div>
-      <router-link v-if="tstore.admin" to="/turniere/neu" class="btn btn-sun !py-2.5 !px-4 text-sm">
+      <router-link v-if="manage" to="/turniere/neu" class="btn btn-sun !py-2.5 !px-4 text-sm">
         <AppIcon name="plus" :size="18" /> Neu
       </router-link>
     </header>
@@ -22,7 +22,7 @@
         <AppIcon name="trophy" :size="40" class="mx-auto mb-2 opacity-60" />
         <p class="font-display font-bold text-white/80">Noch keine Turniere</p>
         <p class="text-sm mt-1">
-          {{ tstore.admin ? 'Erstelle das erste Klub-Turnier.' : 'Sobald der Vorstand ein Turnier eröffnet, erscheint es hier.' }}
+          {{ manage ? 'Erstelle das erste Klub-Turnier.' : 'Sobald der Vorstand ein Turnier eröffnet, erscheint es hier.' }}
         </p>
       </div>
 
@@ -49,15 +49,16 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import TournamentStatusChip from '../components/TournamentStatusChip.vue'
 import { countedLabel, formatRange, listTournaments } from '../lib/tournaments'
 import { useAuthStore } from '../stores/auth'
-import { useTournamentStore } from '../stores/tournament'
+import { useRole } from '../composables/useRole'
 
 const auth = useAuthStore()
-const tstore = useTournamentStore()
+const { can } = useRole()
+const manage = computed(() => can('tournament.manage'))
 const list = ref([])
 const loading = ref(true)
 const error = ref('')
@@ -65,8 +66,7 @@ const error = ref('')
 onMounted(async () => {
   try {
     await auth.ready()
-    const [items] = await Promise.all([listTournaments(), tstore.loadAdmin(auth.user?.uid)])
-    list.value = items
+    list.value = await listTournaments()
   } catch (e) {
     error.value = 'Turniere konnten nicht geladen werden: ' + (e?.message || 'unbekannter Fehler')
   } finally {

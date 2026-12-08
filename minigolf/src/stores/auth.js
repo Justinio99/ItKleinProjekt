@@ -13,6 +13,7 @@ export function snapshotUser(user) {
     email: user.email,
     displayName: user.displayName || '',
     emailVerified: Boolean(user.emailVerified),
+    isAnonymous: Boolean(user.isAnonymous), // anonymous (QR game) users count as guests
     createdAt: user.metadata?.creationTime || null,
   }
 }
@@ -39,7 +40,9 @@ export const useAuthStore = defineStore('auth', {
     initialized: false,
   }),
   getters: {
-    isLoggedIn: (s) => Boolean(s.user),
+    // Anonymous users (QR games) count as guests: not "logged in" for member features.
+    isLoggedIn: (s) => Boolean(s.user) && !s.user.isAnonymous,
+    isAnonymous: (s) => Boolean(s.user?.isAnonymous),
   },
   actions: {
     init() {

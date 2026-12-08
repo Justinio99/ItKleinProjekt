@@ -1,12 +1,15 @@
 // Club tournaments (MBM-4).
 //
 // Firestore layout (self-contained, does not touch users/ or playedGames/):
-//   admins/{uid}                                 – exists => admin (created by hand in the console)
+//   roles/{uid}                                  – { role: 'admin'|'turnierleiter' } (see lib/roles.js)
 //   tournaments/{tid}                            – name, description, startAt, endAt, countedRounds,
 //                                                  status, createdBy, createdAt, updatedAt
 //   tournaments/{tid}/participants/{uid}         – uid, displayName, joinedAt
 //   tournaments/{tid}/entries/{entryId}          – uid, displayName, hits[18], total, aces,
-//                                                  playedAt, source, sourceGameId, createdAt
+//                                                  playedAt, source, sourceGameId, createdAt,
+//                                                  status, markerUid, markerName, flags[],
+//                                                  handicap?, holeTimes?, startedAt?, finishedAt?
+//                                                  (+ markedAt / reviewNote / reviewedBy / reviewedAt)
 //
 // Pure helpers (leaderboard, validation) are exported separately from the Firestore
 // calls so they can be unit-tested and reused (e.g. by the handicap feature).
@@ -21,6 +24,73 @@ export const STATUS_LABELS = {
   geplant: 'Geplant',
   offen: 'Offen',
   abgeschlossen: 'Abgeschlossen',
+}
+
+// ---------------------------------------------------------------- entry status / anti-cheat
+
+/**
+ * Entry lifecycle (enforced in firestore.rules):
+ *   pending_marker --(Zähler bestätigt, keine Flags)--> confirmed
+ *   pending_marker --(Zähler bestätigt, Flags)--------> review --(Turnierleiter/Admin)--> confirmed | rejected
+ *   pending_marker --(Zähler lehnt ab)----------------> rejected
+ * Only 'confirmed' entries count on the leaderboard.
+ */
+export const ENTRY = {
+  pending: 'pending_marker',
+  confirmed: 'confirmed',
+  review: 'review',
+  rejected: 'rejected',
+}
+export const ENTRY_LABELS = {
+  pending_marker: 'Wartet auf Zähler',
+  confirmed: 'Bestätigt',
+  review: 'In Prüfung',
+  rejected: 'Abgelehnt',
+}
+
+// Plausibility thresholds (soft checks, computed on the device).
+export const PLAUSIBILITY = Object.freeze({
+  minRoundMinutes: 8, // 18 holes in less than this => too fast
+  betterThanAvg: 8, // more than this many strokes better than the recent average
+  historyRounds: 5, // size of the "recent rounds" average
+  maxAces: 5, // this many 1er (or more) is suspicious
+})
+export const FLAG_LABELS = {
+  zu_schnell: 'Runde auffällig schnell gespielt',
+  weit_unter_schnitt: 'Deutlich besser als der eigene Schnitt',
+  erste_runde: 'Erste gespeicherte Runde (kein Vergleich möglich)',
+  viele_asse: 'Auffällig viele 1er',
+  nachtraeglich_geaendert: 'Resultat nach Spielende geändert',
+}
+export const FLAG_KEYS = Object.keys(FLAG_LABELS)
+
+/**
+ * Automatic plausibility check. Returns an array of flag keys (empty = unremarkable).
+ * Computed client-side => a soft check only, not tamper-proof.
+ *   hits, total, aces        the round
+ *   startedAt, finishedAt    ms timestamps (only Turniermodus), optional
+ *   edited                   true if scores were changed after the game was complete
+ *   history                  totals of the player's other saved rounds, newest first
+ *   handicap                 own handicap (number) or null
+ */
+export function computeFlags({ total, aces, startedAt, finishedAt, edited, history = [], handicap = null }) {
+  const flags = []
+  if (startedAt && finishedAt && (finishedAt - startedAt) / 60000 < PLAUSIBILITY.minRoundMinutes) {
+    flags.push('zu_schnell')
+  }
+  const recent = history.slice(0, PLAUSIBILITY.historyRounds)
+  if (!recent.length) {
+    flags.push('erste_runde')
+  } else {
+    const avg = recent.reduce((s, v) => s + v, 0) / recent.length
+    const byHandicap = typeof handicap === 'number' && 36 + handicap - total > PLAUSIBILITY.betterThanAvg
+    if (avg - total > PLAUSIBILITY.betterThanAvg || byHandicap) {
+      flags.push('weit_unter_schnitt')
+    }
+  }
+  if (aces >= PLAUSIBILITY.maxAces) flags.push('viele_asse')
+  if (edited) flags.push('nachtraeglich_geaendert')
+  return flags
 }
 
 // ---------------------------------------------------------------- dates
@@ -109,24 +179,26 @@ export function roundFromSavedGame(docId, data) {
 // ---------------------------------------------------------------- leaderboard
 
 /**
- * Builds the ranked leaderboard.
+ * Builds the ranked leaderboard. ONLY entries with status 'confirmed' count; pending / review /
+ * rejected entries stay in `rounds` (shown greyed out) but never in the score.
  *
  * Rules:
- *  - countedRounds = N > 0 ("beste N"): each player's N lowest rounds count. Players who
- *    already have N rounds are ranked by the sum of those rounds; players with fewer
+ *  - countedRounds = N > 0 ("beste N"): each player's N lowest confirmed rounds count. Players
+ *    who already have N rounds are ranked by the sum of those rounds; players with fewer
  *    rounds come after them, ranked by their average (marked as incomplete).
- *  - countedRounds = 0 ("alle"): every round counts and players are ranked by the average
- *    (so playing more often is not penalised); the total is shown as well.
+ *  - countedRounds = 0 ("alle"): every confirmed round counts and players are ranked by the
+ *    average (so playing more often is not penalised); the total is shown as well.
  *  - Ties: lower best single round wins, then more aces (1er) in the counted rounds.
  *    Still equal => shared rank.
  *
- * Handicap hook: pass `options.handicapFor(uid) -> number|null` (strokes per round).
- * When it returns a number, the row gets `net` / `netAvg` (counted score minus handicap
- * per counted round). Ranking stays on gross until the handicap feature decides
- * otherwise (set `options.rankBy = 'net'`).
+ * Handicap (MBM-6): every entry carries the submitter's own handicap at submit time
+ * (`entry.handicap`, read from their own rounds via useHandicap - other users' rounds are
+ * private). Rows get `net` / `netAvg` = counted score minus handicap per counted round, and
+ * `hasHandicap`. Ranking stays on gross unless `options.rankBy === 'net'` (missing handicap = 0).
  */
 export function buildLeaderboard(entries, tournament, options = {}) {
   const n = Number(tournament?.countedRounds) || 0
+  const useNet = options.rankBy === 'net'
   const byUid = new Map()
   for (const e of entries) {
     if (!byUid.has(e.uid)) byUid.set(e.uid, { uid: e.uid, displayName: e.displayName, rounds: [] })
@@ -140,18 +212,22 @@ export function buildLeaderboard(entries, tournament, options = {}) {
   }
 
   const rows = [...byUid.values()].map((row) => {
-    const sorted = [...row.rounds].sort((a, b) => a.total - b.total || b.aces - a.aces)
+    const confirmed = row.rounds.filter((r) => (r.status ?? ENTRY.confirmed) === ENTRY.confirmed)
+    const sorted = [...confirmed].sort((a, b) => a.total - b.total || b.aces - a.aces)
     const counted = n > 0 ? sorted.slice(0, n) : sorted
     const countedIds = new Set(counted.map((r) => r.id))
     const total = counted.reduce((s, r) => s + r.total, 0)
     const aces = counted.reduce((s, r) => s + (r.aces || 0), 0)
     const avg = counted.length ? total / counted.length : null
     const complete = n > 0 ? counted.length >= n : counted.length > 0
+    const hcpSum = counted.reduce((s, r) => s + (typeof r.handicap === 'number' ? r.handicap : 0), 0)
+    const hasHandicap = counted.some((r) => typeof r.handicap === 'number')
     const out = {
       uid: row.uid,
       displayName: row.displayName || 'Mitglied',
       rounds: row.rounds,
       roundCount: row.rounds.length,
+      pendingCount: row.rounds.filter((r) => r.status === ENTRY.pending || r.status === ENTRY.review).length,
       countedCount: counted.length,
       countedIds,
       total,
@@ -159,22 +235,21 @@ export function buildLeaderboard(entries, tournament, options = {}) {
       aces,
       best: sorted.length ? sorted[0].total : null,
       complete,
-      net: null,
-      netAvg: null,
+      hasHandicap,
+      net: counted.length ? total - hcpSum : null,
+      netAvg: counted.length ? (total - hcpSum) / counted.length : null,
     }
-    const hcp = options.handicapFor ? options.handicapFor(row.uid) : null
-    if (typeof hcp === 'number' && counted.length) {
-      out.net = total - hcp * counted.length
-      out.netAvg = out.net / counted.length
+    if (!hasHandicap && !useNet) {
+      out.net = null
+      out.netAvg = null
     }
     return out
   })
 
-  const useNet = options.rankBy === 'net'
   const primary = (r) => {
     if (!r.countedCount) return Infinity
-    if (n > 0 && r.complete) return useNet && r.net != null ? r.net : r.total
-    return useNet && r.netAvg != null ? r.netAvg : r.avg
+    if (n > 0 && r.complete) return useNet ? r.net : r.total
+    return useNet ? r.netAvg : r.avg
   }
   const group = (r) => (!r.countedCount ? 2 : n > 0 && !r.complete ? 1 : 0)
   const cmp = (a, b) =>
@@ -187,13 +262,14 @@ export function buildLeaderboard(entries, tournament, options = {}) {
   let rank = 0
   return rows.map((r, i) => {
     if (i === 0 || cmp(r, rows[i - 1]) !== 0) rank = i + 1
-    // Score shown on the podium/list: sum for "best N" when complete, otherwise average.
     const showAvg = n === 0 || !r.complete
+    const base = useNet ? (showAvg ? r.netAvg : r.net) : showAvg ? r.avg : r.total
     return {
       ...r,
       rank,
-      score: r.countedCount ? (showAvg ? Math.round(r.avg * 10) / 10 : r.total) : null,
+      score: r.countedCount ? (showAvg ? Math.round(base * 10) / 10 : base) : null,
       scoreIsAvg: showAvg,
+      scoreIsNet: useNet,
     }
   })
 }
@@ -207,17 +283,6 @@ async function fs() {
 
 function mapTournament(d) {
   return { id: d.id, ...d.data() }
-}
-
-export async function isAdmin(uid) {
-  if (!uid) return false
-  const { db, doc, getDoc } = await fs()
-  try {
-    const snap = await getDoc(doc(db, 'admins', uid))
-    return snap.exists()
-  } catch {
-    return false
-  }
 }
 
 export async function listTournaments() {
@@ -337,13 +402,19 @@ export async function loadSavedRounds(uid) {
 }
 
 /**
- * Submits a round. source = 'turniermodus' (played now, playedAt = server time) or
- * 'gespeichert' (a saved round; playedAt = its save date, must be inside the window).
- * The entry id is derived from the source so the same saved round can't be submitted twice.
+ * Submits a round for a tournament. The entry starts as 'pending_marker': the chosen marker
+ * (Zähler, another participant) must confirm it before it counts.
+ * source = 'turniermodus' (played now, playedAt = server time) or 'gespeichert' (saved round;
+ * playedAt = its save date, must be inside the window). The entry id is derived from the source
+ * so the same round can't be submitted twice.
+ * `flags` come from computeFlags() (soft, client-side plausibility check).
  */
-export async function submitRound(tournament, { uid, displayName, hits, source, sourceGameId, playedAt }) {
+export async function submitRound(tournament, round) {
+  const { uid, displayName, hits, source, sourceGameId, playedAt, marker, flags = [], handicap = null } = round
   const err = validateHits(hits)
   if (err) throw new Error(err)
+  if (!marker || !marker.uid) throw new Error('Bitte einen Zähler wählen.')
+  if (marker.uid === uid) throw new Error('Du kannst dich nicht selbst bestätigen.')
   if (tournament.status !== STATUS.open) throw new Error('Dieses Turnier nimmt keine Runden an.')
   if (source === 'gespeichert') {
     if (!inWindow(tournament, playedAt)) throw new Error('Diese Runde liegt nicht im Turnierzeitraum.')
@@ -355,7 +426,7 @@ export async function submitRound(tournament, { uid, displayName, hits, source, 
   const ref = doc(db, 'tournaments', tournament.id, 'entries', entryId)
   if ((await getDoc(ref)).exists()) throw new Error('Diese Runde wurde bereits eingereicht.')
   const { total, aces } = roundStats(hits)
-  await setDoc(ref, {
+  const data = {
     uid,
     displayName: (displayName || 'Mitglied').slice(0, 40),
     hits,
@@ -365,11 +436,65 @@ export async function submitRound(tournament, { uid, displayName, hits, source, 
     sourceGameId: String(sourceGameId),
     playedAt: source === 'gespeichert' ? Timestamp.fromDate(toDate(playedAt)) : serverTimestamp(),
     createdAt: serverTimestamp(),
-  })
+    status: ENTRY.pending,
+    markerUid: marker.uid,
+    markerName: (marker.displayName || 'Mitglied').slice(0, 40),
+    flags: flags.filter((f) => FLAG_KEYS.includes(f)),
+  }
+  if (typeof handicap === 'number' && Number.isFinite(handicap)) data.handicap = handicap
+  if (round.holeTimes && round.holeTimes.length) {
+    data.holeTimes = round.holeTimes.slice(0, 18).map((v) => (typeof v === 'number' ? v : 0))
+    if (round.startedAt) data.startedAt = round.startedAt
+    if (round.finishedAt) data.finishedAt = round.finishedAt
+  }
+  await setDoc(ref, data)
   return entryId
+}
+
+/**
+ * Marker (Zähler) decision. Confirming moves the entry to 'confirmed', or to 'review' if the
+ * plausibility check flagged it. Rejecting moves it to 'rejected'. Only `status`/`markedAt` change.
+ */
+export async function markerDecision(tournamentId, entry, approve) {
+  const { db, doc, updateDoc, serverTimestamp } = await fs()
+  const status = !approve ? ENTRY.rejected : entry.flags && entry.flags.length ? ENTRY.review : ENTRY.confirmed
+  await updateDoc(doc(db, 'tournaments', tournamentId, 'entries', entry.id), {
+    status,
+    markedAt: serverTimestamp(),
+  })
+  return status
+}
+
+/** Turnierleiter / admin resolves an entry in 'review'. */
+export async function resolveReview(tournamentId, entryId, approve, reviewerUid, note = '') {
+  const { db, doc, updateDoc, serverTimestamp } = await fs()
+  const data = {
+    status: approve ? ENTRY.confirmed : ENTRY.rejected,
+    reviewedBy: reviewerUid,
+    reviewedAt: serverTimestamp(),
+  }
+  if (note.trim()) data.reviewNote = note.trim().slice(0, 300)
+  await updateDoc(doc(db, 'tournaments', tournamentId, 'entries', entryId), data)
 }
 
 export async function removeEntry(tournamentId, entryId) {
   const { db, doc, deleteDoc } = await fs()
   await deleteDoc(doc(db, 'tournaments', tournamentId, 'entries', entryId))
+}
+
+/**
+ * Totals of a player's other valid saved rounds (newest first) for the plausibility check.
+ * `rounds` come from loadSavedRounds() (already sorted newest first).
+ */
+export function historyTotals(rounds, { before = null, excludeId = null } = {}) {
+  return rounds
+    .filter((r) => !r.error && r.id !== excludeId && (!before || !r.playedAt || r.playedAt < before))
+    .map((r) => r.total)
+}
+
+/** One-time read of a tournament's participants. */
+export async function listParticipants(id) {
+  const { db, collection, getDocs } = await fs()
+  const snap = await getDocs(collection(db, 'tournaments', id, 'participants'))
+  return snap.docs.map((d) => ({ uid: d.id, ...d.data() }))
 }
