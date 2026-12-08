@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Minigolf Bern-Waldau – Cloud Firestore security rules (NOT deployed).
+// Minigolf Bern-Waldau – Cloud Firestore security rules (deployed 2026-12-08 with Justin's OK).
 //
 // Current live rules (read on 2026-12-08) are fully open:
 //   match /{document=**} { allow read, write; }
