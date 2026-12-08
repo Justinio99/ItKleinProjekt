@@ -43,6 +43,9 @@ const ACTIONS = {
   'tournament.delete': 'admin',
   'roles.manage': 'admin',
   'holes.edit': 'admin', // Bahn-Infos (Texte, Fotos); Turnierleiter bewusst nicht
+  // Member management (list, edit, lock, CSV). Admin only: users/{uid} contains personal data and
+  // the rules only let admins list it, so Turnierleiter get no access (not even read-only).
+  'members.manage': 'admin',
 }
 
 /** Friendly German sentence part for "Melde dich an, um …". */
@@ -56,6 +59,7 @@ export const ACTION_PROMPTS = {
   'tournament.manage': 'Turniere zu verwalten',
   'roles.manage': 'Rollen zu verwalten',
   'holes.edit': 'Bahn-Infos zu bearbeiten',
+  'members.manage': 'Mitglieder zu verwalten',
   account: 'dein Konto zu verwalten',
 }
 
@@ -84,6 +88,19 @@ export async function fetchStoredRole(uid) {
   const { db, doc } = await fs()
   const snap = await readDoc(doc(db, 'roles', uid)) // offline: from the local cache
   return snap.exists() ? snap.data().role || null : null
+}
+
+/**
+ * Own lock (locks/{uid}, written by admins only). Returns { reason, lockedAt } or null.
+ * Resolves to null when the document does not exist; throws when the rules are not deployed yet.
+ */
+export async function fetchLock(uid) {
+  if (!uid) return null
+  const { db, doc, getDoc } = await fs()
+  const snap = await getDoc(doc(db, 'locks', uid))
+  if (!snap.exists()) return null
+  const d = snap.data()
+  return { reason: d.reason || '', lockedAt: d.lockedAt?.toMillis?.() ?? null }
 }
 
 /** Admin only: all users (users/{uid}) joined with roles/{uid}. */

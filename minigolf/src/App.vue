@@ -32,7 +32,7 @@
 
 <script setup>
 import { watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import TabBar from './components/TabBar.vue'
 import ConsentBanner from './components/ConsentBanner.vue'
 import VerifyBanner from './components/VerifyBanner.vue'
@@ -42,9 +42,12 @@ import TournamentModeBanner from './components/TournamentModeBanner.vue'
 import { useConsentStore } from './stores/consent'
 import { useAuthStore } from './stores/auth'
 import { useBadgesStore, trackFeature } from './stores/badges'
+import { useRoleStore } from './stores/role'
+import { useRole } from './composables/useRole'
 import { setAnalyticsUser } from './lib/analytics'
 
 const route = useRoute()
+const router = useRouter()
 const consent = useConsentStore()
 const auth = useAuthStore()
 consent.init()
@@ -57,6 +60,20 @@ watch(
   ([uid, verified]) => {
     badges.setUser(uid)
     if (uid && verified) trackFeature('email_verified')
+  },
+  { immediate: true },
+)
+
+// Loads the role + lock of the logged-in user app-wide; locked accounts are sent to /gesperrt
+// (the router guard covers later navigations, this covers the moment the lock becomes known).
+const roleStore = useRoleStore()
+useRole()
+watch(
+  () => roleStore.locked,
+  (locked) => {
+    if (locked && !['gesperrt', 'login', 'datenschutz', 'account'].includes(String(route.name))) {
+      router.replace({ name: 'gesperrt' })
+    }
   },
   { immediate: true },
 )

@@ -23,18 +23,33 @@ service cloud.firestore {
     // Club member profile: users/{uid}
     match /users/{uid} {
       allow read, create, update, delete: if isOwner(uid);
-      // Admins may read all profiles (needed for "Rollen verwalten"). Write stays owner-only.
+      // Admins may read all profiles (needed for "Rollen verwalten" / "Mitglieder verwalten").
       allow get, list: if isAccount()
         && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
         && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role == 'admin';
+      // Member management: an admin may correct ONLY name + club-member flag of another user and
+      // switch the club opt-in OFF (never on). E-mail and every other field stay untouched.
+      allow update: if isAdmin() && uid != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['firstname', 'lastname', 'isClubMember', 'clubOptIn'])
+        && (!('firstname' in request.resource.data)
+             || (request.resource.data.firstname is string && request.resource.data.firstname.size() <= 60))
+        && (!('lastname' in request.resource.data)
+             || (request.resource.data.lastname is string && request.resource.data.lastname.size() <= 60))
+        && (!('isClubMember' in request.resource.data) || request.resource.data.isClubMember is bool)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['clubOptIn'])
+             || request.resource.data.clubOptIn == false);
     }
 
     // Saved games: playedGames/{uid} (parent doc) and playedGames/{uid}/{uid}/{gameId}
+    // A locked account (locks/{uid}) can read and delete its data but not write new data.
     match /playedGames/{uid} {
-      allow read, write: if isOwner(uid);
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && notLocked();
 
       match /{sub=**} {
-        allow read, write: if isOwner(uid);
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && notLocked();
       }
     }
 
@@ -43,8 +58,9 @@ service cloud.firestore {
     // Raw games (playedGames) stay owner-only.
     match /publicStats/{uid} {
       allow read: if isAccount();
-      allow delete: if isOwner(uid);
-      allow create, update: if isOwner(uid)
+      // The owner or an admin ("aus der Rangliste entfernen") may delete the entry.
+      allow delete: if isOwner(uid) || isAdmin();
+      allow create, update: if isOwner(uid) && notLocked()
         && request.resource.data.keys().hasOnly(
              ['displayName', 'rounds', 'avg', 'best', 'holeAvg', 'aces', 'updatedAt', 'holeN', 'holeAces'])
         && request.resource.data.displayName is string
@@ -127,7 +143,7 @@ service cloud.firestore {
       allow get: if isSignedIn() && notExpired();
       allow list: if false;
 
-      allow create: if isSignedIn()
+      allow create: if isSignedIn() && notLocked()
         && code.matches('[A-HJ-KM-NP-Z2-9]{8}')
         && onlyKnownFields()
         && request.resource.data.hostUid == request.auth.uid
@@ -140,7 +156,7 @@ service cloud.firestore {
         && request.resource.data.scores.size() == 0
         && request.resource.data.members.keys().hasOnly([request.auth.uid]);
 
-      allow update: if notExpired() && onlyKnownFields() && (
+      allow update: if notLocked() && notExpired() && onlyKnownFields() && (
         // host: players, status, kick members, scores (while open) – never the ownership/expiry fields
         (isHost()
           && !changed().hasAny(['hostUid', 'createdAt', 'expiresAt', 'v'])
@@ -179,6 +195,34 @@ service cloud.firestore {
     function isAdmin() { return isAccount() && hasRoleDoc() && roleDoc().role == 'admin'; }
     // Turnierleiter and admins
     function isManager() { return isAccount() && hasRoleDoc() && roleDoc().role in ['admin', 'turnierleiter']; }
+
+    // ---- member management: locks ---------------------------------------------------------
+    // locks/{uid} = { reason, lockedAt, lockedBy }. A lock lives in its OWN document because users/{uid}
+    // is writable by its owner (a flag there could be cleared by the locked user). Only admins write it.
+    // While the doc exists the account cannot create/update playedGames, publicStats, tournament
+    // participants/entries or host/join/score liveGames (see notLocked() below). Reading and deleting
+    // the own data stays possible (data protection), and the app shows a "Konto gesperrt" screen.
+    function notLocked() {
+      return request.auth != null
+        && !exists(/databases/$(database)/documents/locks/$(request.auth.uid));
+    }
+    function isAdminUid(uid) {
+      return exists(/databases/$(database)/documents/roles/$(uid))
+        && get(/databases/$(database)/documents/roles/$(uid)).data.role == 'admin';
+    }
+
+    match /locks/{uid} {
+      // The locked user reads the own lock (to see the screen); admins read/list all.
+      allow get: if isSelf(uid) || isAdmin();
+      allow list: if isAdmin();
+      // Admins lock/unlock others – never themselves, and never another admin (demote first).
+      allow create, update: if isAdmin() && uid != request.auth.uid && !isAdminUid(uid)
+        && request.resource.data.keys().hasOnly(['reason', 'lockedAt', 'lockedBy'])
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 200
+        && request.resource.data.lockedBy == request.auth.uid
+        && request.resource.data.lockedAt == request.time;
+      allow delete: if isAdmin() && uid != request.auth.uid;
+    }
 
     match /roles/{uid} {
       // A user reads their own role doc; admins read (and list) all of them.
@@ -282,7 +326,7 @@ service cloud.firestore {
 
       match /participants/{uid} {
         allow read: if isAccount();
-        allow create, update: if isSelf(uid)
+        allow create, update: if isSelf(uid) && notLocked()
           && tournament().status != 'abgeschlossen'
           && request.resource.data.keys().hasOnly(['uid', 'displayName', 'joinedAt'])
           && request.resource.data.uid == uid
@@ -319,7 +363,7 @@ service cloud.firestore {
         // CREATE: members submit their OWN round, always as 'pending_marker', naming another
         // participant as marker (Zähler). A player can never create a confirmed entry.
         // Window / 18 valid holes / total are validated; Turniermodus rounds use the server time.
-        allow create: if isSelf(request.resource.data.uid)
+        allow create: if isSelf(request.resource.data.uid) && notLocked()
           && entryId.matches(request.auth.uid + '_.*')
           && exists(/databases/$(database)/documents/tournaments/$(tid)/participants/$(request.auth.uid))
           && tournament().status == 'offen'
@@ -354,7 +398,7 @@ service cloud.firestore {
         //     'rejected', changing only status + review fields (optional note, max. 300 chars).
         allow update:
           if (resource.data.status == 'pending_marker'
-               && isAccount() && resource.data.markerUid == request.auth.uid
+               && isAccount() && notLocked() && resource.data.markerUid == request.auth.uid
                && resource.data.uid != request.auth.uid
                && changed(['status', 'markedAt'])
                && request.resource.data.markedAt == request.time

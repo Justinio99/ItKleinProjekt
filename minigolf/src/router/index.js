@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { resolveRole } from '../composables/useRole'
 import { useGameStore } from '../stores/game'
 import { useLiveStore } from '../stores/live'
+import { useRoleStore } from '../stores/role'
 import { normalizeCode } from '../lib/live'
 
 const routes = [
@@ -105,6 +106,20 @@ const routes = [
     name: 'gast-hinweis',
     component: () => import('../views/GuestPromptView.vue'),
   },
+  // Member management (admin only) and the screen for locked accounts
+  {
+    path: '/admin/mitglieder',
+    name: 'mitglieder',
+    component: () => import('../views/MembersView.vue'),
+    meta: { can: 'members.manage' },
+  },
+  {
+    path: '/admin/mitglieder/:uid',
+    name: 'mitglied',
+    component: () => import('../views/MemberDetailView.vue'),
+    meta: { can: 'members.manage' },
+  },
+  { path: '/gesperrt', name: 'gesperrt', component: () => import('../views/LockedView.vue') },
   { path: '/join/:code?', name: 'join', component: () => import('../views/JoinView.vue') },
   {
     path: '/live/:code',
@@ -129,7 +144,15 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 })
 
+// Locked accounts (locks/{uid}) only see the "Konto gesperrt" screen, login, privacy and their own account.
+const LOCKED_ALLOWED = new Set(['gesperrt', 'login', 'datenschutz', 'account'])
+
 router.beforeEach(async (to) => {
+  if (useRoleStore().locked && !LOCKED_ALLOWED.has(to.name)) return { name: 'gesperrt' }
+  if (to.name === 'gesperrt') {
+    const roles = await resolveRole()
+    if (roles.role === 'gast') return { name: 'start' } // nothing to see without an account
+  }
   // Role check (central, see lib/roles.js): guests get a friendly "Melde dich an, um …" page.
   const action = to.meta.can
   if (action || to.meta.requiresAuth) {
@@ -137,6 +160,7 @@ router.beforeEach(async (to) => {
     if (roles.role === 'gast') {
       return { name: 'gast-hinweis', query: { feature: action || 'account', redirect: to.fullPath } }
     }
+    if (roles.locked && !LOCKED_ALLOWED.has(to.name)) return { name: 'gesperrt' }
     if (action && !roles.can(action)) return { name: 'start' }
   }
   if (to.meta.live) {

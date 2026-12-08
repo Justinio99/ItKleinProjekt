@@ -53,6 +53,11 @@
     <InstallCard variant="account" />
 
     <!-- Admin tools (role: admin only) -->
+    <router-link v-if="isAdmin" to="/admin/mitglieder" class="glass mt-4 p-4 flex items-center gap-3">
+      <span class="grid h-11 w-11 place-items-center rounded-2xl bg-sun/15 text-sun ring-1 ring-sun/25"><AppIcon name="user" :size="20" /></span>
+      <span class="flex-1"><span class="block font-display font-bold">Mitglieder verwalten</span><span class="block text-xs text-white/55">Suchen, bearbeiten, sperren, CSV-Export</span></span>
+      <AppIcon name="right" :size="20" class="text-white/35" />
+    </router-link>
     <router-link v-if="isAdmin" to="/admin/rollen" class="glass mt-4 p-4 flex items-center gap-3">
       <span class="grid h-11 w-11 place-items-center rounded-2xl bg-sun/15 text-sun ring-1 ring-sun/25"><AppIcon name="user" :size="20" /></span>
       <span class="flex-1"><span class="block font-display font-bold">Rollen verwalten</span><span class="block text-xs text-white/55">Admins und Turnierleiter festlegen</span></span>

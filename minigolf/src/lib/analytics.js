@@ -24,10 +24,11 @@ function gtagSafe(...args) {
 /**
  * Join codes (/join/ABCD2345, /live/ABCD2345/…) act like a password for a shared game, so they
  * must never reach Google Analytics: strip them from every path / page_location we send.
+ * The same goes for the member id in the admin detail page (/admin/mitglieder/<uid>).
  */
 export function sanitizePath(path) {
   return String(path || '')
-    .replace(/(\/(?:join|live)\/)[^/?#]+/g, '$1_')
+    .replace(/(\/(?:join|live|admin\/mitglieder)\/)[^/?#]+/g, '$1_')
     .replace(/[?#].*$/, '')
 }
 

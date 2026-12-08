@@ -164,8 +164,9 @@ export const useAuthStore = defineStore('auth', {
     async login(email, password) {
       assertOnline()
       const { auth, signInWithEmailAndPassword } = await loadAuth()
-      await signInWithEmailAndPassword(auth, email, password)
+      const cred = await signInWithEmailAndPassword(auth, email, password)
       this.sessionExpired = false
+      this.syncProfileEmail(cred.user)
     },
     /** Google / Apple sign-in. Only reachable when the provider flag is on. */
     async loginWithProvider(name) {
@@ -188,6 +189,21 @@ export const useAuthStore = defineStore('auth', {
       await this.ensureUserDoc(cred.user)
       this.sessionExpired = false
     },
+    /** Keeps users/{uid}.email in sync (older profiles have none). Best effort, never throws. */
+    async syncProfileEmail(user) {
+      try {
+        if (!user?.email) return
+        const [{ db }, { doc, getDoc, updateDoc }] = await Promise.all([
+          import('../lib/firebaseDb'),
+          import('firebase/firestore'),
+        ])
+        const ref = doc(db, 'users', user.uid)
+        const snap = await getDoc(ref)
+        if (snap.exists() && snap.data().email !== user.email) await updateDoc(ref, { email: user.email })
+      } catch {
+        /* no profile document yet, or offline */
+      }
+    },
     async ensureUserDoc(user) {
       const [{ db }, { doc, getDoc, setDoc }] = await Promise.all([
         import('../lib/firebaseDb'),
@@ -198,7 +214,7 @@ export const useAuthStore = defineStore('auth', {
       // featureUse/badgeMeta may already have created the doc (merge writes): check for the profile.
       if (snap.exists() && 'firstname' in snap.data()) return
       const [firstname = '', ...rest] = (user.displayName || '').split(' ')
-      await setDoc(ref, { firstname, lastname: rest.join(' '), isClubMember: false }, { merge: true })
+      await setDoc(ref, { firstname, lastname: rest.join(' '), isClubMember: false, ...(user.email ? { email: user.email } : {}) }, { merge: true })
     },
     async signup({ email, password, firstname, lastname, isClubMember }) {
       assertOnline()
@@ -212,7 +228,7 @@ export const useAuthStore = defineStore('auth', {
       // merge: the badge system may already have written featureUse (guest use merged on login).
       await setDoc(
         doc(db, 'users', cred.user.uid),
-        { firstname, lastname, isClubMember },
+        { firstname, lastname, isClubMember, email }, // email: shown to admins in "Mitglieder verwalten"
         { merge: true },
       )
       // Verification e-mail (German). Failure must not break the signup itself.
