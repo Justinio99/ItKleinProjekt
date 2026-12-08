@@ -10,7 +10,7 @@
           <AppIcon name="trophy" :size="16" /> Zur Rangliste
         </router-link>
         <div v-else class="flex items-center gap-2">
-          <button type="button" class="pill" @click="showVideo = true">
+          <button type="button" class="pill" @click="openVideo">
             <AppIcon name="play" :size="13" /> Video
           </button>
           <router-link to="/gameinfo" class="pill">
@@ -188,6 +188,7 @@ import ProgressRing from '../components/ProgressRing.vue'
 import { useGameStore, playerTotal } from '../stores/game'
 import { HOLE_VIDEOS } from '../lib/constants'
 import { colorFor } from '../lib/players'
+import { track } from '../lib/analytics'
 
 const router = useRouter()
 const game = useGameStore()
@@ -255,6 +256,18 @@ function onScroll() {
 /* ---------- scoring ---------- */
 let advanceTimer = null
 
+function trackGameCompleteIfDone() {
+  if (!game.isGameComplete) return
+  const totals = game.players.map((p) => playerTotal(p))
+  const avg = totals.reduce((a, b) => a + b, 0) / (totals.length || 1)
+  track('game_complete', {
+    player_count: game.playerCount,
+    holes: 18,
+    avg_score: Math.round(avg * 10) / 10,
+    best_score: Math.min(...totals),
+  })
+}
+
 function score(p, h, n) {
   if (p.played[h - 1] && p.hits[h - 1] === n) {
     game.clearScore(p.id, h)
@@ -262,6 +275,8 @@ function score(p, h, n) {
   }
   const wasComplete = game.isHoleComplete(h)
   game.setScore(p.id, h, n)
+  track('hole_scored', { hole: h, strokes: n })
+  trackGameCompleteIfDone()
   if (!wasComplete && game.isHoleComplete(h) && h < 18) {
     clearTimeout(advanceTimer)
     advanceTimer = setTimeout(() => {
@@ -276,6 +291,11 @@ function finish() {
     const open = game.firstOpenHole
     goHole(open)
   }
+}
+
+function openVideo() {
+  showVideo.value = true
+  track('video_view', { hole: hole.value })
 }
 
 function confirmReset() {

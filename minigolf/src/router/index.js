@@ -1,3 +1,4 @@
+import { trackPageView } from '../lib/analytics'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useGameStore } from '../stores/game'
@@ -28,6 +29,7 @@ const routes = [
   },
   { path: '/chart', redirect: '/statistik' },
   { path: '/gameinfo', name: 'gameinfo', component: () => import('../views/RulesView.vue') },
+  { path: '/datenschutz', name: 'datenschutz', component: () => import('../views/PrivacyView.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
@@ -48,6 +50,10 @@ router.beforeEach(async (to) => {
     if (!game.hasGame) return { name: 'start' }
   }
   return true
+})
+
+router.afterEach((to) => {
+  trackPageView(to.fullPath)
 })
 
 export default router

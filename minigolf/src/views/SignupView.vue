@@ -57,6 +57,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore, authErrorMessage } from '../stores/auth'
 import logo from '../assets/logo-mcbern.png'
+import { track } from '../lib/analytics'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -82,6 +83,7 @@ async function signUp() {
       isClubMember: isClubMember.value,
     })
     success.value = true
+    track('sign_up', { method: 'password' })
     setTimeout(() => router.push('/'), 900)
   } catch (err) {
     error.value = authErrorMessage(err)

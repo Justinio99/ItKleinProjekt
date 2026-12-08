@@ -14,7 +14,7 @@
         class="seg-btn"
         :class="{ on: interval === opt.value }"
         :aria-selected="interval === opt.value"
-        @click="interval = opt.value"
+        @click="selectInterval(opt.value)"
       >{{ opt.label }}</button>
     </div>
 
@@ -81,6 +81,7 @@ import {
 } from 'chart.js'
 import AppIcon from '../components/AppIcon.vue'
 import { useAuthStore } from '../stores/auth'
+import { track } from '../lib/analytics'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend)
 ChartJS.defaults.font.family = "'Inter Variable', system-ui, sans-serif"
@@ -108,6 +109,7 @@ function toDate(v) {
 }
 
 onMounted(async () => {
+  track('stats_view', { range: interval.value })
   await auth.ready()
   const uid = auth.user?.uid
   if (!uid) return
@@ -130,6 +132,11 @@ onMounted(async () => {
     loading.value = false
   }
 })
+
+function selectInterval(value) {
+  interval.value = value
+  track('stats_view', { range: value })
+}
 
 const rangeStart = computed(() => {
   const d = new Date()

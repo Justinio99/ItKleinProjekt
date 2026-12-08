@@ -38,6 +38,7 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore, authErrorMessage } from '../stores/auth'
 import logo from '../assets/logo-mcbern.png'
+import { track } from '../lib/analytics'
 
 const route = useRoute()
 const router = useRouter()
@@ -55,6 +56,7 @@ async function login() {
   try {
     await auth.login(email.value, password.value)
     success.value = true
+    track('login', { method: 'password' })
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     setTimeout(() => router.push(redirect), 600)
   } catch (err) {

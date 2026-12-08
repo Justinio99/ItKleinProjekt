@@ -8,7 +8,7 @@
     <section class="glass mt-4 !px-3 !pt-3 !pb-3 overflow-visible">
       <Podium :ranking="ranking" :replay-key="replayKey" />
       <div class="mt-3 flex justify-center">
-        <button type="button" class="btn btn-ghost !py-2 !px-4 text-sm" @click="replayKey++">
+        <button type="button" class="btn btn-ghost !py-2 !px-4 text-sm" @click="replay">
           <AppIcon name="replay" :size="16" /> Animation wiederholen
         </button>
       </div>
@@ -116,7 +116,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import Podium from '../components/Podium.vue'
@@ -124,6 +124,7 @@ import PlayerAvatar from '../components/PlayerAvatar.vue'
 import { useGameStore } from '../stores/game'
 import { useAuthStore } from '../stores/auth'
 import { colorFor } from '../lib/players'
+import { track } from '../lib/analytics'
 
 const router = useRouter()
 const game = useGameStore()
@@ -136,6 +137,15 @@ const selectedId = ref(null)
 const saving = ref(false)
 const saved = ref(false)
 const saveError = ref('')
+
+function replay() {
+  replayKey.value++
+  track('podium_replay')
+}
+
+onMounted(() => {
+  track('podium_view', { player_count: game.playerCount, game_complete: game.isGameComplete })
+})
 
 function cellClass(p, h) {
   if (!p.played[h - 1]) return 'empty'
@@ -165,6 +175,7 @@ async function saveToDatabase() {
       createdAt: serverTimestamp(),
     })
     saved.value = true
+    track('save_result', { player_count: game.playerCount })
   } catch (err) {
     saveError.value = 'Speichern fehlgeschlagen: ' + (err?.message || 'unbekannter Fehler')
   } finally {

@@ -66,6 +66,7 @@ import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
 import ProgressRing from '../components/ProgressRing.vue'
 import { useGameStore } from '../stores/game'
+import { track } from '../lib/analytics'
 import { useAuthStore } from '../stores/auth'
 import logo from '../assets/logo-mcbern.png'
 
@@ -83,6 +84,7 @@ function newGame() {
 }
 
 function resume() {
+  track('resume_game', { player_count: game.playerCount, holes_played: game.playedHolesCount })
   if (game.isGameComplete) {
     router.push('/ranking')
   } else {

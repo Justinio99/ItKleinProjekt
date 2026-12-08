@@ -91,6 +91,7 @@ import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
 import { useGameStore } from '../stores/game'
+import { track } from '../lib/analytics'
 import { loadRecentNames, rememberNames } from '../lib/players'
 
 const MAX = 8
@@ -137,6 +138,7 @@ function startGame() {
   const names = players.value.map((p) => p.name)
   rememberNames(names)
   game.startGame(names)
+  track('game_start', { player_count: names.length })
   router.push('/Traks')
 }
 

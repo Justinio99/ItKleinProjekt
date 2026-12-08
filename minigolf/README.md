@@ -55,6 +55,46 @@ npm run preview   # preview dist/
 npm run lint
 ```
 
+## Google Analytics & consent
+
+The app uses Firebase Analytics (GA4) with **Consent Mode v2**:
+
+- `index.html` sets the consent defaults to *denied* (`analytics_storage`, `ad_storage`,
+  `ad_user_data`, `ad_personalization`) before anything else runs.
+- A German consent banner ("Akzeptieren" / "Ablehnen") is shown on the first visit. The choice is stored
+  in `localStorage` (`mcbern.analytics.consent`) and can be changed via **Reglement → Datenschutz-Einstellungen**
+  or on the page `/datenschutz` (privacy note).
+- The Analytics SDK is loaded lazily and only after the user accepts. Without consent no analytics
+  request is sent.
+
+**Measurement ID:** analytics only runs if a measurement ID is configured via the build-time variable
+`VITE_FIREBASE_MEASUREMENT_ID` (e.g. in `minigolf/.env.production`, which is not committed) or as
+`measurementId` in `src/lib/firebaseApp.js`. The Firebase project `minigolf-club-bern` currently has **no
+registered Firebase web app and no linked Google Analytics property**, so analytics is disabled until
+one is created (Firebase console → Project settings → Integrations → Google Analytics → *Enable*,
+then register a web app / copy its *Measurement ID*, `G-XXXXXXX`).
+
+Events (never include player names or e-mail addresses):
+
+| Event | Parameters |
+|---|---|
+| `page_view` | `page_path`, `page_location`, `page_title` (every route change) |
+| `game_start` | `player_count` |
+| `resume_game` | `player_count`, `holes_played` |
+| `hole_scored` | `hole`, `strokes` |
+| `game_complete` | `player_count`, `holes`, `avg_score`, `best_score` |
+| `podium_view` | `player_count`, `game_complete` |
+| `podium_replay` | – |
+| `save_result` | `player_count` |
+| `login` / `sign_up` | `method: password` |
+| `stats_view` | `range` (`oneMonth`, `threeMonths`, `year`) |
+| `rules_view` | – |
+| `video_view` | `hole` |
+
+When a user is logged in, `setUserId` is called with the Firebase uid and the user property
+`logged_in` is set to `yes`/`no`. Google Signals and ads features are not enabled in code; configure
+them in the Google Analytics property settings if wanted.
+
 ## Deployment (Firebase Hosting)
 
 `firebase.json` defines two hosting **targets**:

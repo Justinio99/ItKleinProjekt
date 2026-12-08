@@ -6,11 +6,27 @@
       </transition>
     </router-view>
     <TabBar />
+    <ConsentBanner />
   </div>
 </template>
 
 <script setup>
+import { watch } from 'vue'
 import TabBar from './components/TabBar.vue'
+import ConsentBanner from './components/ConsentBanner.vue'
+import { useConsentStore } from './stores/consent'
+import { useAuthStore } from './stores/auth'
+import { setAnalyticsUser } from './lib/analytics'
+
+const consent = useConsentStore()
+const auth = useAuthStore()
+consent.init()
+
+watch(
+  [() => auth.user, () => consent.granted],
+  ([user]) => setAnalyticsUser(user),
+  { immediate: true },
+)
 </script>
 
 <style>
