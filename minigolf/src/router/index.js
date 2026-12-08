@@ -12,6 +12,12 @@ const routes = [
     name: 'password-reset',
     component: () => import('../views/PasswordResetView.vue'),
   },
+  {
+    path: '/konto',
+    name: 'account',
+    component: () => import('../views/AccountView.vue'),
+    meta: { requiresAuth: true },
+  },
   { path: '/signup', name: 'signup', component: () => import('../views/SignupView.vue') },
   {
     path: '/Traks',

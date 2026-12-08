@@ -1,5 +1,6 @@
 <template>
   <div class="min-h-dvh" :class="{ 'consent-open': consent.bannerOpen }">
+    <VerifyBanner />
     <router-view v-slot="{ Component }">
       <transition name="page" mode="out-in">
         <component :is="Component" />
@@ -14,6 +15,7 @@
 import { watch } from 'vue'
 import TabBar from './components/TabBar.vue'
 import ConsentBanner from './components/ConsentBanner.vue'
+import VerifyBanner from './components/VerifyBanner.vue'
 import { useConsentStore } from './stores/consent'
 import { useAuthStore } from './stores/auth'
 import { setAnalyticsUser } from './lib/analytics'

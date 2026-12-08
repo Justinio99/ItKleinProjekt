@@ -7,6 +7,16 @@ const loadAuth = async () => {
 
 let readyPromise = null
 
+export function snapshotUser(user) {
+  return {
+    uid: user.uid,
+    email: user.email,
+    displayName: user.displayName || '',
+    emailVerified: Boolean(user.emailVerified),
+    createdAt: user.metadata?.creationTime || null,
+  }
+}
+
 const ERRORS = {
   'auth/invalid-email': 'Ungültige E-Mail-Adresse.',
   'auth/user-disabled': 'Dieses Konto wurde deaktiviert.',
@@ -38,7 +48,8 @@ export const useAuthStore = defineStore('auth', {
         loadAuth()
           .then(({ auth, onAuthStateChanged }) => {
             onAuthStateChanged(auth, (user) => {
-              this.user = user ? { uid: user.uid, email: user.email } : null
+              this.user = user ? snapshotUser(user) : null
+              this.revision = (this.revision || 0) + 1
               this.initialized = true
               resolve(user)
             })
@@ -70,6 +81,19 @@ export const useAuthStore = defineStore('auth', {
         lastname,
         isClubMember,
       })
+      // Verification e-mail (German). Failure must not break the signup itself.
+      try {
+        const { sendEmailVerification } = await import('firebase/auth')
+        auth.languageCode = 'de'
+        await sendEmailVerification(cred.user)
+      } catch {
+        /* user can resend from "Mein Konto" */
+      }
+    },
+    /** Re-reads the Firebase user and updates the store snapshot. */
+    setUserSnapshot(user) {
+      this.user = user ? snapshotUser(user) : null
+      this.revision = (this.revision || 0) + 1
     },
     /**
      * Sends a password reset e-mail (German template). Resolves neutrally when the account does
