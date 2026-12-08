@@ -45,6 +45,13 @@ const tabs = computed(() => {
   }
   list.push(
     { key: 'stats', to: '/statistik', icon: 'chart', label: 'Statistik', active: route.name === 'statistik' },
+    {
+      key: 'tournaments',
+      to: '/turniere',
+      icon: 'trophy',
+      label: 'Turniere',
+      active: String(route.name || '').startsWith('turnier'),
+    },
     { key: 'rules', to: '/gameinfo', icon: 'book', label: 'Reglement', active: route.name === 'gameinfo' },
   )
   return list

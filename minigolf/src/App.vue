@@ -6,6 +6,7 @@
         <component :is="Component" />
       </transition>
     </router-view>
+    <TournamentModeBanner />
     <TabBar />
     <ConsentBanner />
   </div>
@@ -16,6 +17,7 @@ import { watch } from 'vue'
 import TabBar from './components/TabBar.vue'
 import ConsentBanner from './components/ConsentBanner.vue'
 import VerifyBanner from './components/VerifyBanner.vue'
+import TournamentModeBanner from './components/TournamentModeBanner.vue'
 import { useConsentStore } from './stores/consent'
 import { useAuthStore } from './stores/auth'
 import { setAnalyticsUser } from './lib/analytics'

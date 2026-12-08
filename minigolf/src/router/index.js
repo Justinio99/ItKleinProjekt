@@ -39,6 +39,31 @@ const routes = [
     meta: { requiresAuth: true },
   },
   { path: '/chart', redirect: '/statistik' },
+  // Club tournaments (MBM-4)
+  {
+    path: '/turniere',
+    name: 'turniere',
+    component: () => import('../views/TournamentsView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/turniere/neu',
+    name: 'turnier-neu',
+    component: () => import('../views/TournamentEditView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/turniere/:id',
+    name: 'turnier',
+    component: () => import('../views/TournamentDetailView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/turniere/:id/bearbeiten',
+    name: 'turnier-bearbeiten',
+    component: () => import('../views/TournamentEditView.vue'),
+    meta: { requiresAuth: true },
+  },
   { path: '/gameinfo', name: 'gameinfo', component: () => import('../views/RulesView.vue') },
   { path: '/datenschutz', name: 'datenschutz', component: () => import('../views/PrivacyView.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/' },

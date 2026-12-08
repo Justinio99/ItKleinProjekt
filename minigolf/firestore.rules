@@ -2,6 +2,9 @@ rules_version = '2';
 
 // Minigolf Bern-Waldau – Cloud Firestore security rules (deployed 2026-12-08 with Justin's OK).
 //
+// feature/tournaments (MBM-4) adds admins/ and tournaments/ below. That part is NOT
+// deployed yet: until it is, the tournament pages get 'permission denied'.
+//
 // Current live rules (read on 2026-12-08) are fully open:
 //   match /{document=**} { allow read, write; }
 // These proposed rules keep the existing data paths but restrict each user to their own data:
@@ -29,6 +32,96 @@ service cloud.firestore {
 
       match /{sub=**} {
         allow read, write: if isOwner(uid);
+      }
+    }
+
+    // ---- helpers for club tournaments (MBM-4) ----------------------------------
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // ---- admin role (MBM-4) ---------------------------------------------------
+    // A document admins/{uid} marks that user as admin. Created by hand in the
+    // Firebase console; nobody can write it from the app.
+    match /admins/{uid} {
+      allow get: if isSelf(uid);
+      allow list, write: if false;
+    }
+
+    // ---- club tournaments (MBM-4) ---------------------------------------------
+    match /tournaments/{tid} {
+      function validTournament(d) {
+        return d.keys().hasOnly(['name', 'description', 'startAt', 'endAt', 'countedRounds',
+                                 'status', 'createdBy', 'createdAt', 'updatedAt'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+          && d.description is string && d.description.size() <= 1000
+          && d.startAt is timestamp && d.endAt is timestamp && d.endAt >= d.startAt
+          && d.countedRounds is int && d.countedRounds >= 0 && d.countedRounds <= 20
+          && d.status in ['geplant', 'offen', 'abgeschlossen'];
+      }
+
+      allow read: if signedIn();
+      allow create: if isAdmin() && validTournament(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isAdmin() && validTournament(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if isAdmin();
+
+      function tournament() {
+        return get(/databases/$(database)/documents/tournaments/$(tid)).data;
+      }
+
+      match /participants/{uid} {
+        allow read: if signedIn();
+        allow create, update: if isSelf(uid)
+          && tournament().status != 'abgeschlossen'
+          && request.resource.data.keys().hasOnly(['uid', 'displayName', 'joinedAt'])
+          && request.resource.data.uid == uid
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() > 0
+          && request.resource.data.displayName.size() <= 40;
+        allow delete: if isSelf(uid) || isAdmin();
+      }
+
+      match /entries/{entryId} {
+        function validHit(h) { return h is int && h >= 1 && h <= 7; }
+        function validHits(h) {
+          return h is list && h.size() == 18
+            && validHit(h[0]) && validHit(h[1]) && validHit(h[2]) && validHit(h[3])
+            && validHit(h[4]) && validHit(h[5]) && validHit(h[6]) && validHit(h[7])
+            && validHit(h[8]) && validHit(h[9]) && validHit(h[10]) && validHit(h[11])
+            && validHit(h[12]) && validHit(h[13]) && validHit(h[14]) && validHit(h[15])
+            && validHit(h[16]) && validHit(h[17]);
+        }
+        function sum(h) {
+          return h[0] + h[1] + h[2] + h[3] + h[4] + h[5] + h[6] + h[7] + h[8]
+            + h[9] + h[10] + h[11] + h[12] + h[13] + h[14] + h[15] + h[16] + h[17];
+        }
+
+        allow read: if signedIn();
+        // Members submit their own rounds while the tournament is open, after joining.
+        // The round must have 18 valid holes and lie inside the tournament window;
+        // rounds played in Turniermodus use the server time (request.time).
+        allow create: if isSelf(request.resource.data.uid)
+          && entryId.matches(request.auth.uid + '_.*')
+          && exists(/databases/$(database)/documents/tournaments/$(tid)/participants/$(request.auth.uid))
+          && tournament().status == 'offen'
+          && request.resource.data.keys().hasOnly(['uid', 'displayName', 'hits', 'total', 'aces',
+                                                   'source', 'sourceGameId', 'playedAt', 'createdAt'])
+          && validHits(request.resource.data.hits)
+          && request.resource.data.total == sum(request.resource.data.hits)
+          && request.resource.data.aces is int
+          && request.resource.data.source in ['turniermodus', 'gespeichert']
+          && (request.resource.data.source != 'turniermodus' || request.resource.data.playedAt == request.time)
+          && request.resource.data.playedAt >= tournament().startAt
+          && request.resource.data.playedAt <= tournament().endAt
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        // Admins remove invalid entries; members may withdraw their own while open.
+        allow delete: if isAdmin()
+          || (isSelf(resource.data.uid) && tournament().status == 'offen');
       }
     }
 

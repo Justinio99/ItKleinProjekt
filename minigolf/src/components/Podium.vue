@@ -28,7 +28,7 @@
           <p class="name" :title="slot.entry.name">{{ slot.entry.name }}</p>
           <p class="score">
             <span class="score-num">{{ displayed[slot.entry.id] ?? 0 }}</span>
-            <span class="score-unit">{{ slot.entry.result === 1 ? 'Schlag' : 'Schläge' }}</span>
+            <span class="score-unit">{{ unit || (slot.entry.result === 1 ? 'Schlag' : 'Schläge') }}</span>
           </p>
         </div>
 
@@ -53,6 +53,10 @@ const props = defineProps({
   ranking: { type: Array, required: true },
   /** Increment to replay the animation. */
   replayKey: { type: Number, default: 0 },
+  /** Decimal places of the counted-up score (e.g. 1 for averages). */
+  decimals: { type: Number, default: 0 },
+  /** Optional unit label under the score (default: Schlag/Schläge). */
+  unit: { type: String, default: '' },
 })
 const emit = defineEmits(['finished'])
 
@@ -90,6 +94,11 @@ function later(fn, ms) {
   timers.push(setTimeout(fn, reduced ? 0 : ms))
 }
 
+const roundTo = (v) => {
+  const f = Math.pow(10, props.decimals)
+  return Math.round(v * f) / f
+}
+
 function countUp(entry, duration = 700) {
   if (reduced) {
     displayed[entry.id] = entry.result
@@ -100,7 +109,7 @@ function countUp(entry, duration = 700) {
   const tick = (now) => {
     const t = Math.min(1, (now - start) / duration)
     const eased = 1 - Math.pow(1 - t, 3)
-    displayed[entry.id] = Math.round(target * eased)
+    displayed[entry.id] = roundTo(target * eased)
     if (t < 1) rafs.push(requestAnimationFrame(tick))
   }
   rafs.push(requestAnimationFrame(tick))

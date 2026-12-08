@@ -67,6 +67,9 @@
       <router-link to="/Traks" class="font-bold underline">Weiter spielen</router-link>
     </p>
 
+    <!-- Club tournament: submit this round when the game was played in Turniermodus -->
+    <TournamentSubmitCard />
+
     <!-- Save result (only when logged in) -->
     <section v-if="auth.isLoggedIn" class="glass mt-4 p-4">
       <template v-if="saved">
@@ -121,6 +124,7 @@ import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import Podium from '../components/Podium.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
+import TournamentSubmitCard from '../components/TournamentSubmitCard.vue'
 import { useGameStore } from '../stores/game'
 import { useAuthStore } from '../stores/auth'
 import { colorFor } from '../lib/players'

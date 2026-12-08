@@ -1,0 +1,375 @@
+// Club tournaments (MBM-4).
+//
+// Firestore layout (self-contained, does not touch users/ or playedGames/):
+//   admins/{uid}                                 – exists => admin (created by hand in the console)
+//   tournaments/{tid}                            – name, description, startAt, endAt, countedRounds,
+//                                                  status, createdBy, createdAt, updatedAt
+//   tournaments/{tid}/participants/{uid}         – uid, displayName, joinedAt
+//   tournaments/{tid}/entries/{entryId}          – uid, displayName, hits[18], total, aces,
+//                                                  playedAt, source, sourceGameId, createdAt
+//
+// Pure helpers (leaderboard, validation) are exported separately from the Firestore
+// calls so they can be unit-tested and reused (e.g. by the handicap feature).
+import { HOLE_COUNT, MAX_HITS } from './constants'
+
+export const STATUS = {
+  planned: 'geplant',
+  open: 'offen',
+  closed: 'abgeschlossen',
+}
+export const STATUS_LABELS = {
+  geplant: 'Geplant',
+  offen: 'Offen',
+  abgeschlossen: 'Abgeschlossen',
+}
+
+// ---------------------------------------------------------------- dates
+
+/** 'YYYY-MM-DD' -> Date at local 00:00:00.000 */
+export function dayStart(isoDay) {
+  const [y, m, d] = isoDay.split('-').map(Number)
+  return new Date(y, m - 1, d, 0, 0, 0, 0)
+}
+/** 'YYYY-MM-DD' -> Date at local 23:59:59.999 */
+export function dayEnd(isoDay) {
+  const [y, m, d] = isoDay.split('-').map(Number)
+  return new Date(y, m - 1, d, 23, 59, 59, 999)
+}
+/** Date -> 'YYYY-MM-DD' (local) */
+export function toIsoDay(date) {
+  if (!date) return ''
+  const d = date instanceof Date ? date : new Date(date)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+export function toDate(v) {
+  if (!v) return null
+  if (v instanceof Date) return v
+  if (typeof v.toDate === 'function') return v.toDate()
+  if (typeof v.seconds === 'number') return new Date(v.seconds * 1000)
+  const d = new Date(v)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+const fmt = new Intl.DateTimeFormat('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' })
+export function formatDay(v) {
+  const d = toDate(v)
+  return d ? fmt.format(d) : '–'
+}
+export function formatRange(t) {
+  return `${formatDay(t.startAt)} – ${formatDay(t.endAt)}`
+}
+export function inWindow(t, date) {
+  const d = toDate(date)
+  const s = toDate(t.startAt)
+  const e = toDate(t.endAt)
+  return Boolean(d && s && e && d >= s && d <= e)
+}
+/** A tournament accepts rounds when its status is "offen" and today is within the window. */
+export function acceptsRounds(t, now = new Date()) {
+  return t?.status === STATUS.open && inWindow(t, now)
+}
+
+export function countedLabel(n) {
+  return n > 0 ? `Beste ${n} Runde${n === 1 ? '' : 'n'} zählen` : 'Alle Runden zählen'
+}
+
+// ---------------------------------------------------------------- rounds
+
+/** Validates an 18-hole scorecard. Returns an error string or ''. */
+export function validateHits(hits) {
+  if (!Array.isArray(hits) || hits.length !== HOLE_COUNT) return 'Die Runde muss genau 18 Bahnen haben.'
+  for (let i = 0; i < hits.length; i++) {
+    const v = hits[i]
+    if (!Number.isInteger(v) || v < 1 || v > MAX_HITS) return `Bahn ${i + 1} ist nicht (gültig) eingetragen.`
+  }
+  return ''
+}
+
+export function roundStats(hits) {
+  return {
+    total: hits.reduce((s, v) => s + v, 0),
+    aces: hits.filter((v) => v === 1).length,
+  }
+}
+
+/**
+ * Turns a saved game (playedGames/{uid}/{uid}/{doc}) into a tournament candidate.
+ * Old docs store playedGame[0].track[] with { hits, played }.
+ */
+export function roundFromSavedGame(docId, data) {
+  const track = data?.playedGame?.[0]?.track || []
+  const hits = Array.from({ length: HOLE_COUNT }, (_, h) =>
+    track[h] && track[h].played ? Number(track[h].hits) || 0 : 0,
+  )
+  const playedAt = toDate(data?.createdAt)
+  const error = validateHits(hits)
+  return { id: docId, hits, playedAt, error, ...roundStats(hits) }
+}
+
+// ---------------------------------------------------------------- leaderboard
+
+/**
+ * Builds the ranked leaderboard.
+ *
+ * Rules:
+ *  - countedRounds = N > 0 ("beste N"): each player's N lowest rounds count. Players who
+ *    already have N rounds are ranked by the sum of those rounds; players with fewer
+ *    rounds come after them, ranked by their average (marked as incomplete).
+ *  - countedRounds = 0 ("alle"): every round counts and players are ranked by the average
+ *    (so playing more often is not penalised); the total is shown as well.
+ *  - Ties: lower best single round wins, then more aces (1er) in the counted rounds.
+ *    Still equal => shared rank.
+ *
+ * Handicap hook: pass `options.handicapFor(uid) -> number|null` (strokes per round).
+ * When it returns a number, the row gets `net` / `netAvg` (counted score minus handicap
+ * per counted round). Ranking stays on gross until the handicap feature decides
+ * otherwise (set `options.rankBy = 'net'`).
+ */
+export function buildLeaderboard(entries, tournament, options = {}) {
+  const n = Number(tournament?.countedRounds) || 0
+  const byUid = new Map()
+  for (const e of entries) {
+    if (!byUid.has(e.uid)) byUid.set(e.uid, { uid: e.uid, displayName: e.displayName, rounds: [] })
+    const row = byUid.get(e.uid)
+    row.rounds.push(e)
+    if (e.displayName) row.displayName = e.displayName
+  }
+  for (const p of options.participants || []) {
+    if (!byUid.has(p.uid)) byUid.set(p.uid, { uid: p.uid, displayName: p.displayName, rounds: [] })
+    else if (p.displayName) byUid.get(p.uid).displayName = p.displayName
+  }
+
+  const rows = [...byUid.values()].map((row) => {
+    const sorted = [...row.rounds].sort((a, b) => a.total - b.total || b.aces - a.aces)
+    const counted = n > 0 ? sorted.slice(0, n) : sorted
+    const countedIds = new Set(counted.map((r) => r.id))
+    const total = counted.reduce((s, r) => s + r.total, 0)
+    const aces = counted.reduce((s, r) => s + (r.aces || 0), 0)
+    const avg = counted.length ? total / counted.length : null
+    const complete = n > 0 ? counted.length >= n : counted.length > 0
+    const out = {
+      uid: row.uid,
+      displayName: row.displayName || 'Mitglied',
+      rounds: row.rounds,
+      roundCount: row.rounds.length,
+      countedCount: counted.length,
+      countedIds,
+      total,
+      avg,
+      aces,
+      best: sorted.length ? sorted[0].total : null,
+      complete,
+      net: null,
+      netAvg: null,
+    }
+    const hcp = options.handicapFor ? options.handicapFor(row.uid) : null
+    if (typeof hcp === 'number' && counted.length) {
+      out.net = total - hcp * counted.length
+      out.netAvg = out.net / counted.length
+    }
+    return out
+  })
+
+  const useNet = options.rankBy === 'net'
+  const primary = (r) => {
+    if (!r.countedCount) return Infinity
+    if (n > 0 && r.complete) return useNet && r.net != null ? r.net : r.total
+    return useNet && r.netAvg != null ? r.netAvg : r.avg
+  }
+  const group = (r) => (!r.countedCount ? 2 : n > 0 && !r.complete ? 1 : 0)
+  const cmp = (a, b) =>
+    group(a) - group(b) ||
+    primary(a) - primary(b) ||
+    (a.best ?? Infinity) - (b.best ?? Infinity) ||
+    b.aces - a.aces
+  rows.sort((a, b) => cmp(a, b) || a.displayName.localeCompare(b.displayName, 'de-CH'))
+
+  let rank = 0
+  return rows.map((r, i) => {
+    if (i === 0 || cmp(r, rows[i - 1]) !== 0) rank = i + 1
+    // Score shown on the podium/list: sum for "best N" when complete, otherwise average.
+    const showAvg = n === 0 || !r.complete
+    return {
+      ...r,
+      rank,
+      score: r.countedCount ? (showAvg ? Math.round(r.avg * 10) / 10 : r.total) : null,
+      scoreIsAvg: showAvg,
+    }
+  })
+}
+
+// ---------------------------------------------------------------- Firestore
+
+async function fs() {
+  const [{ db }, f] = await Promise.all([import('./firebaseDb'), import('firebase/firestore')])
+  return { db, ...f }
+}
+
+function mapTournament(d) {
+  return { id: d.id, ...d.data() }
+}
+
+export async function isAdmin(uid) {
+  if (!uid) return false
+  const { db, doc, getDoc } = await fs()
+  try {
+    const snap = await getDoc(doc(db, 'admins', uid))
+    return snap.exists()
+  } catch {
+    return false
+  }
+}
+
+export async function listTournaments() {
+  const { db, collection, getDocs } = await fs()
+  const snap = await getDocs(collection(db, 'tournaments'))
+  const order = { offen: 0, geplant: 1, abgeschlossen: 2 }
+  return snap.docs
+    .map(mapTournament)
+    .sort(
+      (a, b) =>
+        (order[a.status] ?? 3) - (order[b.status] ?? 3) ||
+        (toDate(b.startAt)?.getTime() || 0) - (toDate(a.startAt)?.getTime() || 0),
+    )
+}
+
+export async function getTournament(id) {
+  const { db, doc, getDoc } = await fs()
+  const snap = await getDoc(doc(db, 'tournaments', id))
+  return snap.exists() ? mapTournament(snap) : null
+}
+
+export function validateTournament(form) {
+  if (!form.name || !form.name.trim()) return 'Bitte einen Namen eingeben.'
+  if (form.name.trim().length > 80) return 'Der Name ist zu lang (max. 80 Zeichen).'
+  if ((form.description || '').length > 1000) return 'Die Beschreibung ist zu lang (max. 1000 Zeichen).'
+  if (!form.startDate || !form.endDate) return 'Bitte Start- und Enddatum wählen.'
+  if (dayEnd(form.endDate) < dayStart(form.startDate)) return 'Das Enddatum liegt vor dem Startdatum.'
+  const n = Number(form.countedRounds)
+  if (!Number.isInteger(n) || n < 0 || n > 20) return 'Gezählte Runden: 0 (alle) bis 20.'
+  if (!Object.values(STATUS).includes(form.status)) return 'Ungültiger Status.'
+  return ''
+}
+
+export async function saveTournament(id, form, uid) {
+  const { db, doc, collection, addDoc, updateDoc, serverTimestamp, Timestamp } = await fs()
+  const data = {
+    name: form.name.trim(),
+    description: (form.description || '').trim(),
+    startAt: Timestamp.fromDate(dayStart(form.startDate)),
+    endAt: Timestamp.fromDate(dayEnd(form.endDate)),
+    countedRounds: Number(form.countedRounds),
+    status: form.status,
+    updatedAt: serverTimestamp(),
+  }
+  if (id) {
+    await updateDoc(doc(db, 'tournaments', id), data)
+    return id
+  }
+  const ref = await addDoc(collection(db, 'tournaments'), {
+    ...data,
+    createdBy: uid,
+    createdAt: serverTimestamp(),
+  })
+  return ref.id
+}
+
+export async function setTournamentStatus(id, status) {
+  const { db, doc, updateDoc, serverTimestamp } = await fs()
+  await updateDoc(doc(db, 'tournaments', id), { status, updatedAt: serverTimestamp() })
+}
+
+/** Live listeners. Each returns an unsubscribe function (Promise<fn>). */
+export async function watchTournament(id, cb, onError) {
+  const { db, doc, onSnapshot } = await fs()
+  return onSnapshot(doc(db, 'tournaments', id), (s) => cb(s.exists() ? mapTournament(s) : null), onError)
+}
+export async function watchEntries(id, cb, onError) {
+  const { db, collection, onSnapshot } = await fs()
+  return onSnapshot(
+    collection(db, 'tournaments', id, 'entries'),
+    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    onError,
+  )
+}
+export async function watchParticipants(id, cb, onError) {
+  const { db, collection, onSnapshot } = await fs()
+  return onSnapshot(
+    collection(db, 'tournaments', id, 'participants'),
+    (snap) => cb(snap.docs.map((d) => ({ uid: d.id, ...d.data() }))),
+    onError,
+  )
+}
+
+/** Suggested display name from users/{uid} (firstname + lastname initial). */
+export async function suggestDisplayName(uid, email) {
+  try {
+    const { db, doc, getDoc } = await fs()
+    const snap = await getDoc(doc(db, 'users', uid))
+    const u = snap.exists() ? snap.data() : null
+    if (u && u.firstname) return [u.firstname, u.lastname].filter(Boolean).join(' ').trim()
+  } catch {
+    /* ignore */
+  }
+  return (email || '').split('@')[0] || 'Mitglied'
+}
+
+export async function joinTournament(id, uid, displayName) {
+  const { db, doc, setDoc, serverTimestamp } = await fs()
+  await setDoc(doc(db, 'tournaments', id, 'participants', uid), {
+    uid,
+    displayName: displayName.trim().slice(0, 40),
+    joinedAt: serverTimestamp(),
+  })
+}
+export async function leaveTournament(id, uid) {
+  const { db, doc, deleteDoc } = await fs()
+  await deleteDoc(doc(db, 'tournaments', id, 'participants', uid))
+}
+
+/** The user's saved rounds (playedGames/{uid}/{uid}) as tournament candidates. */
+export async function loadSavedRounds(uid) {
+  const { db, collection, getDocs } = await fs()
+  const snap = await getDocs(collection(db, 'playedGames', uid, uid))
+  return snap.docs
+    .map((d) => roundFromSavedGame(d.id, d.data()))
+    .sort((a, b) => (b.playedAt?.getTime() || 0) - (a.playedAt?.getTime() || 0))
+}
+
+/**
+ * Submits a round. source = 'turniermodus' (played now, playedAt = server time) or
+ * 'gespeichert' (a saved round; playedAt = its save date, must be inside the window).
+ * The entry id is derived from the source so the same saved round can't be submitted twice.
+ */
+export async function submitRound(tournament, { uid, displayName, hits, source, sourceGameId, playedAt }) {
+  const err = validateHits(hits)
+  if (err) throw new Error(err)
+  if (tournament.status !== STATUS.open) throw new Error('Dieses Turnier nimmt keine Runden an.')
+  if (source === 'gespeichert') {
+    if (!inWindow(tournament, playedAt)) throw new Error('Diese Runde liegt nicht im Turnierzeitraum.')
+  } else if (!inWindow(tournament, new Date())) {
+    throw new Error('Das Turnier läuft heute nicht.')
+  }
+  const { db, doc, getDoc, setDoc, serverTimestamp, Timestamp } = await fs()
+  const entryId = `${uid}_${source === 'gespeichert' ? 'g' : 't'}_${sourceGameId}`
+  const ref = doc(db, 'tournaments', tournament.id, 'entries', entryId)
+  if ((await getDoc(ref)).exists()) throw new Error('Diese Runde wurde bereits eingereicht.')
+  const { total, aces } = roundStats(hits)
+  await setDoc(ref, {
+    uid,
+    displayName: (displayName || 'Mitglied').slice(0, 40),
+    hits,
+    total,
+    aces,
+    source,
+    sourceGameId: String(sourceGameId),
+    playedAt: source === 'gespeichert' ? Timestamp.fromDate(toDate(playedAt)) : serverTimestamp(),
+    createdAt: serverTimestamp(),
+  })
+  return entryId
+}
+
+export async function removeEntry(tournamentId, entryId) {
+  const { db, doc, deleteDoc } = await fs()
+  await deleteDoc(doc(db, 'tournaments', tournamentId, 'entries', entryId))
+}
