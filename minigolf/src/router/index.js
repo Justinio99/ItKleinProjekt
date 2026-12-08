@@ -1,97 +1,52 @@
-import Vue from 'vue'
-import Router from 'vue-router'
-import LoginPage from '../components/Login/login.vue'
-import Slider from '../components/Slider/Slider.vue'
-import Start from '@/components/Start/Start.vue'
-import Signup from '../components/SignUp/signup.vue'
-import Statistik from '../components/Statistik/statistik.vue'
-import Ranking from '../components/ranking/ranking.vue'
-import GameInfo from '../components/GameInfo/GameInfo.vue'
-import firebase from 'firebase'
+import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
+import { useGameStore } from '../stores/game'
 
-Vue.use(Router)
+const routes = [
+  { path: '/', name: 'start', component: () => import('../views/StartView.vue') },
+  { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
+  { path: '/signup', name: 'signup', component: () => import('../views/SignupView.vue') },
+  {
+    path: '/Traks',
+    name: 'play',
+    component: () => import('../views/PlayView.vue'),
+    meta: { requiresGame: true },
+  },
+  { path: '/spiel', redirect: '/Traks' },
+  {
+    path: '/ranking',
+    name: 'ranking',
+    component: () => import('../views/RankingView.vue'),
+    meta: { requiresGame: true },
+  },
+  {
+    path: '/statistik',
+    name: 'statistik',
+    component: () => import('../views/StatsView.vue'),
+    meta: { requiresAuth: true },
+  },
+  { path: '/chart', redirect: '/statistik' },
+  { path: '/gameinfo', name: 'gameinfo', component: () => import('../views/RulesView.vue') },
+  { path: '/:pathMatch(.*)*', redirect: '/' },
+]
 
-const router = new Router({
-  routes: [
-    {
-      path: '/',
-      name: 'Start',
-      component: Start,
-      meta: {
-        requiresAuth: false
-      } 
-    },
-    {
-      path: '/login',
-      name: 'Login',
-      component: LoginPage,
-      meta: {
-        requiresAuth: false
-      }
-    },
-    {
-      path: '/Traks',
-      name: 'Traks',
-      component: Slider,
-      meta: {
-        requiresAuth: false
-      }
-    },
-    {
-      path: '/signup',
-      name: 'signup',
-      component: Signup,
-      meta: {
-        requiresAuth: false
-      }
-    },
-    {
-      path: '/statistik',
-      name: 'statistik',
-      component: Statistik,
-      meta: {
-        requiresAuth: true
-      }
-    },
-    {
-      path: '/ranking',
-      name: 'ranking',
-      component: Ranking,
-      meta: {
-        requiresAuth: false
-      }
-    },
-    {
-      path: '/chart',
-      name: 'chart',
-      component: Chart,
-      meta: {
-        requiresAuth: false
-      }
-    },
-    {
-      path: '/gameinfo',
-      name: 'gameinfo',
-      component: GameInfo,
-      meta: {
-        requiresAuth: false
-      }
-    }
-  ]
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+  scrollBehavior: () => ({ top: 0 }),
 })
 
-
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to) => {
   if (to.meta.requiresAuth) {
-    const user = firebase.auth().currentUser; 
-    if (firebase.auth().onAuthStateChanged(user)) {
-      next()
-    } else {
-      next({name: 'login'})
-    }
+    const authStore = useAuthStore()
+    await authStore.ready()
+    if (!authStore.isLoggedIn) return { name: 'login', query: { redirect: to.fullPath } }
   }
-  next()
+  if (to.meta.requiresGame) {
+    const game = useGameStore()
+    if (!game.hasGame) return { name: 'start' }
+  }
+  return true
 })
 
-
-export default router;
+export default router

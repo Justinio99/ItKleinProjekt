@@ -1,5 +1,13 @@
 {
   "projects": {
     "default": "minigolf-club-bern"
+  },
+  "targets": {
+    "minigolf-club-bern": {
+      "hosting": {
+        "prod": ["minigolf-club-bern"],
+        "test": ["minigolf-club-bern-test"]
+      }
+    }
   }
 }

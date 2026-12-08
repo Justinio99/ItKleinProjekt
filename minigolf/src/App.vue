@@ -1,32 +1,30 @@
 <template>
-  <div id="app">
-    <navbar></navbar>
-
-    <router-view/>
+  <div class="min-h-dvh flex flex-col">
+    <AppHeader />
+    <main class="flex-1 w-full max-w-xl mx-auto px-4 pt-4 pb-8">
+      <router-view v-slot="{ Component }">
+        <transition name="page" mode="out-in">
+          <component :is="Component" />
+        </transition>
+      </router-view>
+    </main>
   </div>
 </template>
 
-<script>
-import navbar from './components/NavBar/navbar.vue';
-export default {
-  name: 'app',
-  components: { navbar },
-  data(){
-    return{
-      loggedIn: false
-    }
-  }
- 
-};
+<script setup>
+import AppHeader from './components/AppHeader.vue'
 </script>
 
 <style>
-#app {
-  font-family: 'Avenir', Helvetica, Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-align: center;
-  color: #2c3e50;
-  margin-top: 60px;
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.page-leave-to {
+  opacity: 0;
 }
 </style>
