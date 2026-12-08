@@ -63,10 +63,6 @@
     {
       "bucket": "minigolf-club-bern-holes",
       "rules": "storage.rules"
-    },
-    {
-      "bucket": "minigolf-club-bern.firebasestorage.app",
-      "rules": "storage.rules"
     }
   ]
 }

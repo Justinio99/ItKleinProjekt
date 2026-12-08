@@ -8,7 +8,7 @@ export const firebaseConfig = {
   authDomain: 'minigolf-club-bern.firebaseapp.com',
   databaseURL: 'https://minigolf-club-bern.firebaseio.com',
   projectId: 'minigolf-club-bern',
-  storageBucket: 'minigolf-club-bern.firebasestorage.app',
+  storageBucket: 'minigolf-club-bern-holes',
   messagingSenderId: '39177503999',
   // Web app "Minigolf Bern-Waldau" (Firebase console); measurementId = Google Analytics 4
   appId: '1:39177503999:web:555f7d6892e07492a3f8ca',
