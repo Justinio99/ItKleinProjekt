@@ -155,11 +155,62 @@ service cloud.firestore {
       allow delete: if isAdmin() && uid != request.auth.uid;
     }
 
+    // ---- seasons / annual ranking (MBM-11) ---------------------------------------
+    // seasons/{sid}: club championship over several tournaments. The standings are computed on the
+    // device from the tournaments' CONFIRMED entries, nothing derived is stored. Everybody with a
+    // real account reads; only Turnierleiter and admins create / edit (open, close, scheme); only
+    // admins delete. Tournaments reference a season through tournaments/{tid}.seasonId.
+    match /seasons/{sid} {
+      function validSeason(d) {
+        return d.keys().hasOnly(['name', 'year', 'startAt', 'endAt', 'status', 'placement',
+                                 'participation', 'bestOf', 'createdBy', 'createdAt', 'updatedAt'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && d.year is int && d.year >= 2000 && d.year <= 2100
+          && d.startAt is timestamp && d.endAt is timestamp && d.endAt >= d.startAt
+          && d.status in ['aktiv', 'abgeschlossen']
+          && d.placement is list && d.placement.size() >= 1 && d.placement.size() <= 30
+          && d.participation is int && d.participation >= 0 && d.participation <= 1000
+          && d.bestOf is int && d.bestOf >= 0 && d.bestOf <= 50
+          && d.createdAt is timestamp && d.updatedAt == request.time;
+      }
+      // every placement entry: a number between 0 and 1000 (list of up to 30; unrolled, no loops in rules)
+      function validPoints(p) { return p is number && p >= 0 && p <= 1000; }
+      function validPlacement(l) {
+        return l.size() >= 1 && validPoints(l[0])
+          && (l.size() < 2 || validPoints(l[1])) && (l.size() < 3 || validPoints(l[2]))
+          && (l.size() < 4 || validPoints(l[3])) && (l.size() < 5 || validPoints(l[4]))
+          && (l.size() < 6 || validPoints(l[5])) && (l.size() < 7 || validPoints(l[6]))
+          && (l.size() < 8 || validPoints(l[7])) && (l.size() < 9 || validPoints(l[8]))
+          && (l.size() < 10 || validPoints(l[9])) && (l.size() < 11 || validPoints(l[10]))
+          && (l.size() < 12 || validPoints(l[11])) && (l.size() < 13 || validPoints(l[12]))
+          && (l.size() < 14 || validPoints(l[13])) && (l.size() < 15 || validPoints(l[14]))
+          && (l.size() < 16 || validPoints(l[15])) && (l.size() < 17 || validPoints(l[16]))
+          && (l.size() < 18 || validPoints(l[17])) && (l.size() < 19 || validPoints(l[18]))
+          && (l.size() < 20 || validPoints(l[19])) && (l.size() < 21 || validPoints(l[20]))
+          && (l.size() < 22 || validPoints(l[21])) && (l.size() < 23 || validPoints(l[22]))
+          && (l.size() < 24 || validPoints(l[23])) && (l.size() < 25 || validPoints(l[24]))
+          && (l.size() < 26 || validPoints(l[25])) && (l.size() < 27 || validPoints(l[26]))
+          && (l.size() < 28 || validPoints(l[27])) && (l.size() < 29 || validPoints(l[28]))
+          && (l.size() < 30 || validPoints(l[29]));
+      }
+
+      allow read: if isAccount();
+      allow create: if isManager() && validSeason(request.resource.data)
+        && validPlacement(request.resource.data.placement)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if isManager() && validSeason(request.resource.data)
+        && validPlacement(request.resource.data.placement)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
+
     // ---- club tournaments (MBM-4) ---------------------------------------------
     match /tournaments/{tid} {
       function validTournament(d) {
         return d.keys().hasOnly(['name', 'description', 'startAt', 'endAt', 'countedRounds',
-                                 'status', 'createdBy', 'createdAt', 'updatedAt'])
+                                 'status', 'seasonId', 'createdBy', 'createdAt', 'updatedAt'])
           && d.name is string && d.name.size() > 0 && d.name.size() <= 80
           && d.description is string && d.description.size() <= 1000
           && d.startAt is timestamp && d.endAt is timestamp && d.endAt >= d.startAt
@@ -167,11 +218,22 @@ service cloud.firestore {
           && d.status in ['geplant', 'offen', 'abgeschlossen'];
       }
 
+      // Season assignment (seasonId, Jahreswertung): only organizers can write tournaments at all,
+      // so only they can set it. A tournament may be put into an existing season that is still
+      // 'aktiv'; keeping its current season (also a closed one) stays possible when editing.
+      function validSeasonRef(d, previous) {
+        return !('seasonId' in d) || d.seasonId == null || d.seasonId == previous
+          || (d.seasonId is string && d.seasonId.size() > 0
+              && get(/databases/$(database)/documents/seasons/$(d.seasonId)).data.status == 'aktiv');
+      }
+
       allow read: if isAccount();
       // Turnierleiter and admins create, edit and close tournaments; only admins delete.
       allow create: if isManager() && validTournament(request.resource.data)
+        && validSeasonRef(request.resource.data, null)
         && request.resource.data.createdBy == request.auth.uid;
       allow update: if isManager() && validTournament(request.resource.data)
+        && validSeasonRef(request.resource.data, resource.data.get('seasonId', null))
         && request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if isAdmin();
 

@@ -5,10 +5,29 @@
         <p class="kicker">MC Bern-Waldau</p>
         <h1 class="text-4xl font-bold">Turniere</h1>
       </div>
-      <router-link v-if="manage" to="/turniere/neu" class="btn btn-sun !py-2.5 !px-4 text-sm">
+      <router-link v-if="manage && tab === 'turniere'" to="/turniere/neu" class="btn btn-sun !py-2.5 !px-4 text-sm">
         <AppIcon name="plus" :size="18" /> Neu
       </router-link>
     </header>
+
+    <div class="tabs mt-4" role="tablist" aria-label="Turniere oder Jahreswertung">
+      <button
+        v-for="x in tabs"
+        :key="x.id"
+        type="button"
+        role="tab"
+        class="tab"
+        :class="{ on: tab === x.id }"
+        :aria-selected="tab === x.id"
+        @click="setTab(x.id)"
+      >
+        <AppIcon :name="x.icon" :size="16" /> {{ x.label }}
+      </button>
+    </div>
+
+    <SeasonPanel v-if="tab === 'jahreswertung'" />
+
+    <template v-else>
 
     <p class="mt-2 text-sm text-white/55">
       Spiel deine Runden im Turnierzeitraum und kämpf dich in der Klub-Rangliste nach oben.
@@ -45,16 +64,30 @@
         </li>
       </ul>
     </template>
+    </template>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
+import SeasonPanel from '../components/SeasonPanel.vue'
 import TournamentStatusChip from '../components/TournamentStatusChip.vue'
 import { countedLabel, formatRange, listTournaments } from '../lib/tournaments'
 import { useAuthStore } from '../stores/auth'
 import { useRole } from '../composables/useRole'
+
+const route = useRoute()
+const router = useRouter()
+const tabs = [
+  { id: 'turniere', label: 'Turniere', icon: 'trophy' },
+  { id: 'jahreswertung', label: 'Jahreswertung', icon: 'medal' },
+]
+const tab = computed(() => (route.query.tab === 'jahreswertung' ? 'jahreswertung' : 'turniere'))
+function setTab(id) {
+  router.replace({ path: '/turniere', query: id === 'turniere' ? {} : { tab: id } })
+}
 
 const auth = useAuthStore()
 const { can } = useRole()
@@ -77,6 +110,15 @@ onMounted(async () => {
 
 <style scoped>
 @reference "../style.css";
+.tabs {
+  @apply flex gap-1 rounded-2xl bg-white/[0.07] ring-1 ring-white/10 p-1;
+}
+.tab {
+  @apply flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-sm font-bold text-white/55 transition;
+}
+.tab.on {
+  @apply bg-sun text-ink shadow-md shadow-sun/20;
+}
 .t-card {
   @apply flex items-center gap-3.5 p-4 transition active:scale-[0.98];
 }

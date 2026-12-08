@@ -13,5 +13,5 @@ export const auth = initializeAuth(firebaseApp, {
 })
 
 if (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === '1') {
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectAuthEmulator(auth, `http://127.0.0.1:${Number(import.meta.env.VITE_AUTH_EMULATOR_PORT) || 9099}`, { disableWarnings: true })
 }

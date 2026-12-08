@@ -66,6 +66,19 @@
         </div>
       </div>
 
+      <label class="block">
+        <span class="lbl">Saison / Jahreswertung</span>
+        <select v-model="form.seasonId" class="input">
+          <option value="">Keine Saison</option>
+          <option v-for="s in seasonOptions" :key="s.id" :value="s.id">
+            {{ s.name }}{{ s.status === 'abgeschlossen' ? ' (abgeschlossen)' : '' }}
+          </option>
+        </select>
+        <p class="mt-1.5 text-xs text-white/45">
+          Abgeschlossene Turniere dieser Saison zählen für die Jahreswertung.
+        </p>
+      </label>
+
       <p v-if="error" class="text-sm text-brand font-bold">{{ error }}</p>
       <button type="submit" class="btn btn-sun w-full" :disabled="saving">
         {{ saving ? 'Wird gespeichert…' : id ? 'Änderungen speichern' : 'Turnier erstellen' }}
@@ -75,7 +88,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import {
@@ -91,6 +104,7 @@ import {
 import { useAuthStore } from '../stores/auth'
 import { useRole } from '../composables/useRole'
 import { track } from '../lib/analytics'
+import { SEASON_STATUS, listSeasons } from '../lib/season'
 
 const route = useRoute()
 const router = useRouter()
@@ -116,7 +130,15 @@ const form = reactive({
   endDate: toIsoDay(in30),
   countedRounds: 2,
   status: STATUS.planned,
+  seasonId: '',
 })
+const seasons = ref([])
+// Closed seasons can't get new tournaments (firestore.rules), except the one it already belongs to.
+const seasonOptions = computed(() =>
+  seasons.value
+    .filter((s) => s.status === SEASON_STATUS.active || s.id === form.seasonId)
+    .sort((a, b) => (b.year || 0) - (a.year || 0) || a.name.localeCompare(b.name, 'de-CH')),
+)
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
@@ -124,6 +146,7 @@ const error = ref('')
 onMounted(async () => {
   try {
     await auth.ready()
+    seasons.value = await listSeasons().catch(() => [])
     if (id) {
       const t = await getTournament(id)
       if (!t) {
@@ -136,6 +159,7 @@ onMounted(async () => {
           endDate: toIsoDay(toDate(t.endAt)),
           countedRounds: Number(t.countedRounds) || 0,
           status: t.status || STATUS.planned,
+          seasonId: t.seasonId || '',
         })
         if (!countOptions.some((o) => o.value === form.countedRounds)) {
           countOptions.push({ value: form.countedRounds, label: String(form.countedRounds) })

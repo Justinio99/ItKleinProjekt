@@ -4,11 +4,13 @@
 // Needs Java. Not part of 'npm run lint/build'.
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
 import { readFileSync } from 'node:fs'
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, serverTimestamp, Timestamp } from 'firebase/firestore'
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, serverTimestamp, Timestamp } from 'firebase/firestore'
 
+// emulators:exec sets FIRESTORE_EMULATOR_HOST (the port can differ if 8080 is taken)
+const [EMU_HOST, EMU_PORT] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':')
 const env = await initializeTestEnvironment({
   projectId: 'demo-minigolf',
-  firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+  firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: EMU_HOST, port: Number(EMU_PORT) },
 })
 let pass = 0, fail = 0
 const t = async (name, p, expectOk = true) => {
@@ -107,6 +109,70 @@ await t('player can withdraw rejected own entry', deleteDoc(E(ctx('cheat'), 'che
 await t('player can withdraw pending own entry', (async () => { await setDoc(E(ctx('cheat'), 'cheat_t_12'), entry('cheat', { sourceGameId: '12' })); await deleteDoc(E(ctx('cheat'), 'cheat_t_12')) })())
 await t('turnierleiter removes invalid entry', deleteDoc(E(ctx('lead'), 'cheat_t_1')))
 await t('member cannot delete others entry', deleteDoc(E(ctx('plain'), 'cheat_t_9')), false)
+// ---- seasons / Jahreswertung (MBM-11)
+const SEASON_T0 = Timestamp.fromMillis(1700000000000)
+await env.withSecurityRulesDisabled(async (c) => {
+  const d = c.firestore()
+  await setDoc(doc(d, 'seasons/closed'), { name: 'Saison 2025', year: 2025, startAt: start, endAt: end, status: 'abgeschlossen', placement: [25, 20, 16], participation: 1, bestOf: 0, createdBy: 'adm', createdAt: SEASON_T0, updatedAt: SEASON_T0 })
+  await setDoc(doc(d, 'seasons/live'), { name: 'Saison 2026', year: 2026, startAt: start, endAt: end, status: 'aktiv', placement: [25, 20, 16], participation: 1, bestOf: 0, createdBy: 'adm', createdAt: SEASON_T0, updatedAt: SEASON_T0 })
+  await setDoc(doc(d, 'tournaments/tclosedS'), { name: 'Alt', description: '', startAt: start, endAt: end, countedRounds: 2, status: 'abgeschlossen', createdBy: 'adm', seasonId: 'closed' })
+  await setDoc(doc(d, 'tournaments/tlegacy'), { name: 'Legacy', description: '', startAt: start, endAt: end, countedRounds: 2, status: 'offen', createdBy: 'adm' })
+})
+const S = (over = {}) => ({ name: 'Saison 2027', year: 2027, startAt: start, endAt: end, status: 'aktiv', placement: [25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], participation: 1, bestOf: 3, createdBy: 'lead', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...over })
+const SU = (over = {}) => ({ name: 'Saison 2026 neu', year: 2026, startAt: start, endAt: end, status: 'aktiv', placement: [30, 20], participation: 2, bestOf: 2, createdBy: 'adm', createdAt: SEASON_T0, updatedAt: serverTimestamp(), ...over })
+await t('season: member reads', getDoc(doc(ctx('mem'), 'seasons/live')))
+await t('season: member lists', getDocs(collection(ctx('mem'), 'seasons')))
+await t('season: anonymous cannot read', getDoc(doc(env.authenticatedContext('anonS', { firebase: { sign_in_provider: 'anonymous' } }).firestore(), 'seasons/live')), false)
+await t('season: logged out cannot read', getDoc(doc(env.unauthenticatedContext().firestore(), 'seasons/live')), false)
+await t('season: member cannot create', setDoc(doc(ctx('mem'), 'seasons/m1'), S({ createdBy: 'mem' })), false)
+await t('season: turnierleiter creates', setDoc(doc(ctx('lead'), 'seasons/s1'), S()))
+await t('season: admin creates', setDoc(doc(ctx('adm'), 'seasons/s2'), S({ createdBy: 'adm' })))
+await t('season: createdBy must be caller', setDoc(doc(ctx('lead'), 'seasons/s3'), S({ createdBy: 'adm' })), false)
+await t('season: unknown field rejected', setDoc(doc(ctx('lead'), 'seasons/s4'), S({ standings: [1] })), false)
+await t('season: empty name rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ name: '' })), false)
+await t('season: name too long rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ name: 'x'.repeat(61) })), false)
+await t('season: year out of range rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ year: 1999 })), false)
+await t('season: end before start rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ startAt: end, endAt: start })), false)
+await t('season: invalid status rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ status: 'offen' })), false)
+await t('season: empty placement rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ placement: [] })), false)
+await t('season: placement with 30 entries ok', setDoc(doc(ctx('lead'), 'seasons/s6'), S({ placement: Array.from({ length: 30 }, (_, i) => 30 - i) })))
+await t('season: placement with 31 entries rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ placement: Array(31).fill(1) })), false)
+await t('season: negative placement points rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ placement: [25, -1] })), false)
+await t('season: placement points > 1000 rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ placement: [1001] })), false)
+await t('season: placement 30th entry invalid rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ placement: [...Array(29).fill(1), 5000] })), false)
+await t('season: placement with string rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ placement: [25, 'x'] })), false)
+await t('season: decimal points ok', setDoc(doc(ctx('lead'), 'seasons/s7'), S({ placement: [12.5, 7.5] })))
+await t('season: negative participation rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ participation: -1 })), false)
+await t('season: bestOf > 50 rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ bestOf: 51 })), false)
+await t('season: bestOf non-integer rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ bestOf: 1.5 })), false)
+await t('season: client createdAt in the past rejected', setDoc(doc(ctx('lead'), 'seasons/s5'), S({ createdAt: Timestamp.fromMillis(1000) })), false)
+await t('season: turnierleiter edits scheme', updateDoc(doc(ctx('lead'), 'seasons/live'), SU()))
+await t('season: turnierleiter closes season', updateDoc(doc(ctx('lead'), 'seasons/live'), SU({ status: 'abgeschlossen' })))
+await t('season: turnierleiter reopens season', updateDoc(doc(ctx('lead'), 'seasons/live'), SU({ status: 'aktiv' })))
+await t('season: member cannot edit', updateDoc(doc(ctx('mem'), 'seasons/live'), SU()), false)
+await t('season: createdBy cannot change', updateDoc(doc(ctx('lead'), 'seasons/live'), SU({ createdBy: 'lead' })), false)
+await t('season: createdAt cannot change', updateDoc(doc(ctx('lead'), 'seasons/live'), SU({ createdAt: Timestamp.fromMillis(5000) })), false)
+await t('season: member cannot delete', deleteDoc(doc(ctx('mem'), 'seasons/s7')), false)
+await t('season: turnierleiter cannot delete', deleteDoc(doc(ctx('lead'), 'seasons/s7')), false)
+await t('season: admin deletes', deleteDoc(doc(ctx('adm'), 'seasons/s7')))
+// tournament.seasonId
+await t('tournament: create with active season ok', setDoc(doc(ctx('lead'), 'tournaments/ts1'), T({ seasonId: 'live' })))
+await t('tournament: create without season ok (null)', setDoc(doc(ctx('lead'), 'tournaments/ts2'), T({ seasonId: null })))
+await t('tournament: create without seasonId field still ok', setDoc(doc(ctx('lead'), 'tournaments/ts3'), T()))
+await t('tournament: create with closed season rejected', setDoc(doc(ctx('lead'), 'tournaments/ts4'), T({ seasonId: 'closed' })), false)
+await t('tournament: create with unknown season rejected', setDoc(doc(ctx('lead'), 'tournaments/ts5'), T({ seasonId: 'nope' })), false)
+await t('tournament: seasonId of wrong type rejected', setDoc(doc(ctx('lead'), 'tournaments/ts6'), T({ seasonId: 5 })), false)
+await t('tournament: seasonId empty string rejected', setDoc(doc(ctx('lead'), 'tournaments/ts7'), T({ seasonId: '' })), false)
+await t('tournament: member cannot set seasonId', setDoc(doc(ctx('mem'), 'tournaments/ts8'), T({ seasonId: 'live', createdBy: 'mem' })), false)
+await t('tournament: member cannot assign season on update', updateDoc(doc(ctx('mem'), 'tournaments/tlegacy'), { seasonId: 'live' }), false)
+await t('tournament: turnierleiter assigns season on update', updateDoc(doc(ctx('lead'), 'tournaments/tlegacy'), { seasonId: 'live', updatedAt: serverTimestamp() }))
+await t('tournament: turnierleiter changes season back to none', updateDoc(doc(ctx('lead'), 'tournaments/tlegacy'), { seasonId: null, updatedAt: serverTimestamp() }))
+await t('tournament: cannot move into closed season', updateDoc(doc(ctx('lead'), 'tournaments/tlegacy'), { seasonId: 'closed', updatedAt: serverTimestamp() }), false)
+await t('tournament: keeps closed season when editing other fields', updateDoc(doc(ctx('lead'), 'tournaments/tclosedS'), { name: 'Alt 2', updatedAt: serverTimestamp() }))
+await t('tournament: can leave a closed season', updateDoc(doc(ctx('lead'), 'tournaments/tclosedS'), { seasonId: null, updatedAt: serverTimestamp() }))
+await t('tournament: member can still read seasonId', getDoc(doc(ctx('mem'), 'tournaments/ts1')))
+await t('tournament: query by seasonId works for members', getDocs(query(collection(ctx('mem'), 'tournaments'), where('seasonId', '==', 'live'))))
+await t('entries: confirmed-only query works for members', getDocs(query(collection(ctx('mem'), 'tournaments/t1/entries'), where('status', '==', 'confirmed'))))
 // existing owner rules
 await t('playedGames own ok', setDoc(doc(ctx('mem'), 'playedGames/mem/mem/g1'), { caclHits: 40 }))
 await t('playedGames other denied', getDoc(doc(ctx('adm'), 'playedGames/mem/mem/g1')), false)

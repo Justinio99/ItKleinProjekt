@@ -73,6 +73,19 @@ const routes = [
     component: () => import('../views/TournamentEditView.vue'),
     meta: { can: 'tournament.manage' },
   },
+  // Seasons / Jahreswertung: the ranking itself lives on /turniere (tab "Jahreswertung")
+  {
+    path: '/saisons/neu',
+    name: 'saison-neu',
+    component: () => import('../views/SeasonEditView.vue'),
+    meta: { can: 'tournament.manage' },
+  },
+  {
+    path: '/saisons/:id/bearbeiten',
+    name: 'saison-bearbeiten',
+    component: () => import('../views/SeasonEditView.vue'),
+    meta: { can: 'tournament.manage' },
+  },
   {
     path: '/admin/rollen',
     name: 'rollen',
