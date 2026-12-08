@@ -41,6 +41,8 @@ const ICONS = {
   replay: ['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5'],
   check: ['M5 12l5 5 9-10'],
   info: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 11v5', 'M12 8h.01'],
+  share: ['M12 15V3', 'M8 7l4-4 4 4', 'M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7'],
+  download: ['M12 3v12', 'M7 10l5 5 5-5', 'M5 21h14'],
 }
 
 const paths = computed(() => ICONS[props.name] || [])

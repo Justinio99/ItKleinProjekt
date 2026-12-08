@@ -170,16 +170,27 @@
       um dein Resultat in der Statistik zu speichern.
     </p>
 
-    <div class="mt-4 grid grid-cols-2 gap-2">
+    <button type="button" class="btn btn-sun w-full mt-4" @click="shareOpen = true">
+      <AppIcon name="share" :size="20" /> Ergebnis teilen
+    </button>
+
+    <div class="mt-3 grid grid-cols-2 gap-2">
       <router-link to="/Traks" class="btn btn-ghost">Scorekarte ändern</router-link>
       <button type="button" class="btn btn-primary" @click="closeGame">Schliessen</button>
     </div>
     <HandicapInfoSheet :open="infoOpen" @close="infoOpen = false" />
+
+    <ShareSheet
+      v-if="shareOpen"
+      :ranking="ranking"
+      :complete="game.isGameComplete"
+      @close="shareOpen = false"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import Podium from '../components/Podium.vue'
@@ -191,6 +202,9 @@ import { formatHandicap, formatScore, rankPlayers } from '../lib/handicap'
 import { useAuthStore } from '../stores/auth'
 import { colorFor } from '../lib/players'
 import { track } from '../lib/analytics'
+
+// Loaded only when the user opens the share sheet, so the canvas renderer stays out of the main bundle.
+const ShareSheet = defineAsyncComponent(() => import('../components/ShareSheet.vue'))
 
 const router = useRouter()
 const game = useGameStore()
@@ -240,6 +254,7 @@ const saved = ref(false)
 const saveError = ref('')
 const own = useHandicap()
 const ownValue = computed(() => own.handicap.value.value)
+const shareOpen = ref(false)
 
 function replay() {
   replayKey.value++
