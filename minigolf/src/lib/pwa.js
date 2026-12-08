@@ -76,7 +76,10 @@ export function initPwa() {
   window.addEventListener('appinstalled', () => {
     installed.value = true
     installEvent.value = null
+    markInstalled()
   })
+  // Opened from the home screen (installed app) -> counts as installed for the badge.
+  if (isStandalone()) markInstalled()
 
   // No service worker in dev: it would cache modules and make HMR confusing.
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
@@ -104,4 +107,10 @@ export function initPwa() {
   }
   if (document.readyState === 'complete') start()
   else window.addEventListener('load', start, { once: true })
+}
+
+// Badge 'pwa_installed'. The badges store is imported lazily so this module stays free of
+// Firebase/Pinia dependencies at startup. Safe to call repeatedly (trackFeature records first use).
+function markInstalled() {
+  import('../stores/badges').then(({ trackFeature }) => trackFeature('pwa_installed')).catch(() => {})
 }

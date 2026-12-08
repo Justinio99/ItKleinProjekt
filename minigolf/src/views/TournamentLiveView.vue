@@ -25,7 +25,8 @@
       </div>
     </header>
 
-    <p v-if="loading" class="mt-10 text-center text-white/50">Lade Rangliste…</p>
+    <OfflineNote v-if="!online && !t" class="mt-8">Offline – die Live-Rangliste braucht eine Internetverbindung und aktualisiert sich wieder, sobald du online bist.</OfflineNote>
+    <p v-else-if="loading" class="mt-10 text-center text-white/50">Lade Rangliste…</p>
     <p v-else-if="error" class="mt-10 text-center text-brand font-bold">{{ error }}</p>
     <p v-else-if="!t" class="mt-10 text-center text-white/55">Dieses Turnier gibt es nicht (mehr).</p>
 
@@ -153,6 +154,8 @@
 </template>
 
 <script setup>
+import OfflineNote from '../components/OfflineNote.vue'
+import { online } from '../lib/pwa'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'

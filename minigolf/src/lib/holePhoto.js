@@ -1,3 +1,4 @@
+import { assertOnline } from './offline'
 // Hole photos (Firebase Storage).
 // Photos live in the bucket "minigolf-club-bern-holes" (us-central1, Standard, uniform bucket-level
 // access, linked to Firebase). The former default EU bucket was deleted with Justin's approval.
@@ -49,6 +50,7 @@ async function storage() {
 
 /** Uploads a (compressed) hole photo to holes/{n}/{timestamp}.{ext}; returns { url, path }. */
 export async function uploadHolePhoto(number, file) {
+  assertOnline()
   if (!STORAGE_ENABLED) throw new Error('Foto-Upload ist noch nicht aktiviert (Firebase Storage fehlt).')
   const img = await compressImage(file)
   const { s, st } = await storage()
@@ -59,6 +61,7 @@ export async function uploadHolePhoto(number, file) {
 }
 
 export async function deleteHolePhoto(path) {
+  assertOnline()
   if (!STORAGE_ENABLED || !path) return
   const { s, st } = await storage()
   await s.deleteObject(s.ref(st, path)).catch(() => {})

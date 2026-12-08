@@ -64,15 +64,16 @@ describe('catalogue', () => {
     expect(states.filter((b) => !LEGACY_IDS.includes(b.id))).toHaveLength(31)
   })
 
-  it('hides badges of features that are not merged yet (available: false)', () => {
+  it('shows the badges of all merged + wired features (live, season, hole info, PWA)', () => {
     const ids = badgeStates([], { uses: {} }).map((b) => b.id)
-    expect(ids).toContain('use_live_view') // merged + wired
-    expect(ids).toContain('use_season_view') // merged + wired
-    expect(ids).toContain('use_hole_info') // merged + wired
-    expect(ids).not.toContain('use_pwa_installed')
+    expect(ids).toContain('use_live_view')
+    expect(ids).toContain('use_season_view')
+    expect(ids).toContain('use_hole_info')
+    expect(ids).toContain('use_pwa_installed')
     expect(ids).toContain('use_share_image')
-    const all = { uses: {}, features: { ...FEATURES, pwa_installed: { ...FEATURES.pwa_installed, available: true } } }
-    expect(badgeStates([], all).map((b) => b.id)).toContain('use_pwa_installed')
+    // a feature that is switched off again is hidden
+    const off = { uses: {}, features: { ...FEATURES, pwa_installed: { ...FEATURES.pwa_installed, available: false } } }
+    expect(badgeStates([], off).map((b) => b.id)).not.toContain('use_pwa_installed')
   })
 })
 
@@ -198,31 +199,24 @@ describe('Entdecker (feature use)', () => {
     expect(on([], id, ctxWith('qr_crowd'))).toBe(false)
   })
 
-  const unmerged = [['use_pwa_installed', 'pwa_installed']]
-  it.each(unmerged)('%s is hidden until the feature is available, then driven by %s', (id, key) => {
-    expect(badgeStates([], ctxWith(key)).map((b) => b.id)).not.toContain(id)
-    const features = { ...FEATURES, [key]: { ...FEATURES[key], available: true } }
-    const ctx = { uses: ctxWith(key).uses, features }
-    expect(badgeStates([], ctx).find((b) => b.id === id).unlocked).toBe(true)
-    expect(badgeStates([], { uses: {}, features }).find((b) => b.id === id).unlocked).toBe(false)
+  it('use_pwa_installed is visible (PWA merged) and driven by pwa_installed only', () => {
+    expect(badgeStates([], { uses: {} }).find((b) => b.id === 'use_pwa_installed').unlocked).toBe(false)
+    expect(badgeStates([], ctxWith('pwa_installed')).find((b) => b.id === 'use_pwa_installed').unlocked).toBe(true)
   })
 
   it('explorer (Entdecker): tiers scale with the available features', () => {
     const keys = exploreKeys()
-    expect(keys.length).toBe(12)
+    expect(keys.length).toBe(13) // all features, incl. PWA, are merged
     expect(lv([], 'explorer', { uses: {} })).toBe(0)
-    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 3)))).toBe(0)
-    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 5)))).toBe(1) // ceil(12*0.35) = 5
-    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 9)))).toBe(2) // ceil(12*0.7) = 9
+    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 4)))).toBe(0)
+    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 5)))).toBe(1) // ceil(13*0.35) = 5
+    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 10)))).toBe(2) // ceil(13*0.7) = 10
     expect(lv([], 'explorer', ctxWith(...keys))).toBe(3)
-    // unmerged features do not count (and do not raise the bar)
-    expect(lv([], 'explorer', ctxWith(...keys, 'pwa_installed'))).toBe(3)
-    // once all 13 features exist, 13 are needed for gold
-    const features = Object.fromEntries(Object.entries(FEATURES).map(([k, v]) => [k, { ...v, available: true }]))
-    const all = exploreKeys(features)
-    expect(all.length).toBe(13)
-    expect(lv([], 'explorer', { uses: ctxWith(...keys).uses, features })).toBe(2) // 12 of 13: thresholds 5/10/13
-    expect(lv([], 'explorer', { uses: ctxWith(...all).uses, features })).toBe(3)
+    // switched-off features do not count (and do not raise the bar)
+    const features = { ...FEATURES, pwa_installed: { ...FEATURES.pwa_installed, available: false } }
+    const some = exploreKeys(features)
+    expect(some.length).toBe(12)
+    expect(lv([], 'explorer', { uses: ctxWith(...some).uses, features })).toBe(3)
   })
 })
 

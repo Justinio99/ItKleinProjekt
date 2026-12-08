@@ -42,8 +42,23 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/__\//, /^\/api\//, /\.[a-z0-9]+$/i],
         cleanupOutdatedCaches: true,
         // Only static assets are cached at runtime. Firestore / Auth / Analytics are cross-origin
-        // network calls that this service worker never touches (no route matches them).
+        // network calls that this service worker never touches (no route matches them). The one
+        // cross-origin exception is Firebase Storage for hole photos (bucket
+        // minigolf-club-bern-holes): read-only image downloads, cached so photos show offline.
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) =>
+              url.hostname === 'firebasestorage.googleapis.com' &&
+              url.pathname.startsWith('/v0/b/minigolf-club-bern-holes/o/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'hole-photos',
+              // 0 = opaque response of an <img> request without CORS; the files are immutable
+              // (timestamped names, cache-control 1 year).
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30, purgeOnQuotaError: true },
+            },
+          },
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /\.(?:woff2|png|svg|jpg|jpeg|webp)$/.test(url.pathname),
             handler: 'CacheFirst',

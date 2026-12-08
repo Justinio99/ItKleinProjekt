@@ -10,6 +10,7 @@
       </div>
     </header>
 
+    <OfflineNote v-if="!online" class="mt-4">Offline – Saisons bearbeiten oder erstellen geht nur mit Internetverbindung.</OfflineNote>
     <p v-if="loading" class="mt-10 text-center text-white/50">Lade…</p>
     <div v-else-if="!can('tournament.manage')" class="glass mt-5 p-5 text-center text-white/60">
       Nur Turnierleiter und Admins können Saisons erstellen und bearbeiten.
@@ -81,7 +82,7 @@
       </div>
 
       <p v-if="error" class="text-sm text-brand font-bold">{{ error }}</p>
-      <button type="submit" class="btn btn-sun w-full" :disabled="saving">
+      <button type="submit" class="btn btn-sun w-full" :disabled="saving || !online">
         {{ saving ? 'Wird gespeichert…' : id ? 'Änderungen speichern' : 'Saison erstellen' }}
       </button>
     </form>
@@ -89,6 +90,8 @@
 </template>
 
 <script setup>
+import OfflineNote from '../components/OfflineNote.vue'
+import { online } from '../lib/pwa'
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'

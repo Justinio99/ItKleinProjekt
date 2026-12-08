@@ -11,7 +11,8 @@
       Foto, Tipp und Klub-Schnitt zu jeder der 18 Bahnen.
     </p>
 
-    <p v-if="holesStore.unavailable" class="glass mt-4 p-3 text-sm text-white/60">
+    <OfflineNote v-if="!online" class="mt-4">Offline – Bahn-Infos, Tipps und bereits angesehene Fotos kommen aus dem Zwischenspeicher.</OfflineNote>
+    <p v-if="holesStore.unavailable && online" class="glass mt-4 p-3 text-sm text-white/60">
       Die Bahn-Infos sind noch nicht freigeschaltet oder gerade nicht erreichbar – es werden Platzhalter angezeigt.
     </p>
     <p v-if="!isMember" class="glass mt-4 p-3 text-sm text-white/65">
@@ -37,6 +38,8 @@
 </template>
 
 <script setup>
+import OfflineNote from '../components/OfflineNote.vue'
+import { online } from '../lib/pwa'
 import { nextTick, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import HoleMedia from '../components/holes/HoleMedia.vue'

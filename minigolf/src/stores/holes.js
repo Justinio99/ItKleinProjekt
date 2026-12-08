@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { mergeHoles } from '../lib/holes'
 import { useAuthStore } from './auth'
+import { assertOnline, readDocs } from '../lib/offline'
 
 const fs = () =>
   Promise.all([import('../lib/firebaseDb'), import('firebase/firestore')]).then(([{ db }, f]) => ({
@@ -27,8 +28,8 @@ export const useHolesStore = defineStore('holes', {
       if ((this.loaded && !force) || this.loading) return
       this.loading = true
       try {
-        const { db, collection, getDocs } = await fs()
-        const snap = await getDocs(collection(db, 'holes'))
+        const { db, collection } = await fs()
+        const snap = await readDocs(collection(db, 'holes')) // offline: tips/photo URLs from the local cache
         const docs = {}
         snap.docs.forEach((d) => {
           docs[d.id] = d.data()
@@ -45,6 +46,7 @@ export const useHolesStore = defineStore('holes', {
     },
     /** Admin only (rules enforce it). `value` comes from validateHoleInput(). */
     async save(number, value) {
+      assertOnline()
       const uid = useAuthStore().user?.uid
       if (!uid) throw new Error('Nicht eingeloggt.')
       const { db, doc, setDoc, serverTimestamp } = await fs()

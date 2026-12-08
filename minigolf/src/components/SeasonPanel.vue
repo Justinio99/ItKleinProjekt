@@ -1,6 +1,7 @@
 <template>
   <div>
-    <p v-if="loading" class="mt-10 text-center text-white/50">Lade Saisons…</p>
+    <OfflineNote v-if="!online && !seasons.length" class="mt-8">Offline – die Jahreswertung kann erst mit Internetverbindung geladen werden.</OfflineNote>
+    <p v-else-if="loading" class="mt-10 text-center text-white/50">Lade Saisons…</p>
     <p v-else-if="error" class="mt-10 text-center text-brand font-bold">{{ error }}</p>
 
     <template v-else>
@@ -77,6 +78,7 @@
           </div>
         </section>
 
+        <p v-if="!online && !dataLoading" class="mt-4 rounded-2xl bg-[#ff8b84]/10 px-4 py-2.5 text-center text-sm text-[#ffd9d6]">Offline – angezeigt wird der zuletzt geladene Stand der Wertung.</p>
         <p v-if="dataLoading" class="mt-8 text-center text-white/50">Lade Wertung…</p>
         <p v-else-if="dataError" class="mt-8 text-center text-brand font-bold">{{ dataError }}</p>
 
@@ -183,6 +185,8 @@
 </template>
 
 <script setup>
+import OfflineNote from './OfflineNote.vue'
+import { online } from '../lib/pwa'
 import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { trackFeature } from '../stores/badges'
@@ -294,6 +298,18 @@ async function toggleStatus() {
     busy.value = false
   }
 }
+
+// Back online: fetch the seasons / standings that could not be loaded before.
+watch(online, (v) => {
+  if (!v) return
+  if (!seasons.value.length) {
+    loading.value = true
+    error.value = ''
+    load()
+      .catch((e) => (error.value = 'Saisons konnten nicht geladen werden: ' + (e?.message || 'unbekannter Fehler')))
+      .finally(() => (loading.value = false))
+  } else loadData()
+})
 
 onMounted(async () => {
   trackFeature('season_view')

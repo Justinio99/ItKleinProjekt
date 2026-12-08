@@ -12,6 +12,7 @@
 //
 // Pure helpers (points, standings) are exported separately from the Firestore calls so they
 // can be unit-tested.
+import { assertOnline, readDocs, readDoc } from './offline'
 import { ENTRY, buildLeaderboard, dayEnd, dayStart, toDate } from './tournaments'
 
 export const SEASON_STATUS = {
@@ -230,18 +231,19 @@ async function fs() {
 }
 
 export async function listSeasons() {
-  const { db, collection, getDocs } = await fs()
-  const snap = await getDocs(collection(db, 'seasons'))
+  const { db, collection } = await fs()
+  const snap = await readDocs(collection(db, 'seasons')) // offline: local cache
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
 }
 
 export async function getSeason(id) {
-  const { db, doc, getDoc } = await fs()
-  const snap = await getDoc(doc(db, 'seasons', id))
+  const { db, doc } = await fs()
+  const snap = await readDoc(doc(db, 'seasons', id))
   return snap.exists() ? { id: snap.id, ...snap.data() } : null
 }
 
 export async function saveSeason(id, form, uid) {
+  assertOnline()
   const { db, doc, collection, addDoc, updateDoc, serverTimestamp, Timestamp } = await fs()
   const data = {
     name: form.name.trim(),
@@ -263,19 +265,20 @@ export async function saveSeason(id, form, uid) {
 }
 
 export async function setSeasonStatus(id, status) {
+  assertOnline()
   const { db, doc, updateDoc, serverTimestamp } = await fs()
   await updateDoc(doc(db, 'seasons', id), { status, updatedAt: serverTimestamp() })
 }
 
 /** Loads a season's tournaments and their CONFIRMED entries (one query per tournament). */
 export async function loadSeasonData(seasonId) {
-  const { db, collection, getDocs, query, where } = await fs()
-  const tSnap = await getDocs(query(collection(db, 'tournaments'), where('seasonId', '==', seasonId)))
+  const { db, collection, query, where } = await fs()
+  const tSnap = await readDocs(query(collection(db, 'tournaments'), where('seasonId', '==', seasonId)))
   const tournaments = tSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
   const entriesByTid = {}
   await Promise.all(
     tournaments.map(async (t) => {
-      const snap = await getDocs(
+      const snap = await readDocs(
         query(collection(db, 'tournaments', t.id, 'entries'), where('status', '==', ENTRY.confirmed)),
       )
       entriesByTid[t.id] = snap.docs.map((d) => ({ id: d.id, ...d.data() }))

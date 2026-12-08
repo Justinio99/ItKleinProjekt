@@ -31,8 +31,7 @@ export const FEATURES = Object.freeze({
   live_view: { label: 'Live-Rangliste geöffnet', explore: true, available: true }, // feature/live-leaderboard (merged, wired in TournamentLiveView)
   season_view: { label: 'Jahreswertung angeschaut', explore: true, available: true }, // feature/season (merged, wired in SeasonPanel)
   hole_info: { label: 'Bahn-Infos geöffnet', explore: true, available: true }, // feature/hole-info (merged, wired in HoleInfoSheet + HolesView)
-  // ---- NOT merged yet: flip `available` to true when the branch is merged + wired --------
-  pwa_installed: { label: 'App installiert', explore: true, available: false }, // feature/pwa
+  pwa_installed: { label: 'App installiert', explore: true, available: true }, // feature/pwa (merged, wired in lib/pwa.js)
 })
 
 export const FEATURE_KEYS = Object.keys(FEATURES)

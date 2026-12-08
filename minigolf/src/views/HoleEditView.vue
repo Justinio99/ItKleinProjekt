@@ -10,6 +10,7 @@
       </div>
     </header>
 
+    <OfflineNote class="mt-4">Offline – Bahn-Infos und Fotos speichern geht nur mit Internetverbindung.</OfflineNote>
     <div v-if="!can('holes.edit')" class="glass mt-5 p-5 text-center text-white/60">
       Nur Admins können die Bahn-Infos bearbeiten.
     </div>
@@ -85,7 +86,7 @@
 
         <p v-if="error" class="text-sm text-brand font-bold" role="alert">{{ error }}</p>
         <p v-if="saved" class="text-sm text-mint font-bold" role="status">Gespeichert.</p>
-        <button type="submit" class="btn btn-sun w-full" :disabled="saving || uploading">
+        <button type="submit" class="btn btn-sun w-full" :disabled="saving || uploading || !online">
           {{ saving ? 'Speichere…' : `Bahn ${current} speichern` }}
         </button>
         <button v-if="!holesStore.holes[current - 1].placeholder" type="button" class="btn btn-ghost w-full !py-3" :disabled="saving" @click="reset">
@@ -97,6 +98,8 @@
 </template>
 
 <script setup>
+import OfflineNote from '../components/OfflineNote.vue'
+import { online } from '../lib/pwa'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
