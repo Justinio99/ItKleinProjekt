@@ -42,7 +42,7 @@ export function snapshotUser(user) {
 
 const ERRORS = {
   'auth/invalid-email': 'Ungültige E-Mail-Adresse.',
-  'auth/user-disabled': 'Dieses Konto wurde deaktiviert.',
+  'auth/user-disabled': 'Dieses Konto wurde gesperrt. Bitte melde dich beim Vorstand.',
   'auth/user-not-found': 'E-Mail oder Passwort ist falsch.',
   'auth/wrong-password': 'E-Mail oder Passwort ist falsch.',
   'auth/invalid-credential': 'E-Mail oder Passwort ist falsch.',

@@ -6,6 +6,9 @@ import {
   buildMemberRows,
   csvCell,
   csvFileName,
+  deletePhrase,
+  functionsErrorInfo,
+  phraseMatches,
   filterMembers,
   formatDate,
   memberName,
@@ -160,5 +163,42 @@ describe('helpers', () => {
     expect(sanitizePath('/admin/mitglieder/AbC123uid')).toBe('/admin/mitglieder/_')
     expect(sanitizePath('/admin/mitglieder')).toBe('/admin/mitglieder')
     expect(sanitizePath('/join/ABCD2345')).toBe('/join/_')
+  })
+})
+
+describe('Cloud Functions client helpers', () => {
+  const e = (code, message) => ({ code, message })
+  it('classifies an undeployed / unreachable function as "unavailable"', () => {
+    for (const err of [e('functions/not-found', 'NOT_FOUND'), e('functions/unavailable', 'x'), e('functions/internal', 'internal'), e('functions/internal', 'internal [0]'), e('functions/internal', '')]) {
+      expect(functionsErrorInfo(err).kind).toBe('unavailable')
+    }
+    expect(functionsErrorInfo(e('functions/not-found', 'x')).message).toMatch(/noch nicht aktiv/)
+  })
+  it('passes on German messages from the function', () => {
+    expect(functionsErrorInfo(e('functions/failed-precondition', 'Du kannst dich nicht selbst löschen.'))).toEqual({
+      kind: 'rejected',
+      message: 'Du kannst dich nicht selbst löschen.',
+    })
+    expect(functionsErrorInfo(e('functions/internal', 'Löschen unvollständig. Bitte erneut versuchen.')).kind).toBe('other')
+  })
+  it('maps permission, auth and timeouts', () => {
+    expect(functionsErrorInfo(e('functions/permission-denied', 'x')).kind).toBe('denied')
+    expect(functionsErrorInfo(e('functions/unauthenticated', 'x')).kind).toBe('auth')
+    expect(functionsErrorInfo(e('functions/deadline-exceeded', 'x')).kind).toBe('timeout')
+    expect(functionsErrorInfo(undefined).kind).toBe('other')
+  })
+  it('deletePhrase / phraseMatches require the member name', () => {
+    expect(deletePhrase(by('u1'))).toBe('Anna Muster')
+    expect(deletePhrase(by('u4'))).toBe('LÖSCHEN')
+    expect(deletePhrase(by('ghost'))).toBe('LÖSCHEN')
+    expect(phraseMatches(' anna   MUSTER ', 'Anna Muster')).toBe(true)
+    expect(phraseMatches('Anna', 'Anna Muster')).toBe(false)
+    expect(phraseMatches('', '')).toBe(false)
+    expect(phraseMatches('löschen', 'LÖSCHEN')).toBe(true)
+  })
+  it('reads authDisabled from the lock doc', () => {
+    const r = buildMemberRows({ users: [{ id: 'a', data: { firstname: 'A' } }], locks: [{ id: 'a', data: { reason: 'x', authDisabled: true } }] })[0]
+    expect(r.authDisabled).toBe(true)
+    expect(by('u2').authDisabled).toBe(false)
   })
 })

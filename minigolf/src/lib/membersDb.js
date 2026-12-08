@@ -1,9 +1,10 @@
 // Firestore access for the admin member management (all admin-only, enforced by firestore.rules).
 //   users/{uid}        name, club flags (admin may edit firstname, lastname, isClubMember, clubOptIn=false)
 //   roles/{uid}        see lib/roles.js (assignRole / removeRole)
-//   locks/{uid}        { reason, lockedAt, lockedBy } – written only by admins, owner can only read it
+//   locks/{uid}        { reason, lockedAt, lockedBy[, authDisabled] } – only admins / Cloud Functions write it
 //   publicStats/{uid}  club ranking entry (admin may delete = "aus der Rangliste entfernen")
 import { buildMemberRows } from './members'
+import { FunctionError, deleteMemberAccount, setMemberDisabled } from './membersFunctions'
 
 async function fs() {
   const [{ db }, f] = await Promise.all([import('./firebaseDb'), import('firebase/firestore')])
@@ -82,19 +83,44 @@ export async function removeFromRanking(uid) {
   await deleteDoc(doc(db, 'publicStats', uid))
 }
 
-/** Admin: lock an account (never yourself, never another admin – the rules enforce both). */
+/**
+ * Admin: lock an account (never yourself, never another admin – function and rules enforce both).
+ * Preferably through the Cloud Function, which also disables the Auth account (no login at all).
+ * While the functions are not deployed (not found / unreachable) it falls back to writing only the
+ * Firestore lock doc, which the rules enforce. Returns { viaFunction, authDisabled }.
+ */
 export async function lockMember(uid, reason, byUid) {
   if (uid === byUid) throw new Error('Du kannst dich nicht selbst sperren.')
+  const clean = String(reason || '').trim().slice(0, 200)
+  try {
+    const r = await setMemberDisabled(uid, true, clean)
+    return { viaFunction: true, authDisabled: Boolean(r?.authDisabled) }
+  } catch (e) {
+    if (!(e instanceof FunctionError) || e.kind !== 'unavailable') throw e
+  }
   const { db, doc, setDoc, serverTimestamp } = await fs()
-  await setDoc(doc(db, 'locks', uid), {
-    reason: String(reason || '').trim().slice(0, 200),
-    lockedAt: serverTimestamp(),
-    lockedBy: byUid,
-  })
+  await setDoc(doc(db, 'locks', uid), { reason: clean, lockedAt: serverTimestamp(), lockedBy: byUid })
+  return { viaFunction: false, authDisabled: false }
 }
 
-export async function unlockMember(uid, byUid) {
+/** Admin: unlock. A lock that also disabled the Auth account needs the function to be reversed. */
+export async function unlockMember(uid, byUid, { authDisabled = false } = {}) {
   if (uid === byUid) throw new Error('Du kannst dich nicht selbst entsperren.')
+  try {
+    await setMemberDisabled(uid, false)
+    return { viaFunction: true }
+  } catch (e) {
+    if (!(e instanceof FunctionError) || e.kind !== 'unavailable') throw e
+    if (authDisabled) {
+      throw new Error('Die Anmeldung dieses Mitglieds ist gesperrt. Zum Entsperren muss die Cloud Function erreichbar sein.', { cause: e })
+    }
+  }
   const { db, doc, deleteDoc } = await fs()
   await deleteDoc(doc(db, 'locks', uid))
+  return { viaFunction: false }
+}
+
+/** Admin: delete the member completely (Cloud Function). Resolves to the deletion counters. */
+export function deleteMember(uid) {
+  return deleteMemberAccount(uid)
 }

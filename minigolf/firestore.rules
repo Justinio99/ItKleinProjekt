@@ -224,6 +224,13 @@ service cloud.firestore {
       allow delete: if isAdmin() && uid != request.auth.uid;
     }
 
+    // Audit trail of admin actions that only Cloud Functions write (Admin SDK bypasses the rules):
+    // auditLog/{autoId} = { action, targetUid, by, at, status, counters } – uids only, no names/e-mails.
+    match /auditLog/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     match /roles/{uid} {
       // A user reads their own role doc; admins read (and list) all of them.
       allow get: if isSelf(uid) || isAdmin();

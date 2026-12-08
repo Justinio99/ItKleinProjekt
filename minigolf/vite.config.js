@@ -72,4 +72,6 @@ export default defineConfig({
     }),
   ],
   server: { port: 3000 },
+  // functions/test uses node:test against the emulators (see functions/package.json)
+  test: { include: ['tests/**/*.test.js'] },
 })

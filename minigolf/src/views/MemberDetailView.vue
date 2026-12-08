@@ -38,7 +38,10 @@
         <p class="mt-1 text-sm text-white/70">
           Seit {{ formatDate(member.lockedAt) }}<span v-if="member.lockReason"> · Grund: {{ member.lockReason }}</span>
         </p>
-        <p class="mt-1 text-xs text-white/45">Keine neuen Runden, Turniereinträge oder Live-Spiele. Bestehende Daten bleiben erhalten.</p>
+        <p class="mt-1 text-xs text-white/45">
+          Keine neuen Runden, Turniereinträge oder Live-Spiele. Bestehende Daten bleiben erhalten.
+          <span v-if="member.authDisabled" data-testid="auth-disabled">Die Anmeldung ist ebenfalls gesperrt.</span>
+        </p>
       </section>
 
       <!-- profile -->
@@ -114,7 +117,7 @@
       <!-- lock -->
       <section class="glass mt-3 p-4">
         <h2 class="font-display font-bold">Konto sperren</h2>
-        <p class="mt-1 text-xs text-white/55">Gesperrte Mitglieder sehen nach dem Login nur «Konto gesperrt» und können keine Runden, Turniereinträge oder Live-Spiele mehr anlegen.</p>
+        <p class="mt-1 text-xs text-white/55">Gesperrte Mitglieder können sich nicht mehr anmelden und keine Runden, Turniereinträge oder Live-Spiele mehr anlegen. Ihre Daten bleiben erhalten.</p>
         <template v-if="member.locked">
           <button type="button" class="btn btn-sun mt-3 w-full" :disabled="busy === 'lock' || isSelf" data-testid="unlock" @click="unlock">Entsperren</button>
         </template>
@@ -127,11 +130,25 @@
 
       <p v-if="msg" class="mt-3 text-center text-sm font-bold" :class="msgOk ? 'text-mint' : 'text-brand'" role="status" data-testid="msg">{{ msg }}</p>
 
-      <!-- delete (not available) -->
-      <section class="glass mt-3 p-4 opacity-80">
-        <h2 class="font-display font-bold">Konto löschen</h2>
-        <button type="button" class="btn btn-ghost mt-3 w-full" disabled data-testid="delete-disabled">Konto endgültig löschen</button>
-        <p class="mt-2 text-[11px] text-white/45">Noch nicht verfügbar: Das Anmelde-Konto eines anderen Mitglieds lässt sich nur mit einer Cloud Function (Blaze-Tarif) löschen. Bis dahin: sperren.</p>
+      <!-- delete -->
+      <section class="glass mt-3 p-4 ring-brand/30" data-testid="delete-section">
+        <h2 class="font-display font-bold text-[#ff8b86]">Konto löschen</h2>
+        <p class="mt-1 text-xs text-white/55">
+          Löscht das Anmelde-Konto, das Profil, alle Runden, den Ranglisten-Eintrag, die Rolle und alle Turnier-Einträge dieses Mitglieds. Das lässt sich nicht rückgängig machen.
+        </p>
+        <button
+          type="button"
+          class="btn btn-primary mt-3 w-full"
+          :disabled="!canDelete || busy === 'delete'"
+          data-testid="delete-member"
+          @click="deleteAccount"
+        >{{ busy === 'delete' ? 'Lösche…' : 'Konto endgültig löschen' }}</button>
+        <p v-if="busy === 'delete'" class="mt-3 text-center text-sm text-white/70" role="status" data-testid="delete-progress">
+          Das Konto wird gelöscht. Bitte diese Seite nicht schliessen…
+        </p>
+        <p v-if="isSelf" class="mt-2 text-[11px] text-white/45">Dein eigenes Konto löschst du unter «Mein Konto».</p>
+        <p v-else-if="rowRole(member) === 'admin'" class="mt-2 text-[11px] text-white/45">Admins können nicht gelöscht werden. Ändere zuerst die Rolle.</p>
+        <p v-if="deleteHint" class="mt-3 rounded-2xl bg-white/[0.07] px-3 py-2 text-xs text-sun ring-1 ring-sun/30" data-testid="delete-hint">{{ deleteHint }}</p>
       </section>
     </template>
   </div>
@@ -139,12 +156,13 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
 import { ROLE_LABELS, assignRole, removeRole } from '../lib/roles'
-import { formatDate, rowRole, validateProfile } from '../lib/members'
-import { loadMember, lockMember, removeFromRanking, saveMemberProfile, unlockMember } from '../lib/membersDb'
+import { deletePhrase, formatDate, phraseMatches, rowRole, validateProfile } from '../lib/members'
+import { deleteMember, loadMember, lockMember, removeFromRanking, saveMemberProfile, unlockMember } from '../lib/membersDb'
+import { FunctionError } from '../lib/membersFunctions'
 import { useAuthStore } from '../stores/auth'
 import { useRole } from '../composables/useRole'
 import { track } from '../lib/analytics'
@@ -157,6 +175,7 @@ const ROLE_OPTIONS = [
 ]
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const { isAdmin } = useRole()
 const uid = computed(() => String(route.params.uid || ''))
@@ -170,8 +189,10 @@ const busy = ref('')
 const msg = ref('')
 const msgOk = ref(true)
 const formError = ref('')
+const deleteHint = ref('')
 const form = reactive({ firstname: '', lastname: '', isClubMember: false })
 
+const canDelete = computed(() => member.value && !isSelf.value && rowRole(member.value) !== 'admin')
 const canLock = computed(() => member.value && !isSelf.value && rowRole(member.value) !== 'admin')
 const dirty = computed(
   () =>
@@ -297,8 +318,15 @@ async function lock() {
     danger: true,
   })
   if (!ok) return
-  const done = await run('lock', () => lockMember(m.uid, reason, me.value), `${m.name} ist gesperrt.`)
+  let res = null
+  const done = await run('lock', async () => { res = await lockMember(m.uid, reason, me.value) }, `${m.name} ist gesperrt.`)
   if (done) {
+    if (res && !res.viaFunction) {
+      say(`${m.name} ist in der App gesperrt. Die Anmeldung bleibt möglich, weil die Cloud Functions noch nicht aktiv sind.`)
+    } else {
+      say(`${m.name} ist gesperrt und kann sich nicht mehr anmelden.`)
+    }
+    m.authDisabled = Boolean(res?.authDisabled)
     m.locked = true
     m.lockReason = reason.trim().slice(0, 200)
     m.lockedAt = Date.now()
@@ -331,12 +359,60 @@ async function unlock() {
     confirmText: 'Entsperren',
   })
   if (!ok) return
-  const done = await run('lock', () => unlockMember(m.uid, me.value), `${m.name} ist wieder entsperrt.`)
+  const done = await run('lock', () => unlockMember(m.uid, me.value, { authDisabled: m.authDisabled }), `${m.name} ist wieder entsperrt.`)
   if (done) {
+    m.authDisabled = false
     m.locked = false
     m.lockReason = ''
     m.lockedAt = null
     track('member_unlock')
+  }
+}
+
+async function deleteAccount() {
+  const m = member.value
+  if (!canDelete.value) return
+  deleteHint.value = ''
+  msg.value = ''
+  const ok = await confirmDialog({
+    title: 'Konto endgültig löschen?',
+    text: `${m.name}: Anmelde-Konto, Profil, alle Runden, Ranglisten- und Turnier-Einträge und die Rolle werden gelöscht. Das lässt sich nicht rückgängig machen.`,
+    confirmText: 'Weiter',
+    danger: true,
+    icon: 'warning',
+  })
+  if (!ok) return
+  const phrase = deletePhrase(m)
+  const typed = await promptDialog({
+    title: 'Zur Bestätigung eintippen',
+    text: `Tippe «${phrase}» ein, um das Konto zu löschen.`,
+    placeholder: phrase,
+    confirmText: 'Endgültig löschen',
+    danger: true,
+    validate: (v) => (phraseMatches(v, phrase) ? '' : 'Der Name stimmt nicht überein.'),
+  })
+  if (typed === null) return
+  busy.value = 'delete'
+  try {
+    const res = await deleteMember(m.uid)
+    track('member_delete')
+    busy.value = ''
+    const parts = []
+    if (res?.games) parts.push(`${res.games} Runden`)
+    if (res?.entries) parts.push(`${res.entries} Turnier-Einträge`)
+    await alertDialog({
+      title: 'Konto gelöscht',
+      text: parts.length ? `${m.name} wurde gelöscht (${parts.join(', ')}).` : `${m.name} wurde gelöscht.`,
+      icon: 'success',
+    })
+    router.replace('/admin/mitglieder')
+  } catch (e) {
+    busy.value = ''
+    if (e instanceof FunctionError && e.kind === 'unavailable') {
+      deleteHint.value = 'Hinweis: ' + e.message + ' Es wurde nichts gelöscht.'
+    } else {
+      say('Löschen fehlgeschlagen: ' + (e?.message || 'unbekannter Fehler') + (e?.kind === 'other' ? ' Du kannst es gefahrlos erneut versuchen.' : ''), false)
+    }
   }
 }
 

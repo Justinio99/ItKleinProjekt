@@ -3,7 +3,7 @@ import pluginVue from 'eslint-plugin-vue'
 import globals from 'globals'
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'tests/**', 'rules-test/**'] },
+  { ignores: ['dist/**', 'node_modules/**', 'tests/**', 'rules-test/**', 'functions/**'] },
   js.configs.recommended,
   ...pluginVue.configs['flat/recommended'],
   {

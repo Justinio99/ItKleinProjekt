@@ -38,6 +38,7 @@ export function buildMemberRows({ users = [], roles = [], locks = [], stats = []
         lockReason: '',
         lockedAt: null,
         lockedBy: '',
+        authDisabled: false, // set by the Cloud Function: the Auth account is disabled too (no login)
         rounds: null,
         avg: null,
         best: null,
@@ -67,6 +68,7 @@ export function buildMemberRows({ users = [], roles = [], locks = [], stats = []
     r.lockReason = d.reason || ''
     r.lockedAt = d.lockedAt ?? null
     r.lockedBy = d.lockedBy || ''
+    r.authDisabled = d.authDisabled === true
   }
   for (const { id, data: d } of stats) {
     const r = ensure(id)
@@ -173,4 +175,44 @@ export function validateProfile({ firstname, lastname }) {
   if (!f && !l) return 'Bitte Vor- oder Nachname angeben.'
   if (f.length > 60 || l.length > 60) return 'Name: höchstens 60 Zeichen.'
   return ''
+}
+
+// ------------------------------------------------------------------ Cloud Functions errors
+
+/**
+ * Turns an error from a callable (firebase/functions) into a German message and a kind:
+ *   'unavailable'  the function is not deployed yet / not reachable (404, network, CORS) -> show a hint
+ *   'denied' | 'auth' | 'rejected' | 'timeout' | 'other'
+ * The SDK reports an unreachable endpoint as code 'functions/internal' with a bare message
+ * ("internal" / "internal [0]"); errors thrown by our own functions carry a German message instead.
+ */
+export function functionsErrorInfo(err) {
+  const code = String(err?.code || '').replace(/^functions\//, '')
+  const message = String(err?.message || '')
+  if (code === 'not-found' || code === 'unavailable' || (code === 'internal' && /^(internal(\s*\[\d*\])?)?$/i.test(message.trim()))) {
+    return {
+      kind: 'unavailable',
+      message: 'Diese Funktion ist noch nicht aktiv (die Cloud Functions sind noch nicht veröffentlicht) oder gerade nicht erreichbar.',
+    }
+  }
+  if (code === 'permission-denied') return { kind: 'denied', message: 'Keine Berechtigung. Nur Admins dürfen das.' }
+  if (code === 'unauthenticated') return { kind: 'auth', message: 'Bitte melde dich erneut an.' }
+  if (code === 'deadline-exceeded') {
+    return { kind: 'timeout', message: 'Zeitüberschreitung. Bitte erneut versuchen, das ist gefahrlos möglich.' }
+  }
+  if (code === 'failed-precondition' || code === 'invalid-argument') {
+    return { kind: 'rejected', message: message || 'Anfrage abgelehnt.' }
+  }
+  return { kind: 'other', message: message || 'Unbekannter Fehler.' }
+}
+
+/** What a member must type before the account is deleted: the full name, or LÖSCHEN without a name. */
+export function deletePhrase(row) {
+  return row?.hasProfile && row.name && row.name !== 'Ohne Namen' ? row.name : 'LÖSCHEN'
+}
+
+/** Typed phrase matches (case-insensitive, whitespace collapsed). */
+export function phraseMatches(input, phrase) {
+  const norm = (v) => String(v ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('de-CH')
+  return norm(phrase) !== '' && norm(input) === norm(phrase)
 }

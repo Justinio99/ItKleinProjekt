@@ -106,11 +106,12 @@ export async function alertDialog(opts = {}) {
 
 /**
  * Input dialog. Resolves to the entered string (confirmed) or null (cancelled), like prompt().
- * @param {{ title?: string, text?: string, value?: string, placeholder?: string, confirmText?: string, cancelText?: string, readonly?: boolean, inputAttributes?: Record<string,string> }} [opts]
+ * @param {{ title?: string, text?: string, value?: string, placeholder?: string, confirmText?: string, cancelText?: string, readonly?: boolean, inputAttributes?: Record<string,string>, danger?: boolean, validate?: (value: string) => string }} [opts]
+ *   danger: red confirm button. validate: returns an error text (dialog stays open) or '' when the input is fine.
  * @returns {Promise<string|null>}
  */
 export async function promptDialog(opts = {}) {
-  const { value = '', placeholder, confirmText = 'OK', cancelText = 'Abbrechen', readonly = false } = opts
+  const { value = '', placeholder, confirmText = 'OK', cancelText = 'Abbrechen', readonly = false, danger = false, validate } = opts
   const Swal = await loadSwal()
   const base = baseOptions()
   const result = await Swal.fire({
@@ -130,6 +131,7 @@ export async function promptDialog(opts = {}) {
     confirmButtonText: confirmText,
     cancelButtonText: cancelText,
     reverseButtons: true,
+    inputValidator: validate ? (v) => validate(String(v ?? '')) || undefined : undefined,
     didOpen: () => {
       const input = Swal.getInput()
       if (input) {
@@ -139,8 +141,8 @@ export async function promptDialog(opts = {}) {
     },
     customClass: {
       ...base.customClass,
-      popup: 'mc-dlg mc-dlg-normal mc-dlg-prompt',
-      confirmButton: 'btn btn-sun mc-dlg-btn mc-dlg-confirm',
+      popup: `mc-dlg ${danger ? 'mc-dlg-danger' : 'mc-dlg-normal'} mc-dlg-prompt`,
+      confirmButton: `btn ${danger ? 'btn-primary' : 'btn-sun'} mc-dlg-btn mc-dlg-confirm`,
     },
   })
   if (!result.isConfirmed) return null

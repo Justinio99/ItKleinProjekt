@@ -1,0 +1,26 @@
+{
+  "name": "minigolf-functions",
+  "version": "1.0.0",
+  "description": "Cloud Functions for Minigolf Bern-Waldau (member administration)",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "cd .. && npx firebase-tools emulators:exec --config firebase.emulators.json --only auth,firestore,functions --project demo-minigolf \"node --test functions/test/members.test.js\"",
+    "serve": "firebase emulators:start --only functions",
+    "deploy": "firebase deploy --only functions"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.10.0",
+    "firebase-functions": "^7.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0"
+  }
+}
