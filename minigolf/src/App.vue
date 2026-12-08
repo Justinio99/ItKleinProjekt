@@ -5,6 +5,20 @@
         <component :is="Component" />
       </transition>
     </router-view>
+    <transition name="page">
+      <div
+        v-if="auth.sessionExpired && route.name !== 'login'"
+        class="fixed inset-x-3 top-3 z-50 mx-auto max-w-md rounded-2xl bg-[#1d2a12]/95 px-4 py-3 shadow-xl ring-1 ring-sun/40 backdrop-blur"
+        role="alert"
+      >
+        <p class="text-sm font-bold text-sun">Deine Sitzung ist abgelaufen.</p>
+        <p class="text-xs text-white/65">Bitte melde dich erneut an, um Runden zu speichern.</p>
+        <div class="mt-2 flex gap-2">
+          <router-link :to="{ path: '/login', query: { redirect: route.fullPath } }" class="btn btn-sun !py-2 !px-4 text-sm">Einloggen</router-link>
+          <button type="button" class="btn btn-ghost !py-2 !px-4 text-sm" @click="auth.dismissSessionExpired()">Später</button>
+        </div>
+      </div>
+    </transition>
     <TabBar />
     <ConsentBanner />
   </div>
@@ -12,12 +26,14 @@
 
 <script setup>
 import { watch } from 'vue'
+import { useRoute } from 'vue-router'
 import TabBar from './components/TabBar.vue'
 import ConsentBanner from './components/ConsentBanner.vue'
 import { useConsentStore } from './stores/consent'
 import { useAuthStore } from './stores/auth'
 import { setAnalyticsUser } from './lib/analytics'
 
+const route = useRoute()
 const consent = useConsentStore()
 const auth = useAuthStore()
 consent.init()

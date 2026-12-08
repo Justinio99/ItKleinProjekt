@@ -1,11 +1,33 @@
 import { defineStore } from 'pinia'
+import { AUTH_PROVIDERS } from '../lib/constants'
 // Firebase Auth / Firestore are loaded lazily (dynamic import) to keep the main bundle small.
 const loadAuth = async () => {
   const [{ auth }, fa] = await Promise.all([import('../lib/firebaseAuth'), import('firebase/auth')])
   return { auth, ...fa }
 }
 
+// Remembers (uid only, no PII) that this device had a session, so the UI can show a neutral
+// loading state instead of flashing "Login" and can tell an expired session from a guest.
+const HINT_KEY = 'mcbern.auth.hint'
+const readHint = () => {
+  try {
+    return localStorage.getItem(HINT_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+const writeHint = (uid) => {
+  try {
+    if (uid) localStorage.setItem(HINT_KEY, uid)
+    else localStorage.removeItem(HINT_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
 let readyPromise = null
+let explicitLogout = false
+let lastVerify = 0
 
 const ERRORS = {
   'auth/invalid-email': 'Ungültige E-Mail-Adresse.',
@@ -17,7 +39,20 @@ const ERRORS = {
   'auth/weak-password': 'Das Passwort muss mindestens 6 Zeichen lang sein.',
   'auth/too-many-requests': 'Zu viele Versuche. Bitte später erneut versuchen.',
   'auth/network-request-failed': 'Keine Verbindung. Bitte Internetverbindung prüfen.',
+  'auth/popup-closed-by-user': 'Anmeldung abgebrochen.',
+  'auth/operation-not-allowed': 'Diese Anmeldeart ist noch nicht aktiviert.',
+  'auth/account-exists-with-different-credential':
+    'Für diese E-Mail gibt es schon ein Konto mit einer anderen Anmeldeart.',
 }
+
+// Errors that mean the stored session is no longer valid.
+const SESSION_ERRORS = new Set([
+  'auth/user-token-expired',
+  'auth/user-disabled',
+  'auth/user-not-found',
+  'auth/invalid-user-token',
+  'unauthenticated',
+])
 
 export function authErrorMessage(err) {
   return ERRORS[err?.code] || err?.message || 'Unbekannter Fehler.'
@@ -25,26 +60,51 @@ export function authErrorMessage(err) {
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    user: null, // { uid, email }
+    user: null, // { uid, email, emailVerified }
     initialized: false,
+    // true while we expect a restored session (device had one) but Firebase isn't ready yet
+    restoring: Boolean(readHint()),
+    sessionExpired: false,
   }),
   getters: {
     isLoggedIn: (s) => Boolean(s.user),
+    providers: () => AUTH_PROVIDERS,
+    hasExtraProviders: () => AUTH_PROVIDERS.google || AUTH_PROVIDERS.apple,
   },
   actions: {
     init() {
       if (readyPromise) return readyPromise
       readyPromise = new Promise((resolve) => {
         loadAuth()
-          .then(({ auth, onAuthStateChanged }) => {
+          .then((fa) => {
+            const { auth, onAuthStateChanged } = fa
+            if (AUTH_PROVIDERS.google || AUTH_PROVIDERS.apple) {
+              // finish a Google/Apple redirect sign-in (fallback when popups are blocked)
+              fa.getRedirectResult(auth, fa.browserPopupRedirectResolver)
+                .then((cred) => cred && this.ensureUserDoc(cred.user))
+                .catch(() => {})
+            }
             onAuthStateChanged(auth, (user) => {
-              this.user = user ? { uid: user.uid, email: user.email } : null
+              const hadSession = Boolean(readHint())
+              if (user) {
+                this.user = { uid: user.uid, email: user.email, emailVerified: user.emailVerified }
+                this.sessionExpired = false
+                writeHint(user.uid)
+              } else {
+                // Device had a session, nobody pressed "Logout" -> the session expired / was revoked.
+                if (hadSession && !explicitLogout) this.sessionExpired = true
+                this.user = null
+                writeHint('')
+              }
+              explicitLogout = false
               this.initialized = true
+              this.restoring = false
               resolve(user)
             })
           })
           .catch(() => {
             this.initialized = true
+            this.restoring = false
             resolve(null)
           })
       })
@@ -53,9 +113,68 @@ export const useAuthStore = defineStore('auth', {
     ready() {
       return this.init()
     },
+    /** Call with any Firebase error; signs out cleanly if the session is no longer valid. */
+    async handleSessionError(err) {
+      const code = err?.code || ''
+      if (!SESSION_ERRORS.has(code) || !this.user) return false
+      this.sessionExpired = true
+      try {
+        const { auth, signOut } = await loadAuth()
+        await signOut(auth)
+      } catch {
+        /* ignore */
+      }
+      return true
+    },
+    /** Force-refreshes the ID token to detect revoked/expired sessions (e.g. on app resume). */
+    async verifySession() {
+      if (!this.user || Date.now() - lastVerify < 10 * 60 * 1000) return
+      lastVerify = Date.now()
+      try {
+        const { auth } = await loadAuth()
+        await auth.currentUser?.getIdToken(true)
+      } catch (err) {
+        await this.handleSessionError(err)
+      }
+    },
+    dismissSessionExpired() {
+      this.sessionExpired = false
+    },
     async login(email, password) {
       const { auth, signInWithEmailAndPassword } = await loadAuth()
       await signInWithEmailAndPassword(auth, email, password)
+      this.sessionExpired = false
+    },
+    /** Google / Apple sign-in. Only reachable when the provider flag is on. */
+    async loginWithProvider(name) {
+      if (!AUTH_PROVIDERS[name]) throw new Error('Anmeldeart nicht aktiviert.')
+      const fa = await loadAuth()
+      const provider =
+        name === 'google' ? new fa.GoogleAuthProvider() : new fa.OAuthProvider('apple.com')
+      if (name === 'apple') provider.addScope('email')
+      let cred
+      try {
+        cred = await fa.signInWithPopup(fa.auth, provider, fa.browserPopupRedirectResolver)
+      } catch (err) {
+        if (err?.code === 'auth/popup-blocked') {
+          await fa.signInWithRedirect(fa.auth, provider, fa.browserPopupRedirectResolver)
+          return
+        }
+        throw err
+      }
+      await this.ensureUserDoc(cred.user)
+      this.sessionExpired = false
+    },
+    async ensureUserDoc(user) {
+      const [{ db }, { doc, getDoc, setDoc }] = await Promise.all([
+        import('../lib/firebaseDb'),
+        import('firebase/firestore'),
+      ])
+      const ref = doc(db, 'users', user.uid)
+      const snap = await getDoc(ref)
+      if (snap.exists()) return
+      const [firstname = '', ...rest] = (user.displayName || '').split(' ')
+      await setDoc(ref, { firstname, lastname: rest.join(' '), isClubMember: false })
     },
     async signup({ email, password, firstname, lastname, isClubMember }) {
       const { auth, createUserWithEmailAndPassword } = await loadAuth()
@@ -72,6 +191,8 @@ export const useAuthStore = defineStore('auth', {
       })
     },
     async logout() {
+      explicitLogout = true
+      this.sessionExpired = false
       const { auth, signOut } = await loadAuth()
       await signOut(auth)
     },

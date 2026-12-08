@@ -7,7 +7,11 @@
       </span>
       <span class="lbl">{{ t.label }}</span>
     </router-link>
-    <button v-if="auth.isLoggedIn" type="button" class="tab" @click="logout">
+    <span v-if="auth.restoring" class="tab" aria-busy="true" aria-label="Anmeldung wird geladen">
+      <span class="ico"><span class="h-5 w-5 rounded-full bg-white/15 animate-pulse"></span></span>
+      <span class="lbl opacity-40">…</span>
+    </span>
+    <button v-else-if="auth.isLoggedIn" type="button" class="tab" @click="logout">
       <span class="ico"><AppIcon name="logout" :size="22" /></span>
       <span class="lbl">Logout</span>
     </button>

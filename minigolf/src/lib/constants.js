@@ -22,3 +22,10 @@ export const HOLE_VIDEOS = [
   '1DlmWa67miE',
   'CenDfj10tEo',
 ]
+
+// Additional login providers. Wired in code but OFF until enabled in the Firebase console
+// (see README). Turn on with VITE_ENABLE_GOOGLE_LOGIN=1 / VITE_ENABLE_APPLE_LOGIN=1.
+export const AUTH_PROVIDERS = {
+  google: import.meta.env.VITE_ENABLE_GOOGLE_LOGIN === '1',
+  apple: import.meta.env.VITE_ENABLE_APPLE_LOGIN === '1',
+}
