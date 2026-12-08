@@ -5,8 +5,28 @@
       <h1 class="text-4xl font-bold">Rangliste</h1>
     </header>
 
+    <!-- Brutto / Netto toggle (only if at least one player has a handicap) -->
+    <div v-if="hasAnyHandicap" class="seg-wrap mt-4" role="tablist" aria-label="Wertung">
+      <button
+        type="button"
+        role="tab"
+        class="seg-btn"
+        :class="{ on: mode === 'gross' }"
+        :aria-selected="mode === 'gross'"
+        @click="setMode('gross')"
+      >Brutto</button>
+      <button
+        type="button"
+        role="tab"
+        class="seg-btn"
+        :class="{ on: mode === 'net' }"
+        :aria-selected="mode === 'net'"
+        @click="setMode('net')"
+      >Netto</button>
+    </div>
+
     <section class="glass mt-4 !px-3 !pt-3 !pb-3 overflow-visible">
-      <Podium :ranking="ranking" :replay-key="replayKey" />
+      <Podium :ranking="ranking" :replay-key="replayKey" :unit="isNet ? 'Netto' : ''" />
       <div class="mt-3 flex justify-center">
         <button type="button" class="btn btn-ghost !py-2 !px-4 text-sm" @click="replay">
           <AppIcon name="replay" :size="16" /> Animation wiederholen
@@ -25,11 +45,29 @@
         >
           <span class="rank-pill" :class="`rank-${Math.min(r.rank, 4)}`">{{ r.rank }}</span>
           <PlayerAvatar :id="r.id" :name="r.name" size="sm" />
-          <span class="flex-1 min-w-0 truncate font-display font-bold">{{ r.name }}</span>
-          <span class="font-display text-xl font-bold tabular-nums">{{ r.result }}</span>
-          <span class="text-xs text-white/45 -ml-1.5">Schläge</span>
+          <span class="flex-1 min-w-0">
+            <span class="block truncate font-display font-bold">{{ r.name }}</span>
+            <span v-if="isNet" class="block text-xs text-white/50 tabular-nums">
+              <template v-if="r.hasHandicap">Brutto {{ r.gross }} · HCP {{ formatHandicap(r.handicap) }}</template>
+              <template v-else>ohne Handicap</template>
+            </span>
+          </span>
+          <span class="font-display text-xl font-bold tabular-nums">{{ formatScore(r.result) }}</span>
+          <span class="text-xs text-white/45 -ml-1.5">{{ isNet ? 'Netto' : 'Schläge' }}</span>
         </li>
       </ol>
+      <p v-if="isNet && hasPlayersWithoutHandicap" class="mt-3 px-1 text-xs text-white/50">
+        Spieler ohne Handicap werden mit ihrem Brutto-Resultat gewertet.
+        <button type="button" class="font-bold text-sun underline underline-offset-2" @click="infoOpen = true">
+          So wird das Handicap berechnet
+        </button>
+      </p>
+      <p v-else-if="isNet" class="mt-3 px-1 text-xs text-white/50">
+        Netto = Brutto − Handicap.
+        <button type="button" class="font-bold text-sun underline underline-offset-2" @click="infoOpen = true">
+          So wird das Handicap berechnet
+        </button>
+      </p>
     </section>
 
     <!-- Scorecard -->
@@ -42,6 +80,7 @@
               <th class="sticky-col">Spieler</th>
               <th v-for="h in 18" :key="h">{{ h }}</th>
               <th class="tot">Σ</th>
+              <th v-if="isNet" class="tot netto">Netto</th>
             </tr>
           </thead>
           <tbody>
@@ -55,7 +94,8 @@
               <td v-for="h in 18" :key="h" :class="cellClass(r.player, h)">
                 {{ r.player.played[h - 1] ? r.player.hits[h - 1] : '–' }}
               </td>
-              <td class="tot">{{ r.result }}</td>
+              <td class="tot">{{ r.gross }}</td>
+              <td v-if="isNet" class="tot netto">{{ r.hasHandicap ? formatScore(r.net) : '–' }}</td>
             </tr>
           </tbody>
         </table>
@@ -66,6 +106,28 @@
       Es sind noch nicht alle Bahnen eingetragen.
       <router-link to="/Traks" class="font-bold underline">Weiter spielen</router-link>
     </p>
+
+    <!-- Assign own handicap for the Netto ranking (logged-in users) -->
+    <section v-if="auth.isLoggedIn && ownValue != null" class="glass mt-4 p-4">
+      <p class="font-display font-bold">
+        Dein Handicap: <span class="text-sun">{{ formatHandicap(ownValue) }}</span>
+        <span v-if="own.handicap.value.provisional" class="ml-1 text-xs font-bold text-white/50">(provisorisch)</span>
+      </p>
+      <p class="mt-1 text-sm text-white/60">Welcher Spieler bist du? Dein Handicap wird für die Netto-Wertung verwendet.</p>
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        <button
+          v-for="p in game.players"
+          :key="p.id"
+          type="button"
+          class="pick"
+          :class="{ 'pick-on': p.handicap === ownValue }"
+          @click="toggleOwn(p.id)"
+        >
+          <PlayerAvatar :id="p.id" :name="p.name" size="sm" />
+          <span class="truncate">{{ p.name }}</span>
+        </button>
+      </div>
+    </section>
 
     <!-- Save result (only when logged in) -->
     <section v-if="auth.isLoggedIn" class="glass mt-4 p-4">
@@ -112,6 +174,7 @@
       <router-link to="/Traks" class="btn btn-ghost">Scorekarte ändern</router-link>
       <button type="button" class="btn btn-primary" @click="closeGame">Schliessen</button>
     </div>
+    <HandicapInfoSheet :open="infoOpen" @close="infoOpen = false" />
   </div>
 </template>
 
@@ -121,7 +184,10 @@ import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import Podium from '../components/Podium.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
-import { useGameStore } from '../stores/game'
+import HandicapInfoSheet from '../components/HandicapInfoSheet.vue'
+import { playerTotal, useGameStore } from '../stores/game'
+import { useHandicap } from '../composables/useHandicap'
+import { formatHandicap, formatScore, rankPlayers } from '../lib/handicap'
 import { useAuthStore } from '../stores/auth'
 import { colorFor } from '../lib/players'
 import { track } from '../lib/analytics'
@@ -130,13 +196,50 @@ const router = useRouter()
 const game = useGameStore()
 const auth = useAuthStore()
 
-const ranking = computed(() => game.ranking)
+const mode = ref('gross') // 'gross' | 'net'
+const infoOpen = ref(false)
+
+const entries = computed(() =>
+  game.players.map((p) => ({
+    id: p.id,
+    name: p.name,
+    player: p,
+    gross: playerTotal(p),
+    handicap: typeof p.handicap === 'number' ? p.handicap : null,
+  })),
+)
+const hasAnyHandicap = computed(() => entries.value.some((e) => e.handicap != null))
+const hasPlayersWithoutHandicap = computed(() => entries.value.some((e) => e.handicap == null))
+const isNet = computed(() => mode.value === 'net' && hasAnyHandicap.value)
+const ranking = computed(() => rankPlayers(entries.value, isNet.value ? 'net' : 'gross'))
+
+function toggleOwn(playerId) {
+  const p = game.players.find((x) => x.id === playerId)
+  if (p?.handicap === ownValue.value) {
+    game.setHandicap(playerId, null)
+    return
+  }
+  // Only one player can carry the logged-in user's handicap.
+  game.players.forEach((x) => {
+    if (x.handicap === ownValue.value) game.setHandicap(x.id, null)
+  })
+  game.setHandicap(playerId, ownValue.value)
+  track('handicap_assigned')
+}
+
+function setMode(m) {
+  if (mode.value === m) return
+  mode.value = m
+  track('ranking_mode', { mode: m })
+}
 const replayKey = ref(0)
 const askForPlayer = ref(false)
 const selectedId = ref(null)
 const saving = ref(false)
 const saved = ref(false)
 const saveError = ref('')
+const own = useHandicap()
+const ownValue = computed(() => own.handicap.value.value)
 
 function replay() {
   replayKey.value++
@@ -175,6 +278,7 @@ async function saveToDatabase() {
       createdAt: serverTimestamp(),
     })
     saved.value = true
+    own.reload() // include the newly saved round in the handicap
     track('save_result', { player_count: game.playerCount })
   } catch (err) {
     saveError.value = 'Speichern fehlgeschlagen: ' + (err?.message || 'unbekannter Fehler')
@@ -193,6 +297,15 @@ function closeGame() {
 
 <style scoped>
 @reference "../style.css";
+.seg-wrap {
+  @apply flex gap-1 rounded-2xl bg-white/[0.07] ring-1 ring-white/10 p-1;
+}
+.seg-btn {
+  @apply flex-1 rounded-xl px-2 py-2.5 text-sm font-bold text-white/55 transition;
+}
+.seg-btn.on {
+  @apply bg-sun text-ink shadow-md shadow-sun/20;
+}
 .rank-pill {
   @apply h-8 w-8 shrink-0 rounded-full grid place-items-center font-display font-bold text-sm bg-white/10 text-white/80;
 }
@@ -237,6 +350,7 @@ function closeGame() {
 }
 .card-table tbody th { font-weight: 700; }
 .dot { width: 9px; height: 9px; border-radius: 9999px; flex-shrink: 0; }
+.netto { color: #3ddc97; }
 .tot { font-family: var(--font-display); font-weight: 700; color: #ffd23f; min-width: 3rem !important; }
 .empty { color: rgba(255, 255, 255, 0.2); }
 .ace { color: #3ddc97; font-weight: 800; }

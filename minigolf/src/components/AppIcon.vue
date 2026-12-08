@@ -40,6 +40,7 @@ const ICONS = {
   trophy: ['M8 21h8', 'M12 17v4', 'M7 4h10v5a5 5 0 0 1-10 0z', 'M17 5h3v2a3 3 0 0 1-3 3', 'M7 5H4v2a3 3 0 0 0 3 3'],
   replay: ['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5'],
   check: ['M5 12l5 5 9-10'],
+  info: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 11v5', 'M12 8h.01'],
 }
 
 const paths = computed(() => ICONS[props.name] || [])
