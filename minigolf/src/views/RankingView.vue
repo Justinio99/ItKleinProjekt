@@ -184,6 +184,7 @@
       v-if="shareOpen"
       :ranking="ranking"
       :complete="game.isGameComplete"
+      :net="isNet"
       @close="shareOpen = false"
     />
   </div>

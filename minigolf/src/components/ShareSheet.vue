@@ -40,7 +40,7 @@
           </div>
 
           <!-- Preview -->
-          <div class="preview mt-3" :class="{ square: format === 'square' }">
+          <div class="preview mt-3">
             <img
               v-if="previewUrl"
               :src="previewUrl"
@@ -82,6 +82,8 @@ import { track } from '../lib/analytics'
 const props = defineProps({
   ranking: { type: Array, required: true },
   complete: { type: Boolean, default: true },
+  /** True when the ranking shows Netto scores (handicap mode). */
+  net: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close'])
 
@@ -121,6 +123,7 @@ async function render() {
       format: format.value,
       complete: props.complete,
       showAces: showAces.value,
+      net: props.net,
     })
     const b = await lib.canvasToBlob(canvas)
     if (token !== renderToken) return

@@ -96,6 +96,16 @@ function shade(hex, amount) {
   return `rgb(${r}, ${g}, ${b})`
 }
 
+function formatScore(v) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '–'
+  return Number.isInteger(v) ? String(v) : v.toFixed(1)
+}
+
+function scoreUnit(v, net) {
+  if (net) return 'Netto'
+  return v === 1 ? 'Schlag' : 'Schläge'
+}
+
 function drawBackground(ctx, W, H) {
   ctx.fillStyle = C.ink
   ctx.fillRect(0, 0, W, H)
@@ -314,7 +324,7 @@ function drawBlock(ctx, x, y, w, h, place, label) {
  * from the block top; if the winner's crown would cross `top`, everything above the blocks is
  * scaled down uniformly so nothing overlaps the header.
  */
-function drawPodium(ctx, W, top, bottom, ranking, compact = false) {
+function drawPodium(ctx, W, top, bottom, ranking, compact = false, net = false) {
   const entries = ranking.slice(0, 3)
   const n = entries.length
   const gap = 18
@@ -375,9 +385,9 @@ function drawPodium(ctx, W, top, bottom, ranking, compact = false) {
     ctx.textBaseline = 'alphabetic'
     let cursor = by - base.gapBlockScore * k // baseline of the score line
 
-    const unit = slot.entry.result === 1 ? 'Schlag' : 'Schläge'
+    const unit = scoreUnit(slot.entry.result, net)
     ctx.font = `700 ${base.score * k}px ${DISPLAY}`
-    const num = String(slot.entry.result)
+    const num = formatScore(slot.entry.result)
     const nw = ctx.measureText(num).width
     ctx.font = `500 ${27 * k}px ${SANS}`
     const uw = ctx.measureText(unit).width
@@ -416,7 +426,7 @@ function drawPodium(ctx, W, top, bottom, ranking, compact = false) {
   ctx.fill()
 }
 
-function drawRankingList(ctx, W, top, bottom, ranking) {
+function drawRankingList(ctx, W, top, bottom, ranking, net = false) {
   const rows = ranking.length
   const x = 70
   const w = W - 140
@@ -477,15 +487,15 @@ function drawRankingList(ctx, W, top, bottom, ranking) {
     ctx.textBaseline = 'middle'
     ctx.textAlign = 'right'
     ctx.font = `500 ${24 * k}px ${SANS}`
-    const unit = r.result === 1 ? 'Schlag' : 'Schläge'
+    const unit = scoreUnit(r.result, net)
     const unitRight = rx + rw - 28
     ctx.fillStyle = 'rgba(255, 255, 255, 0.45)'
     ctx.fillText(unit, unitRight, cy + 2)
     const uw = ctx.measureText(unit).width
     ctx.font = `700 ${42 * k}px ${DISPLAY}`
     ctx.fillStyle = C.white
-    ctx.fillText(String(r.result), unitRight - uw - 12, cy + 1)
-    const scoreW = ctx.measureText(String(r.result)).width
+    ctx.fillText(formatScore(r.result), unitRight - uw - 12, cy + 1)
+    const scoreW = ctx.measureText(formatScore(r.result)).width
 
     // name
     const nx = acx + ar + 22
@@ -596,7 +606,7 @@ function drawFooter(ctx, W, y) {
  * @param {Date} [opts.date]
  * @returns {Promise<HTMLCanvasElement>}
  */
-export async function renderShareCanvas({ ranking, format = 'portrait', complete = true, showAces = true, date }) {
+export async function renderShareCanvas({ ranking, format = 'portrait', complete = true, showAces = true, date, net = false }) {
   const fmt = SHARE_FORMATS[format] || SHARE_FORMATS.portrait
   const { logo } = await loadAssets()
   const W = fmt.width
@@ -611,7 +621,7 @@ export async function renderShareCanvas({ ranking, format = 'portrait', complete
 
   drawBackground(ctx, W, H)
 
-  const kicker = complete ? 'Rangliste' : 'Zwischenstand'
+  const kicker = (complete ? 'Rangliste' : 'Zwischenstand') + (net ? ' · Netto' : '')
   const headerBottom = drawHeader(ctx, W, square ? 50 : 64, logo, formatShareDate(date), kicker, s)
 
   const footerY = H - (square ? 58 : 70)
@@ -642,10 +652,10 @@ export async function renderShareCanvas({ ranking, format = 'portrait', complete
 
   const podiumTop = headerBottom + (square ? 18 : 28)
   const podiumBottom = podiumTop + podiumH
-  drawPodium(ctx, W, podiumTop, podiumBottom, ranking, square)
+  drawPodium(ctx, W, podiumTop, podiumBottom, ranking, square, net)
 
   const listTop = podiumBottom + gap
-  drawRankingList(ctx, W, listTop, listTopLimit, ranking)
+  drawRankingList(ctx, W, listTop, listTopLimit, ranking, net)
 
   if (aceH) drawAceBanner(ctx, W, listTopLimit + gap, aceH, aces)
 
