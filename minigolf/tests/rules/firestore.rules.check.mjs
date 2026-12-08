@@ -11,12 +11,6 @@ const [EMU_HOST, EMU_PORT] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:
 const env = await initializeTestEnvironment({
   projectId: 'demo-minigolf',
   firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: EMU_HOST, port: Number(EMU_PORT) },
-// emulators:exec exports FIRESTORE_EMULATOR_HOST (also works when another emulator holds 8080)
-const [EMU_HOST, EMU_PORT_RAW] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':')
-const EMU_PORT = Number(EMU_PORT_RAW)
-const env = await initializeTestEnvironment({
-  projectId: 'demo-minigolf',
-  firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: EMU_HOST, port: EMU_PORT },
 })
 let pass = 0, fail = 0
 const t = async (name, p, expectOk = true) => {

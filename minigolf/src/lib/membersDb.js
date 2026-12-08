@@ -4,6 +4,7 @@
 //   locks/{uid}        { reason, lockedAt, lockedBy[, authDisabled] } – only admins / Cloud Functions write it
 //   publicStats/{uid}  club ranking entry (admin may delete = "aus der Rangliste entfernen")
 import { buildMemberRows } from './members'
+import { assertOnline } from './offline'
 import { FunctionError, deleteMemberAccount, setMemberDisabled } from './membersFunctions'
 
 async function fs() {
@@ -68,6 +69,7 @@ export async function loadMember(uid) {
 
 /** Admin: name + club-member flag. */
 export async function saveMemberProfile(uid, { firstname, lastname, isClubMember }) {
+  assertOnline() // admin writes need the server (no silent offline queue)
   const { db, doc, updateDoc } = await fs()
   await updateDoc(doc(db, 'users', uid), {
     firstname: String(firstname).trim(),
@@ -78,6 +80,7 @@ export async function saveMemberProfile(uid, { firstname, lastname, isClubMember
 
 /** Admin: opt out of the club ranking – sets clubOptIn=false and deletes the public entry. */
 export async function removeFromRanking(uid) {
+  assertOnline() // admin writes need the server (no silent offline queue)
   const { db, doc, updateDoc, deleteDoc } = await fs()
   await updateDoc(doc(db, 'users', uid), { clubOptIn: false })
   await deleteDoc(doc(db, 'publicStats', uid))
@@ -90,6 +93,7 @@ export async function removeFromRanking(uid) {
  * Firestore lock doc, which the rules enforce. Returns { viaFunction, authDisabled }.
  */
 export async function lockMember(uid, reason, byUid) {
+  assertOnline() // admin writes need the server (no silent offline queue)
   if (uid === byUid) throw new Error('Du kannst dich nicht selbst sperren.')
   const clean = String(reason || '').trim().slice(0, 200)
   try {
@@ -105,6 +109,7 @@ export async function lockMember(uid, reason, byUid) {
 
 /** Admin: unlock. A lock that also disabled the Auth account needs the function to be reversed. */
 export async function unlockMember(uid, byUid, { authDisabled = false } = {}) {
+  assertOnline() // admin writes need the server (no silent offline queue)
   if (uid === byUid) throw new Error('Du kannst dich nicht selbst entsperren.')
   try {
     await setMemberDisabled(uid, false)
@@ -122,5 +127,6 @@ export async function unlockMember(uid, byUid, { authDisabled = false } = {}) {
 
 /** Admin: delete the member completely (Cloud Function). Resolves to the deletion counters. */
 export function deleteMember(uid) {
+  assertOnline() // admin writes need the server (no silent offline queue)
   return deleteMemberAccount(uid)
 }
