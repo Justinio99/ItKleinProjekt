@@ -113,6 +113,15 @@
         <AppIcon name="user" /> <span>{{ auth.isLoggedIn ? 'Konto' : 'Login' }}</span>
       </router-link>
     </div>
+
+    <router-link to="/bahnen" class="holes-link mt-2">
+      <AppIcon name="flag" :size="20" />
+      <span class="flex-1 min-w-0 text-left">
+        <b class="block text-sm">Bahnen</b>
+        <small class="block text-xs text-white/50">Foto, Tipp &amp; Klub-Schnitt pro Bahn</small>
+      </span>
+      <AppIcon name="right" :size="18" />
+    </router-link>
   </div>
 </template>
 
@@ -221,6 +230,17 @@ function resume() {
   font-weight: 700;
   transition: transform 0.15s, background 0.2s;
 }
+.holes-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.85);
+}
+.holes-link:active { background: rgba(255, 255, 255, 0.1); }
 .quick:active {
   transform: scale(0.95);
   background: rgba(255, 255, 255, 0.1);

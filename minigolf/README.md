@@ -70,6 +70,24 @@ object, `HANDICAP_CONFIG` in `src/lib/handicap.js`:
 The Firestore document layout and field names (`playedGame`, `caclHits`, `userId`, `createdAt`)
 are unchanged, so existing saved games keep showing up in the statistics.
 
+## Bahn-Infos (feature/hole-info)
+
+Foto, Tipp und Klub-Schnitt pro Bahn (18 Bahnen): Übersicht unter `/bahnen` (verlinkt von Start und
+Statistik › Bahnen), Info-Button (i) bei jeder Bahn im Spiel, Admin-Seite `/admin/bahnen`.
+
+- **Daten:** `holes/{1..18}` = `{ number, title, tip, par|null, difficulty|null, photoUrl|null, photoPath|null, updatedAt, updatedBy }`.
+  Lesen: alle (auch Gäste/ausgeloggt). Schreiben: nur Admins (Turnierleiter bewusst nicht). Ohne Dokument zeigt die App
+  Platzhalter („Tipp folgt“, Symbolbild).
+- **Klub-Schnitt:** wird nicht gespeichert, sondern im Browser aus den freiwilligen `publicStats/{uid}` aggregiert
+  (nur für eingeloggte Mitglieder, nur wenn mind. 3 Mitglieder zur Bahn beitragen). Dafür schreibt jedes Mitglied mit
+  Klub-Rangliste zusätzlich `holeN` (wie oft gespielt) und `holeAces` (Asse) je Bahn – reine Zähler. Ältere Dokumente
+  ohne diese Felder werden nach Rundenzahl gewichtet („ungefähr“).
+- **Fotos:** brauchen Firebase Storage (im Projekt noch **nicht** eingerichtet). Der Upload (Verkleinern auf max. 1200 px,
+  WebP/JPEG) ist fertig, aber aus: `VITE_ENABLE_STORAGE=1` (+ ggf. `VITE_STORAGE_BUCKET=<bucket>`) setzen, sobald Storage
+  aktiviert und `storage.rules` deployt sind. Bis dahin kann ein Admin eine https-Bild-URL eintragen.
+- **Regeln:** `firestore.rules` (Block `holes`, `publicStats` + `holeN`/`holeAces`) und `storage.rules` – nicht ohne OK deployen.
+  Tests (Emulator): `npx firebase-tools emulators:exec --only firestore,storage --config firebase.rules-test.json --project demo-minigolf "node tests/rules/holes.rules.check.mjs"`.
+
 ## Development
 
 Requires Node.js ≥ 20.19.

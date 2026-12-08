@@ -53,7 +53,12 @@
 
       <div v-else class="mt-4">
         <StatsOverview v-if="tab === 'overview'" :games="statsStore.games" />
-        <HoleStats v-else-if="tab === 'holes'" :stats="statsStore.stats" />
+        <template v-else-if="tab === 'holes'">
+          <HoleStats :stats="statsStore.stats" />
+          <router-link to="/bahnen" class="btn btn-ghost w-full mt-4 !py-3">
+            <AppIcon name="flag" :size="18" /> Bahn-Infos: Fotos, Tipps &amp; Klub-Schnitt
+          </router-link>
+        </template>
         <BadgeGrid v-else-if="tab === 'badges'" :badges="statsStore.badges" :highlight="highlight" />
         <ClubPanel v-else-if="tab === 'club'" />
       </div>

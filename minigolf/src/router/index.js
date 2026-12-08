@@ -92,6 +92,14 @@ const routes = [
     component: () => import('../views/RolesView.vue'),
     meta: { can: 'roles.manage' },
   },
+  // Hole info (Bahn-Infos): the overview is public (course info), editing is admin only.
+  { path: '/bahnen', name: 'bahnen', component: () => import('../views/HolesView.vue') },
+  {
+    path: '/admin/bahnen',
+    name: 'bahnen-bearbeiten',
+    component: () => import('../views/HoleEditView.vue'),
+    meta: { can: 'holes.edit' },
+  },
   {
     path: '/anmelden-erforderlich',
     name: 'gast-hinweis',

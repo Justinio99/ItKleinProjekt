@@ -46,7 +46,7 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly(
-             ['displayName', 'rounds', 'avg', 'best', 'holeAvg', 'aces', 'updatedAt'])
+             ['displayName', 'rounds', 'avg', 'best', 'holeAvg', 'aces', 'updatedAt', 'holeN', 'holeAces'])
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() > 0
         && request.resource.data.displayName.size() <= 30
@@ -55,7 +55,46 @@ service cloud.firestore {
         && (request.resource.data.best == null || request.resource.data.best is int)
         && request.resource.data.holeAvg is list && request.resource.data.holeAvg.size() == 18
         && request.resource.data.aces is int
+        // Bahn-Infos: optional per-hole counters (plays / aces per hole), both or neither.
+        && (('holeN' in request.resource.data) == ('holeAces' in request.resource.data))
+        && (!('holeN' in request.resource.data)
+            || (request.resource.data.holeN is list && request.resource.data.holeN.size() == 18
+                && request.resource.data.holeAces is list && request.resource.data.holeAces.size() == 18))
         && request.resource.data.updatedAt == request.time;
+    }
+
+    // ---- Bahn-Infos (feature/hole-info, NOT deployed yet) --------------------------------
+    // holes/{1..18}: public course info (title, tip, optional par/difficulty, photo URL).
+    // Readable by EVERYBODY (guests, logged-out); only admins write. Turnierleiter may not.
+    // Club averages per hole are not stored: the client aggregates the opt-in publicStats docs.
+    match /holes/{n} {
+      allow get, list: if true;
+      allow create, update: if isAdmin()
+        && n.matches('^([1-9]|1[0-8])$')
+        && request.resource.data.keys().hasAll(['number', 'tip', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(
+             ['number', 'title', 'tip', 'par', 'difficulty', 'photoUrl', 'photoPath', 'updatedAt', 'updatedBy'])
+        && request.resource.data.number == int(n)
+        && (!('title' in request.resource.data)
+            || (request.resource.data.title is string && request.resource.data.title.size() <= 60))
+        && request.resource.data.tip is string && request.resource.data.tip.size() <= 500
+        && (!('par' in request.resource.data)
+            || request.resource.data.par == null
+            || (request.resource.data.par is int && request.resource.data.par >= 1 && request.resource.data.par <= 7))
+        && (!('difficulty' in request.resource.data)
+            || request.resource.data.difficulty == null
+            || (request.resource.data.difficulty is int
+                && request.resource.data.difficulty >= 1 && request.resource.data.difficulty <= 5))
+        && (!('photoUrl' in request.resource.data)
+            || request.resource.data.photoUrl == null
+            || (request.resource.data.photoUrl is string && request.resource.data.photoUrl.size() <= 800
+                && request.resource.data.photoUrl.matches('^https://.*')))
+        && (!('photoPath' in request.resource.data)
+            || request.resource.data.photoPath == null
+            || (request.resource.data.photoPath is string && request.resource.data.photoPath.size() <= 200))
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
     }
 
     // ---- shared live games ---------------------------------------------------------------

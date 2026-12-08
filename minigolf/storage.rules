@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// Minigolf Bern-Waldau – Cloud Storage rules for hole photos (feature/hole-info).
+// NOT DEPLOYED: Firebase Storage is not set up for the project yet. After enabling Storage in the
+// console (needs the Blaze plan for new default buckets), deploy with Justin's OK:
+//   npx firebase-tools deploy --only storage --project minigolf-club-bern
+// Photos live in holes/{1..18}/{file}; everybody may view them, only admins (roles/{uid}.role ==
+// 'admin') may upload (compressed WebP/JPEG < 1.5 MB) or delete.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && firestore.exists(/databases/(default)/documents/roles/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/roles/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    match /holes/{n}/{file} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && n.matches('^([1-9]|1[0-8])$')
+        && request.resource.size < 1500 * 1024
+        && request.resource.contentType.matches('image/(webp|jpeg)');
+      allow delete: if isAdmin();
+    }
+
+    // Everything else is denied.
+  }
+}
