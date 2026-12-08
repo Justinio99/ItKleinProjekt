@@ -248,6 +248,7 @@ import { useStatsStore } from '../stores/stats'
 import BadgeUnlock from '../components/stats/BadgeUnlock.vue'
 import { colorFor } from '../lib/players'
 import { track } from '../lib/analytics'
+import { trackFeature } from '../stores/badges'
 import { confirmDialog } from '../lib/dialog'
 
 // Loaded only when the user opens the share sheet, so the canvas renderer stays out of the main bundle.
@@ -316,6 +317,8 @@ function replay() {
 
 onMounted(() => {
   track('podium_view', { player_count: game.playerCount, game_complete: game.isGameComplete })
+  // A finished round with at least two players = "zusammen gespielt".
+  if (game.playerCount >= 2 && (game.isGameComplete || (isLive && game.isFinished))) trackFeature('group_game')
 })
 
 function cellClass(p, h) {

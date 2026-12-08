@@ -220,6 +220,8 @@ import { useTournamentStore } from '../stores/tournament'
 import { useRole } from '../composables/useRole'
 import { useHandicap } from '../composables/useHandicap'
 import { track } from '../lib/analytics'
+import { trackFeature } from '../stores/badges'
+import { tournamentFeatureKeys } from '../lib/tournamentBadges'
 import { confirmDialog } from '../lib/dialog'
 
 const route = useRoute()
@@ -257,6 +259,15 @@ const rows = computed(() =>
   t.value
     ? buildLeaderboard(entries.value, t.value, { participants: participants.value, rankBy: netto.value ? 'net' : 'gross' })
     : [],
+)
+// Badges: registered (also for people who joined earlier) and the result of a closed tournament.
+watch(
+  [me, () => t.value?.status, entries, participants],
+  () => {
+    if (!uid.value) return
+    if (me.value) trackFeature('tournament_registered')
+    tournamentFeatureKeys(t.value, entries.value, participants.value, uid.value).forEach((k) => trackFeature(k))
+  },
 )
 const anyHandicap = computed(() => buildLeaderboard(entries.value, t.value || {}, {}).some((r) => r.hasHandicap))
 const markerOptions = computed(() => participants.value.filter((p) => p.uid !== uid.value))
@@ -302,6 +313,7 @@ async function join() {
   try {
     await joinTournament(id, uid.value, joinName.value)
     track('tournament_join')
+    trackFeature('tournament_registered')
     say('Du bist angemeldet. Viel Glück!')
   } catch (e) {
     say('Anmeldung fehlgeschlagen: ' + (e?.message || ''), false)
@@ -405,6 +417,7 @@ async function decide(e, approve) {
   try {
     const status = await markerDecision(id, e, approve)
     track('tournament_marker', { result: status })
+    if (approve) trackFeature('marker_confirmed')
     say(approve ? (status === ENTRY.review ? 'Bestätigt. Die Runde geht zur Prüfung an die Turnierleitung.' : 'Bestätigt. Die Runde zählt jetzt.') : 'Abgelehnt.')
   } catch (err) {
     say('Fehlgeschlagen: ' + (err?.message || ''), false)

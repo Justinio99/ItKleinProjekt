@@ -78,6 +78,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { track } from '../lib/analytics'
+import { trackFeature } from '../stores/badges'
 
 const props = defineProps({
   ranking: { type: Array, required: true },
@@ -167,6 +168,7 @@ function download() {
   triggerDownload(new File([blob.value], lib.shareFileName(format.value, gameDate.value), { type: 'image/png' }))
   status.value = 'Bild gespeichert.'
   track('share_result', { method: 'download' })
+  trackFeature('share_image')
 }
 
 async function share() {
@@ -176,11 +178,13 @@ async function share() {
     await navigator.share({ files: [file], title: 'Minigolf Bern-Waldau – Rangliste' })
     status.value = 'Geteilt.'
     track('share_result', { method: 'share' })
+    trackFeature('share_image')
   } catch (err) {
     if (err?.name === 'AbortError') return // user closed the share dialog
     triggerDownload(file)
     status.value = 'Teilen nicht möglich – Bild wurde gespeichert.'
     track('share_result', { method: 'download' })
+    trackFeature('share_image')
   }
 }
 

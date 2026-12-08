@@ -75,6 +75,7 @@
 <script setup>
 import { computed, onBeforeUnmount, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import { trackFeature } from '../stores/badges'
 import { HANDICAP_CONFIG, formatHandicap } from '../lib/handicap'
 
 const props = defineProps({
@@ -116,6 +117,7 @@ function onKey(e) {
 watch(
   () => props.open,
   (v) => {
+    if (v) trackFeature('handicap_view')
     if (v) window.addEventListener('keydown', onKey)
     else window.removeEventListener('keydown', onKey)
   },

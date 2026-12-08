@@ -109,6 +109,7 @@ import PlayerAvatar from '../components/PlayerAvatar.vue'
 import { useLiveStore } from '../stores/live'
 import { formatCode, friendlyError, normalizeCode } from '../lib/live'
 import { track } from '../lib/analytics'
+import { trackFeature } from '../stores/badges'
 
 const route = useRoute()
 const router = useRouter()
@@ -150,6 +151,7 @@ async function join() {
   try {
     await live.join()
     track('live_game_join', { player_count: live.playerCount })
+    trackFeature('qr_join')
     router.replace(`/live/${code.value}`)
   } catch (err) {
     joinError.value = friendlyError(err)

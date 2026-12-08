@@ -78,13 +78,18 @@ import { computed, onMounted, ref } from 'vue'
 import AppIcon from '../AppIcon.vue'
 import ClubOptInCard from './ClubOptInCard.vue'
 import { useStatsStore } from '../../stores/stats'
+import { trackFeature } from '../../stores/badges'
 import { HOLE_COUNT, MAX_HITS } from '../../lib/constants'
 
 const statsStore = useStatsStore()
 const uid = computed(() => statsStore.uid)
 const myStats = computed(() => statsStore.stats)
 
-onMounted(() => statsStore.loadClub())
+onMounted(async () => {
+  await statsStore.loadClub()
+  // Looking at the club comparison with real data counts as using the feature.
+  if (statsStore.club.length) trackFeature('club_compare')
+})
 
 const sorts = [
   { value: 'avg', label: 'Ø Schläge' },

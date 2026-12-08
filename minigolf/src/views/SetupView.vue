@@ -151,6 +151,7 @@ import { useGameStore } from '../stores/game'
 import { useLiveStore } from '../stores/live'
 import { friendlyError } from '../lib/live'
 import { track } from '../lib/analytics'
+import { trackFeature } from '../stores/badges'
 import { loadRecentNames, rememberNames } from '../lib/players'
 import HandicapInfoSheet from '../components/HandicapInfoSheet.vue'
 import { useHandicap } from '../composables/useHandicap'
@@ -241,6 +242,7 @@ async function startLive() {
     rememberNames(names)
     const code = await live.create(names)
     track('live_game_create', { player_count: names.length })
+    trackFeature('qr_host')
     router.push({ path: `/live/${code}`, query: { share: '1' } })
   } catch (err) {
     liveError.value = friendlyError(err)

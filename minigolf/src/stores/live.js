@@ -4,6 +4,7 @@ import { defineStore } from 'pinia'
 import { HOLE_COUNT, MAX_HITS } from '../lib/constants'
 import { playerTotal } from './game'
 import * as live from '../lib/live'
+import { trackFeature } from './badges'
 
 const POINTER_KEY = 'mcbern.minigolf.live.v1'
 const SAVED_KEY = 'mcbern.minigolf.live.saved.v1'
@@ -184,6 +185,7 @@ export const useLiveStore = defineStore('live', {
                   return
                 }
                 this.data = data
+                if (Object.keys(data.members || {}).length >= 3) trackFeature('qr_crowd')
                 this.status = 'ready'
                 this.currentHole = Math.min(HOLE_COUNT, Math.max(1, this.currentHole))
                 writePointer(code)

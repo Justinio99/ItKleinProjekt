@@ -162,3 +162,24 @@ Prints a URL like `https://minigolf-club-bern-test--redesign-<hash>.web.app`.
 Firebase Auth: the test site's domain (`<site-id>.web.app` / `.firebaseapp.com`) is normally an
 authorized domain automatically; if login fails with `auth/unauthorized-domain`, add it under
 Authentication → Settings → Authorized domains. Test and prod share the same Firestore data.
+
+## Abzeichen & Funktionsnutzung (`feature/more-badges`)
+
+* Badge-Logik: `src/lib/badges.js` (reine Funktionen, Tests in `tests/badges.test.js`). Kategorien:
+  Leistung, Ausdauer, Entdecker, Gemeinschaft, Turnier; Stufen Bronze/Silber/Gold wo eine Zahl Sinn macht.
+* **`trackFeature(key)`** (`src/stores/badges.js`) merkt sich die *erste* Nutzung einer Funktion:
+  `users/{uid}.featureUse = { key: epochMillis }`. Gäste/Anonyme: `localStorage` (`mcbern.featureUse.v1`),
+  beim Login automatisch ins Konto gemerged. Die Schlüssel stehen in `src/lib/features.js`.
+  Keine Firestore-Regeländerung nötig (`users/{uid}` ist für den Besitzer frei beschreibbar).
+* `users/{uid}.badgeMeta = { announced, seen }` merkt, was schon gefeiert (Toast) bzw. angesehen («Neu») wurde.
+* Funktionen, die noch auf anderen Branches liegen, stehen in `FEATURES` mit `available: false`; ihre Abzeichen
+  sind erst sichtbar, wenn beim Merge `available: true` gesetzt und der Aufruf eingebaut ist:
+
+| Branch | Schlüssel | Aufruf einbauen |
+| --- | --- | --- |
+| feature/live-leaderboard | `live_view` | beim Öffnen der Live-Rangliste / Grossbild-Ansicht (`onMounted`) |
+| feature/season | `season_view` | beim Öffnen der Saison-/Jahreswertung (`onMounted`) |
+| feature/hole-info | `hole_info` | beim Öffnen der Bahn-Infos (Sheet/Seite geöffnet) |
+| feature/pwa | `pwa_installed` | im `appinstalled`-Event und wenn `matchMedia('(display-mode: standalone)').matches` |
+
+`import { trackFeature } from '../stores/badges'` → `trackFeature('live_view')`.

@@ -3,6 +3,7 @@ import { useAuthStore } from './auth'
 import { normalizeGame, computeStats, toPublicStats } from '../lib/stats'
 import { badgeStates, diffAfterSave } from '../lib/badges'
 import { track } from '../lib/analytics'
+import { useBadgesStore, trackFeature } from './badges'
 
 export function isPermissionDenied(err) {
   const code = String(err?.code || '')
@@ -14,6 +15,23 @@ const fs = () =>
     db,
     ...f,
   }))
+
+/** Best average among ≥ 3 members: Top 3 / Platz 2 / Platz 1 → feature-use keys for the badges. */
+export function clubRankFeatures(club, uid, minMembers = 3) {
+  const ranked = (club || []).filter((m) => m.avg != null && Number(m.rounds) > 0)
+  if (ranked.length < minMembers) return []
+  const me = ranked.find((m) => m.uid === uid)
+  if (!me) return []
+  const rank = ranked.filter((m) => m.avg < me.avg).length + 1 // shared ranks
+  const out = []
+  if (rank <= 3) out.push('club_top3')
+  if (rank <= 2) out.push('club_top2')
+  if (rank <= 1) out.push('club_first')
+  return out
+}
+function trackClubRank(club, uid) {
+  clubRankFeatures(club, uid).forEach((k) => trackFeature(k))
+}
 
 function defaultDisplayName(profile) {
   const first = (profile?.firstname || '').trim()
@@ -39,7 +57,10 @@ export const useStatsStore = defineStore('stats', {
   }),
   getters: {
     stats: (s) => computeStats(s.games),
-    badges: (s) => badgeStates(s.games),
+    badges() {
+      const b = useBadgesStore()
+      return badgeStates(this.games, b.ctx, { seen: b.seen })
+    },
     unlockedCount() {
       return this.badges.filter((b) => b.unlocked).length
     },
@@ -82,6 +103,17 @@ export const useStatsStore = defineStore('stats', {
           lastname: u.lastname || '',
         }
         this.loaded = true
+        // Feature-use map + badge meta live in the same user doc (no extra read).
+        try {
+          const badges = useBadgesStore()
+          badges.setUser(uid)
+          await badges.hydrate(uid, u)
+          if (this.profile.clubOptIn) trackFeature('club_optin')
+          badges.checkProfile({ ...this.profile })
+          await badges.evaluate()
+        } catch {
+          /* badges are a bonus: never break loading the statistics */
+        }
       } catch (err) {
         if (!(await useAuthStore().handleSessionError(err)))
           this.error = 'Resultate konnten nicht geladen werden.'
@@ -97,6 +129,8 @@ export const useStatsStore = defineStore('stats', {
       const uid = await this.ensureUser()
       if (!uid) throw new Error('Nicht eingeloggt.')
       if (!this.loaded) await this.load()
+      const badges = useBadgesStore()
+      badges.ensureBaseline(this.games) // before the new round changes anything
       const { db, addDoc, collection, serverTimestamp } = await fs()
       try {
         // playedGames/{uid}/{uid}/{autoId}
@@ -107,10 +141,10 @@ export const useStatsStore = defineStore('stats', {
           createdAt: serverTimestamp(),
         })
         const game = normalizeGame(ref.id, { playedGame, caclHits, createdAt: new Date() })
-        const diff = diffAfterSave(this.games, game)
+        const diff = diffAfterSave(this.games, game, badges.ctx)
         this.games = [...this.games, game]
         this.lastSave = diff
-        diff.newBadges.forEach((b) => track('badge_unlocked', { badge_id: b.id }))
+        badges.markAnnounced(diff.newBadges) // shown in the unlock sheet right now
         if (diff.newBest) track('personal_best')
         if (this.profile.clubOptIn) this.syncPublic().catch(() => {})
         return diff
@@ -148,6 +182,10 @@ export const useStatsStore = defineStore('stats', {
           this.clubLocked = true
         }
         track('club_optin', { enabled: Boolean(enabled) })
+        if (enabled) {
+          trackFeature('club_optin')
+          useBadgesStore().checkProfile({ ...this.profile })
+        }
         if (this.clubLoaded) await this.loadClub(true)
       } catch (err) {
         await useAuthStore().handleSessionError(err)
@@ -174,6 +212,7 @@ export const useStatsStore = defineStore('stats', {
           .filter((x) => x.displayName && Number(x.rounds) > 0)
         this.clubLoaded = true
         this.clubLocked = false
+        trackClubRank(this.club, this.uid)
         // Member opted in but their public doc is missing (e.g. opted in before the rules
         // shipped): publish it now.
         if (this.profile.clubOptIn && !this.club.some((x) => x.uid === this.uid)) {

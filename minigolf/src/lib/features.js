@@ -1,0 +1,96 @@
+// Feature-use registry for the badge system (pure, no Firebase / Vue imports).
+//
+// `trackFeature(key)` (see ../stores/badges.js) records the FIRST use of a feature as a
+// timestamp: users/{uid}.featureUse = { [key]: epochMillis }. Guests keep the same map in
+// localStorage; it is merged into the account on the next login.
+//
+// `available: false` marks features that live on other branches and are not merged yet. Their
+// badges stay hidden (and do not count towards "X von Y") until the flag is flipped to true in
+// the merge commit that wires the matching trackFeature() call.
+
+export const FEATURES = Object.freeze({
+  // ---- merged features ------------------------------------------------------------------
+  qr_host: { label: 'Gemeinsames Spiel gestartet', explore: true, available: true },
+  qr_join: { label: 'Gemeinsamem Spiel beigetreten', explore: true, available: true },
+  qr_crowd: { label: 'Gemeinsames Spiel mit 3+ Geräten', explore: false, available: true },
+  share_image: { label: 'Ergebnis als Bild geteilt', explore: true, available: true },
+  handicap_view: { label: 'Handicap angeschaut', explore: true, available: true },
+  club_optin: { label: 'Bei der Klub-Rangliste mitgemacht', explore: true, available: true },
+  club_compare: { label: 'Klub-Vergleich angeschaut', explore: true, available: true },
+  club_top3: { label: 'Top 3 der Klub-Rangliste', explore: false, available: true },
+  club_top2: { label: 'Platz 1–2 der Klub-Rangliste', explore: false, available: true },
+  club_first: { label: 'Platz 1 der Klub-Rangliste', explore: false, available: true },
+  email_verified: { label: 'E-Mail bestätigt', explore: true, available: true },
+  profile_complete: { label: 'Profil vollständig', explore: true, available: true },
+  group_game: { label: 'Mit anderen gespielt', explore: false, available: true },
+  tournament_registered: { label: 'Für Turnier angemeldet', explore: true, available: true },
+  tournament_finished: { label: 'Turnier abgeschlossen', explore: false, available: true },
+  marker_confirmed: { label: 'Runde als Zähler bestätigt', explore: false, available: true },
+  tournament_podium: { label: 'Turnier-Podest', explore: false, available: true },
+  tournament_win: { label: 'Turnier gewonnen', explore: false, available: true },
+  // ---- NOT merged yet: flip `available` to true when the branch is merged + wired --------
+  live_view: { label: 'Live-Rangliste geöffnet', explore: true, available: false }, // feature/live-leaderboard
+  season_view: { label: 'Jahreswertung angeschaut', explore: true, available: false }, // feature/season
+  hole_info: { label: 'Bahn-Infos geöffnet', explore: true, available: false }, // feature/hole-info
+  pwa_installed: { label: 'App installiert', explore: true, available: false }, // feature/pwa
+})
+
+export const FEATURE_KEYS = Object.keys(FEATURES)
+
+export const isFeatureKey = (key) => typeof key === 'string' && Object.hasOwn(FEATURES, key)
+
+/** Feature keys that count for the "Entdecker" meta badge (only the available ones). */
+export function exploreKeys(features = FEATURES) {
+  return Object.keys(features).filter((k) => features[k].explore && features[k].available)
+}
+
+export const isAvailable = (key, features = FEATURES) => Boolean(features[key]?.available)
+
+/** Cleans a stored map: only known keys with finite positive numbers survive. */
+export function sanitizeUses(raw, features = FEATURES) {
+  const out = {}
+  if (!raw || typeof raw !== 'object') return out
+  for (const [k, v] of Object.entries(raw)) {
+    if (!Object.hasOwn(features, k)) continue
+    const n = typeof v === 'number' ? v : typeof v?.toMillis === 'function' ? v.toMillis() : Number(v)
+    if (Number.isFinite(n) && n > 0) out[k] = n
+  }
+  return out
+}
+
+/** Union of two use maps; the earlier timestamp wins (= first use). */
+export function mergeUses(a, b) {
+  const out = { ...(a || {}) }
+  for (const [k, v] of Object.entries(b || {})) {
+    if (out[k] == null || v < out[k]) out[k] = v
+  }
+  return out
+}
+
+/** Keys present in `next` that are missing (or later) in `prev`. */
+export function newUses(prev, next) {
+  const out = {}
+  for (const [k, v] of Object.entries(next || {})) {
+    if (!prev || prev[k] == null || v < prev[k]) out[k] = v
+  }
+  return out
+}
+
+// ---- guest storage (localStorage) ---------------------------------------------------------
+export const GUEST_KEY = 'mcbern.featureUse.v1'
+
+export function readGuestUses(storage = globalThis.localStorage) {
+  try {
+    return sanitizeUses(JSON.parse(storage?.getItem(GUEST_KEY) || '{}'))
+  } catch {
+    return {}
+  }
+}
+export function writeGuestUses(uses, storage = globalThis.localStorage) {
+  try {
+    if (uses && Object.keys(uses).length) storage?.setItem(GUEST_KEY, JSON.stringify(uses))
+    else storage?.removeItem(GUEST_KEY)
+  } catch {
+    /* storage unavailable */
+  }
+}

@@ -192,9 +192,10 @@ export const useAuthStore = defineStore('auth', {
       ])
       const ref = doc(db, 'users', user.uid)
       const snap = await getDoc(ref)
-      if (snap.exists()) return
+      // featureUse/badgeMeta may already have created the doc (merge writes): check for the profile.
+      if (snap.exists() && 'firstname' in snap.data()) return
       const [firstname = '', ...rest] = (user.displayName || '').split(' ')
-      await setDoc(ref, { firstname, lastname: rest.join(' '), isClubMember: false })
+      await setDoc(ref, { firstname, lastname: rest.join(' '), isClubMember: false }, { merge: true })
     },
     async signup({ email, password, firstname, lastname, isClubMember }) {
       const { auth, createUserWithEmailAndPassword } = await loadAuth()
@@ -204,11 +205,12 @@ export const useAuthStore = defineStore('auth', {
         import('../lib/firebaseDb'),
         import('firebase/firestore'),
       ])
-      await setDoc(doc(db, 'users', cred.user.uid), {
-        firstname,
-        lastname,
-        isClubMember,
-      })
+      // merge: the badge system may already have written featureUse (guest use merged on login).
+      await setDoc(
+        doc(db, 'users', cred.user.uid),
+        { firstname, lastname, isClubMember },
+        { merge: true },
+      )
       // Verification e-mail (German). Failure must not break the signup itself.
       try {
         const { sendEmailVerification } = await import('firebase/auth')

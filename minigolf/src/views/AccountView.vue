@@ -197,11 +197,13 @@ import HandicapMiniCard from '../components/HandicapMiniCard.vue'
 import ClubOptInCard from '../components/stats/ClubOptInCard.vue'
 import { useAuthStore } from '../stores/auth'
 import { useAccountStore } from '../stores/account'
+import { useBadgesStore } from '../stores/badges'
 import { useRole } from '../composables/useRole'
 import { track } from '../lib/analytics'
 
 const router = useRouter()
 const auth = useAuthStore()
+const badgeStore = useBadgesStore()
 const account = useAccountStore()
 const { role, label: roleLabel, isAdmin, can } = useRole()
 const roleHint = computed(
@@ -436,6 +438,12 @@ async function confirmDelete() {
 onMounted(async () => {
   await auth.ready()
   await loadProfile()
+  // E-mail verified + name + club display name filled in → badge "Profil-Profi".
+  badgeStore.checkProfile({
+    firstname: profile.value?.firstname,
+    lastname: profile.value?.lastname,
+    clubDisplayName: profile.value?.clubDisplayName,
+  })
 })
 </script>
 

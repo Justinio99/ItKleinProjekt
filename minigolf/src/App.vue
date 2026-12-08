@@ -23,6 +23,7 @@
     </transition>
     <TabBar />
     <ConsentBanner />
+    <BadgeToast />
   </div>
 </template>
 
@@ -32,15 +33,29 @@ import { useRoute } from 'vue-router'
 import TabBar from './components/TabBar.vue'
 import ConsentBanner from './components/ConsentBanner.vue'
 import VerifyBanner from './components/VerifyBanner.vue'
+import BadgeToast from './components/BadgeToast.vue'
 import TournamentModeBanner from './components/TournamentModeBanner.vue'
 import { useConsentStore } from './stores/consent'
 import { useAuthStore } from './stores/auth'
+import { useBadgesStore, trackFeature } from './stores/badges'
 import { setAnalyticsUser } from './lib/analytics'
 
 const route = useRoute()
 const consent = useConsentStore()
 const auth = useAuthStore()
 consent.init()
+const badges = useBadgesStore()
+
+// Badge system: follow the logged-in user (guests keep feature use in localStorage and it is
+// merged into the account on login); a verified e-mail counts as a feature use.
+watch(
+  () => [auth.user?.uid || null, auth.user?.emailVerified],
+  ([uid, verified]) => {
+    badges.setUser(uid)
+    if (uid && verified) trackFeature('email_verified')
+  },
+  { immediate: true },
+)
 
 watch(
   [() => auth.user, () => consent.granted],

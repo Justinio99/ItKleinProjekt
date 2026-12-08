@@ -30,6 +30,7 @@
             >
               <span class="ico" aria-hidden="true">{{ b.icon }}</span>
               <span class="t">{{ b.title }}</span>
+              <span v-if="b.tierName" class="tier">{{ b.tierName }}</span>
               <span class="d">{{ b.desc }}</span>
             </li>
           </ul>
@@ -94,6 +95,7 @@ function close() {
 }
 .medal .ico { @apply text-4xl leading-none; animation: shine 2.4s ease-in-out 0.9s infinite; }
 .medal .t { @apply mt-2 font-display text-sm font-bold; }
+.medal .tier { @apply text-[10px] font-bold uppercase tracking-wider text-sun; }
 .medal .d { @apply text-[10px] text-white/55 leading-snug; }
 @keyframes sheet-in {
   from { transform: translateY(24px) scale(0.94); opacity: 0; }
