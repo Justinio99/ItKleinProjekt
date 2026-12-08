@@ -21,6 +21,12 @@
       </label>
       <p v-if="error" class="text-sm text-[#ff8b84] font-semibold">{{ error }}</p>
       <p v-if="success" class="text-sm text-mint font-semibold">Du bist jetzt eingeloggt.</p>
+      <div class="flex justify-end -mt-1">
+        <router-link
+          :to="{ path: '/passwort-vergessen', query: email ? { email } : {} }"
+          class="text-sm font-bold text-sun underline underline-offset-4 py-1"
+        >Passwort vergessen?</router-link>
+      </div>
       <button type="submit" class="btn btn-primary w-full !py-4" :disabled="loading">
         {{ loading ? 'Anmelden…' : 'Login' }}
       </button>
@@ -44,7 +50,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-const email = ref('')
+const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
 const password = ref('')
 const error = ref('')
 const success = ref(false)

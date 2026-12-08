@@ -1,21 +1,39 @@
 rules_version = '2';
 
-// Minigolf Bern-Waldau – Firestore rules (proposal, NOT deployed by the feature branch).
-// Requires Firebase Authentication. For shared live games "Anonymous" sign-in must be enabled.
+// Minigolf Bern-Waldau – Cloud Firestore security rules (deployed 2026-12-08 with Justin's OK).
+//
+// Current live rules (read on 2026-12-08) are fully open:
+//   match /{document=**} { allow read, write; }
+// These proposed rules keep the existing data paths but restrict each user to their own data:
+//   users/{uid}
+//   playedGames/{uid}/{uid}/{gameId}
+//
+// Deploy only after Justin's OK (affects prod data too):
+//   npx firebase-tools deploy --only firestore:rules --project minigolf-club-bern
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() {
-      return request.auth != null;
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
     }
 
-    // ---- existing data (unchanged paths): owner only -------------------------------------
+    // Club member profile: users/{uid}
     match /users/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow read, create, update, delete: if isOwner(uid);
     }
-    // playedGames/{uid}/{uid}/{doc}
-    match /playedGames/{uid}/{sub}/{docId} {
-      allow read, write: if signedIn() && request.auth.uid == uid && sub == uid;
+
+    // Saved games: playedGames/{uid} (parent doc) and playedGames/{uid}/{uid}/{gameId}
+    match /playedGames/{uid} {
+      allow read, write: if isOwner(uid);
+
+      match /{sub=**} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
     }
 
     // ---- shared live games ---------------------------------------------------------------
@@ -30,10 +48,10 @@ service cloud.firestore {
         return notExpired() && resource.data.status == 'open';
       }
       function isHost() {
-        return signedIn() && resource.data.hostUid == request.auth.uid;
+        return isSignedIn() && resource.data.hostUid == request.auth.uid;
       }
       function isMember() {
-        return signedIn() && request.auth.uid in resource.data.members;
+        return isSignedIn() && request.auth.uid in resource.data.members;
       }
       function changed() {
         return request.resource.data.diff(resource.data).affectedKeys();
@@ -45,10 +63,10 @@ service cloud.firestore {
         ]);
       }
 
-      allow get: if signedIn() && notExpired();
+      allow get: if isSignedIn() && notExpired();
       allow list: if false;
 
-      allow create: if signedIn()
+      allow create: if isSignedIn()
         && code.matches('[A-HJ-KM-NP-Z2-9]{8}')
         && onlyKnownFields()
         && request.resource.data.hostUid == request.auth.uid
@@ -70,7 +88,7 @@ service cloud.firestore {
           && request.resource.data.players.size() <= 8
           && request.resource.data.scores.values().hasOnly([1, 2, 3, 4, 5, 6, 7]))
         // join: add exactly my own uid to members
-        || (signedIn() && isOpen()
+        || (isSignedIn() && isOpen()
           && changed().hasOnly(['members'])
           && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
           && request.resource.data.members[request.auth.uid] == true
@@ -84,5 +102,7 @@ service cloud.firestore {
       // the host can always delete (also after expiry, for client-side cleanup)
       allow delete: if isHost();
     }
+
+    // Everything else is denied.
   }
 }

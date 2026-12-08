@@ -7,11 +7,11 @@
       </span>
       <span class="lbl">{{ t.label }}</span>
     </router-link>
-    <button v-if="auth.isLoggedIn" type="button" class="tab" @click="logout">
-      <span class="ico"><AppIcon name="logout" :size="22" /></span>
-      <span class="lbl">Logout</span>
-    </button>
-    <router-link v-else to="/login" class="tab" :class="{ active: ['login', 'signup'].includes(route.name) }">
+    <router-link v-if="auth.isLoggedIn" to="/konto" class="tab" :class="{ active: route.name === 'account' }">
+      <span class="ico"><AppIcon name="user" :size="22" /></span>
+      <span class="lbl">Konto</span>
+    </router-link>
+    <router-link v-else to="/login" class="tab" :class="{ active: ['login', 'signup', 'password-reset'].includes(route.name) }">
       <span class="ico"><AppIcon name="user" :size="22" /></span>
       <span class="lbl">Login</span>
     </router-link>
@@ -20,14 +20,13 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import { useGameStore } from '../stores/game'
 import { useAuthStore } from '../stores/auth'
 import { useLiveStore } from '../stores/live'
 
 const route = useRoute()
-const router = useRouter()
 const game = useGameStore()
 const auth = useAuthStore()
 const live = useLiveStore()
@@ -63,10 +62,7 @@ const tabs = computed(() => {
   return list
 })
 
-async function logout() {
-  await auth.logout()
-  router.push('/')
-}
+
 </script>
 
 <style scoped>

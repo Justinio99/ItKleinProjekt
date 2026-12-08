@@ -120,6 +120,11 @@ export async function createGame(names, uid) {
       if (err?.code !== 'permission-denied') break
     }
   }
+  if (lastErr?.code === 'permission-denied') {
+    throw new Error(
+      'Gemeinsame Spiele sind auf dieser Version noch nicht freigeschaltet (Firestore-Regeln bzw. anonyme Anmeldung fehlen).',
+    )
+  }
   throw lastErr
 }
 
