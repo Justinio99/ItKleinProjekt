@@ -54,11 +54,12 @@
 
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore, authErrorMessage } from '../stores/auth'
 import logo from '../assets/logo-mcbern.png'
 import { track } from '../lib/analytics'
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
@@ -84,7 +85,9 @@ async function signUp() {
     })
     success.value = true
     track('sign_up', { method: 'password' })
-    setTimeout(() => router.push('/'), 900)
+    const redirect =
+      typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : '/'
+    setTimeout(() => router.push(redirect), 900)
   } catch (err) {
     error.value = authErrorMessage(err)
   } finally {

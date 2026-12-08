@@ -12,7 +12,15 @@ app.use(createPinia())
 app.use(router)
 app.mount('#app')
 
-// Load Firebase Auth after first paint (separate chunk) so the app renders immediately.
-const kick = () => useAuthStore().init()
-if ('requestIdleCallback' in window) window.requestIdleCallback(kick, { timeout: 1500 })
+// Firebase Auth lives in a separate chunk. If this device had a session we restore it right
+// away (the UI shows a neutral loading state meanwhile); guests load it after first paint.
+const authStore = useAuthStore()
+const kick = () => authStore.init()
+if (authStore.restoring) kick()
+else if ('requestIdleCallback' in window) window.requestIdleCallback(kick, { timeout: 1500 })
 else setTimeout(kick, 300)
+
+// Detect revoked/expired sessions when the app comes back to the foreground.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') authStore.verifySession()
+})

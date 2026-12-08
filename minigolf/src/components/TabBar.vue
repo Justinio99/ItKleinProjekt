@@ -7,7 +7,11 @@
       </span>
       <span class="lbl">{{ t.label }}</span>
     </router-link>
-    <router-link v-if="auth.isLoggedIn" to="/konto" class="tab" :class="{ active: route.name === 'account' }">
+    <span v-if="auth.restoring" class="tab" aria-busy="true" aria-label="Anmeldung wird geladen">
+      <span class="ico"><span class="h-5 w-5 rounded-full bg-white/15 animate-pulse"></span></span>
+      <span class="lbl opacity-40">…</span>
+    </span>
+    <router-link v-else-if="auth.isLoggedIn" to="/konto" class="tab" :class="{ active: route.name === 'account' }">
       <span class="ico"><AppIcon name="user" :size="22" /></span>
       <span class="lbl">Konto</span>
     </router-link>

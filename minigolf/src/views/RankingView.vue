@@ -137,10 +137,14 @@
         <p class="font-display font-bold text-mint flex items-center gap-2">
           <AppIcon name="check" :size="20" /> Dein Resultat wurde gespeichert.
         </p>
+        <p v-if="statsStore.lastSave?.newBadges?.length" class="mt-1 text-sm text-white/60">
+          {{ statsStore.lastSave.newBadges.length }} neue(s) Abzeichen freigeschaltet.
+        </p>
         <router-link to="/statistik" class="btn btn-ghost w-full mt-3">Zur Statistik</router-link>
       </template>
       <template v-else-if="!askForPlayer">
         <p class="font-display font-bold">Möchtest du dein Resultat speichern?</p>
+        <p class="text-sm text-white/55">Für Statistik, Rekorde und Abzeichen.</p>
         <button type="button" class="btn btn-sun w-full mt-3" @click="askForPlayer = true">Speichern</button>
       </template>
       <template v-else>
@@ -167,21 +171,52 @@
         >{{ saving ? 'Wird gespeichert…' : 'Speichern' }}</button>
       </template>
     </section>
-    <p v-else class="mt-4 text-center text-sm text-white/55">
-      <router-link to="/login" class="font-bold text-sun underline">Einloggen</router-link>,
-      um dein Resultat in der Statistik zu speichern.
-    </p>
 
-    <div class="mt-4 grid grid-cols-2 gap-2">
+    <!-- Guest: invite to log in and keep the round -->
+    <section v-else-if="auth.initialized" class="glass guest mt-4 p-4">
+      <div class="flex items-start gap-3">
+        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sun/20 text-sun">
+          <AppIcon name="chart" :size="22" />
+        </span>
+        <div class="min-w-0">
+          <p class="font-display text-lg font-bold leading-tight">Runde speichern &amp; Statistik sehen</p>
+          <p class="mt-1 text-sm text-white/60">
+            Mit einem Konto siehst du deinen Verlauf, deine stärksten Bahnen, Rekorde und Abzeichen.
+            Die Scorekarte bleibt erhalten, bis du sie schliesst.
+          </p>
+        </div>
+      </div>
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        <router-link :to="{ path: '/login', query: { redirect: '/ranking' } }" class="btn btn-sun" @click="track('guest_save_prompt', { action: 'login' })">Einloggen</router-link>
+        <router-link :to="{ path: '/signup', query: { redirect: '/ranking' } }" class="btn btn-ghost" @click="track('guest_save_prompt', { action: 'signup' })">Registrieren</router-link>
+      </div>
+    </section>
+
+    <BadgeUnlock :result="showUnlock ? statsStore.lastSave : null" @close="showUnlock = false" />
+
+    <button type="button" class="btn btn-sun w-full mt-4" @click="shareOpen = true">
+      <AppIcon name="share" :size="20" /> Ergebnis teilen
+    </button>
+
+    <div class="mt-3 grid grid-cols-2 gap-2">
       <router-link to="/Traks" class="btn btn-ghost">Scorekarte ändern</router-link>
       <button type="button" class="btn btn-primary" @click="closeGame">Schliessen</button>
     </div>
     <HandicapInfoSheet :open="infoOpen" @close="infoOpen = false" />
+
+    <ShareSheet
+      v-if="shareOpen"
+      :ranking="ranking"
+      :complete="game.isGameComplete"
+      :net="isNet"
+      :date="game.startedAt"
+      @close="shareOpen = false"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import Podium from '../components/Podium.vue'
@@ -192,12 +227,19 @@ import { playerTotal, useGameStore } from '../stores/game'
 import { useHandicap } from '../composables/useHandicap'
 import { formatHandicap, formatScore, rankPlayers } from '../lib/handicap'
 import { useAuthStore } from '../stores/auth'
+import { useStatsStore } from '../stores/stats'
+import BadgeUnlock from '../components/stats/BadgeUnlock.vue'
 import { colorFor } from '../lib/players'
 import { track } from '../lib/analytics'
+
+// Loaded only when the user opens the share sheet, so the canvas renderer stays out of the main bundle.
+const ShareSheet = defineAsyncComponent(() => import('../components/ShareSheet.vue'))
 
 const router = useRouter()
 const game = useGameStore()
 const auth = useAuthStore()
+const statsStore = useStatsStore()
+const showUnlock = ref(false)
 
 const mode = ref('gross') // 'gross' | 'net'
 const infoOpen = ref(false)
@@ -243,6 +285,7 @@ const saved = ref(false)
 const saveError = ref('')
 const own = useHandicap()
 const ownValue = computed(() => own.handicap.value.value)
+const shareOpen = ref(false)
 
 function replay() {
   replayKey.value++
@@ -262,29 +305,22 @@ function cellClass(p, h) {
 }
 
 async function saveToDatabase() {
-  const uid = auth.user?.uid
-  if (!uid || !selectedId.value) return
+  if (!auth.user?.uid || !selectedId.value) return
   saving.value = true
   saveError.value = ''
   try {
-    const [{ db }, { addDoc, collection, serverTimestamp }] = await Promise.all([
-      import('../lib/firebaseDb'),
-      import('firebase/firestore'),
-    ])
     const playedGame = game.toLegacyPlayers(selectedId.value)
     const caclHits = playedGame[0].track.reduce((sum, t) => sum + (t.played ? t.hits : 0), 0)
     // Same path and field names as the original app: playedGames/{uid}/{uid}/{autoId}
-    await addDoc(collection(db, 'playedGames', uid, uid), {
-      playedGame,
-      caclHits,
-      userId: uid,
-      createdAt: serverTimestamp(),
-    })
+    await statsStore.saveGame(playedGame, caclHits)
     saved.value = true
+    showUnlock.value = true
     own.reload() // include the newly saved round in the handicap
     track('save_result', { player_count: game.playerCount })
   } catch (err) {
-    saveError.value = 'Speichern fehlgeschlagen: ' + (err?.message || 'unbekannter Fehler')
+    saveError.value = auth.sessionExpired
+      ? 'Deine Sitzung ist abgelaufen. Bitte erneut einloggen.'
+      : 'Speichern fehlgeschlagen: ' + (err?.message || 'unbekannter Fehler')
   } finally {
     saving.value = false
   }
@@ -319,6 +355,7 @@ function closeGame() {
   @apply flex items-center gap-2 rounded-2xl bg-white/8 ring-1 ring-white/10 px-3 py-3 font-bold text-left transition active:scale-95;
 }
 .pick-on { @apply bg-sun/20 ring-2 ring-sun; }
+.guest { @apply bg-gradient-to-br from-sun/[0.12] to-white/[0.04] ring-sun/25; }
 
 .card-table {
   border-collapse: separate;

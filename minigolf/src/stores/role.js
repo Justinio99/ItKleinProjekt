@@ -25,7 +25,7 @@ export const useRoleStore = defineStore('role', {
         loadedFor = null
         return
       }
-      if (loadedFor === uid) return inflight
+      if (loadedFor === uid) return inflight // may be null once loaded
       loadedFor = uid
       this.loading = true
       this.error = ''

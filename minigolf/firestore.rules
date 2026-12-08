@@ -39,6 +39,26 @@ service cloud.firestore {
       }
     }
 
+    // Opt-in club leaderboard (feature/stats-badges, NOT deployed yet):
+    // aggregated numbers only, readable by signed-in users, written only by the owner.
+    // Raw games (playedGames) stay owner-only.
+    match /publicStats/{uid} {
+      allow read: if request.auth != null;
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(
+             ['displayName', 'rounds', 'avg', 'best', 'holeAvg', 'aces', 'updatedAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 30
+        && request.resource.data.rounds is int && request.resource.data.rounds >= 0
+        && (request.resource.data.avg == null || request.resource.data.avg is number)
+        && (request.resource.data.best == null || request.resource.data.best is int)
+        && request.resource.data.holeAvg is list && request.resource.data.holeAvg.size() == 18
+        && request.resource.data.aces is int
+        && request.resource.data.updatedAt == request.time;
+    }
+
     // ---- roles (MBM-4) ----------------------------------------------------------
     // roles/{uid} = { role: 'admin' | 'turnierleiter', grantedBy, grantedAt }.
     // No document = plain member. The FIRST admin is created by hand in the Firebase console

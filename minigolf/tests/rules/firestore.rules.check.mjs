@@ -1,6 +1,6 @@
 // Firestore rules tests (emulator). Run from minigolf/:
 //   npm i --no-save @firebase/rules-unit-testing
-//   npx firebase-tools emulators:exec --only firestore --project demo-minigolf "node tests/rules/firestore.rules.test.mjs"
+//   npx firebase-tools emulators:exec --only firestore --project demo-minigolf "node tests/rules/firestore.rules.check.mjs"
 // Needs Java. Not part of 'npm run lint/build'.
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
 import { readFileSync } from 'node:fs'
@@ -110,6 +110,11 @@ await t('member cannot delete others entry', deleteDoc(E(ctx('plain'), 'cheat_t_
 // existing owner rules
 await t('playedGames own ok', setDoc(doc(ctx('mem'), 'playedGames/mem/mem/g1'), { caclHits: 40 }))
 await t('playedGames other denied', getDoc(doc(ctx('adm'), 'playedGames/mem/mem/g1')), false)
+// publicStats (feature/stats-badges) still works in the union
+const ps = { displayName: 'Mem', rounds: 1, avg: 40, best: 40, holeAvg: Array(18).fill(2), aces: 0, updatedAt: serverTimestamp() }
+await t('publicStats own write ok', setDoc(doc(ctx('plain'), 'publicStats/plain'), ps))
+await t('publicStats other write denied', setDoc(doc(ctx('mem'), 'publicStats/plain'), ps), false)
+await t('publicStats signed-in read ok', getDoc(doc(ctx('mem'), 'publicStats/plain')))
 console.log(`\n${pass} passed, ${fail} failed`)
 await env.cleanup()
 process.exit(fail ? 1 : 0)

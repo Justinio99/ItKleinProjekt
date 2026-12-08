@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { useAuthStore } from './auth'
 
 // Account management (Firebase Auth modular SDK + Firestore), all lazily loaded.
 async function loadAuthSdk() {
@@ -104,7 +105,10 @@ export const useAccountStore = defineStore('account', {
       if (n > 0) await batch.commit()
       await deleteDoc(doc(db, 'playedGames', uid))
       await deleteDoc(doc(db, 'users', uid))
+      // Opt-in club leaderboard entry (feature/stats-badges); ignore if rules don't allow it yet.
+      await deleteDoc(doc(db, 'publicStats', uid)).catch(() => {})
 
+      useAuthStore().markExplicitSignOut()
       await sdk.deleteUser(user)
       return deleted
     },

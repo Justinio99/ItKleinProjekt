@@ -10,6 +10,12 @@
       <p class="mt-2 text-sm text-white/55">Melde dich an, um deine Resultate zu speichern.</p>
     </section>
 
+    <p
+      v-if="auth.sessionExpired"
+      class="mt-5 rounded-2xl bg-sun/10 px-4 py-3 text-sm text-sun ring-1 ring-sun/25"
+      role="status"
+    >Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.</p>
+
     <form class="glass mt-6 p-5 space-y-4" @submit.prevent="login">
       <label class="block">
         <span class="label">E-Mail</span>
@@ -32,9 +38,28 @@
       </button>
     </form>
 
+    <!-- Extra providers: wired, but only rendered when enabled via VITE_ENABLE_*_LOGIN -->
+    <div v-if="auth.hasExtraProviders" class="mt-4 space-y-2">
+      <p class="text-center text-xs font-bold uppercase tracking-wider text-white/40">oder</p>
+      <button
+        v-if="auth.providers.google"
+        type="button"
+        class="btn btn-ghost w-full"
+        :disabled="loading"
+        @click="loginWith('google')"
+      >Mit Google anmelden</button>
+      <button
+        v-if="auth.providers.apple"
+        type="button"
+        class="btn btn-ghost w-full"
+        :disabled="loading"
+        @click="loginWith('apple')"
+      >Mit Apple anmelden</button>
+    </div>
+
     <p class="mt-5 text-center text-sm text-white/55">
       Noch kein Konto?
-      <router-link to="/signup" class="font-bold text-sun underline">Registrieren</router-link>
+      <router-link :to="{ path: '/signup', query: route.query.redirect ? { redirect: route.query.redirect } : {} }" class="font-bold text-sun underline">Registrieren</router-link>
     </p>
   </div>
 </template>
@@ -63,8 +88,28 @@ async function login() {
     await auth.login(email.value, password.value)
     success.value = true
     track('login', { method: 'password' })
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-    setTimeout(() => router.push(redirect), 600)
+    setTimeout(() => router.push(redirectTarget()), 600)
+  } catch (err) {
+    error.value = authErrorMessage(err)
+  } finally {
+    loading.value = false
+  }
+}
+
+function redirectTarget() {
+  const r = route.query.redirect
+  return typeof r === 'string' && r.startsWith('/') ? r : '/'
+}
+
+async function loginWith(name) {
+  error.value = ''
+  loading.value = true
+  try {
+    await auth.loginWithProvider(name)
+    if (auth.isLoggedIn) {
+      track('login', { method: name })
+      router.push(redirectTarget())
+    }
   } catch (err) {
     error.value = authErrorMessage(err)
   } finally {

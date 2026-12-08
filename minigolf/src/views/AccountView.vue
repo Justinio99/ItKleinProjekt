@@ -65,6 +65,14 @@
     <!-- Handicap -->
     <HandicapMiniCard class="mt-4" />
 
+    <!-- Klub-Rangliste (opt-in) -->
+    <div class="mt-4">
+      <ClubOptInCard />
+      <router-link :to="{ path: '/statistik', query: { tab: 'club' } }" class="mt-2 block text-center text-sm font-bold text-sun underline">
+        Zur Klub-Rangliste
+      </router-link>
+    </div>
+
     <!-- Name -->
     <section class="glass mt-4 p-4">
       <h2 class="sec-title">Name ändern</h2>
@@ -186,6 +194,7 @@ import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
 import HandicapMiniCard from '../components/HandicapMiniCard.vue'
+import ClubOptInCard from '../components/stats/ClubOptInCard.vue'
 import { useAuthStore } from '../stores/auth'
 import { useAccountStore } from '../stores/account'
 import { useRole } from '../composables/useRole'
