@@ -53,7 +53,7 @@
       <router-link to="/gameinfo" class="quick">
         <AppIcon name="book" /> <span>Reglement</span>
       </router-link>
-      <router-link :to="auth.isLoggedIn ? '/statistik' : '/login'" class="quick">
+      <router-link :to="auth.isLoggedIn ? '/konto' : '/login'" class="quick">
         <AppIcon name="user" /> <span>{{ auth.isLoggedIn ? 'Konto' : 'Login' }}</span>
       </router-link>
     </div>

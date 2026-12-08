@@ -10,6 +10,9 @@ export const firebaseConfig = {
   projectId: 'minigolf-club-bern',
   storageBucket: 'minigolf-club-bern.appspot.com',
   messagingSenderId: '39177503999',
+  // Web app "Minigolf Bern-Waldau" (Firebase console); measurementId = Google Analytics 4
+  appId: '1:39177503999:web:555f7d6892e07492a3f8ca',
+  measurementId: 'G-G5ZG05X5S1',
 }
 
 export const firebaseApp = initializeApp(firebaseConfig)
