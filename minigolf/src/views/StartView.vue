@@ -12,7 +12,7 @@
       </div>
       <p class="kicker mt-8">Herzlich willkommen zur</p>
       <h1 class="mt-2 text-6xl font-bold leading-[0.92]">
-        Minigolf<br /><span class="text-sun">Bern-Waldau</span>
+        Minigolf<br /><span class="text-sun whitespace-nowrap">Bern-Waldau</span>
       </h1>
       <p class="mt-4 text-white/55 font-medium">MC Bern · 18 Bahnen · Gut Loch!</p>
     </section>
