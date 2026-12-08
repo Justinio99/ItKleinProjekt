@@ -128,6 +128,16 @@
     >
       Los geht’s <AppIcon name="right" :size="22" />
     </button>
+    <button
+      type="button"
+      class="btn btn-ghost w-full mt-3 !py-4"
+      :disabled="!players.length || creating"
+      @click="startLive"
+    >
+      <AppIcon name="qr" :size="22" />
+      {{ creating ? 'Spiel wird erstellt…' : 'Gemeinsames Spiel per QR-Code' }}
+    </button>
+    <p v-if="liveError" class="mt-2 text-center text-sm text-brand">{{ liveError }}</p>
     <p class="mt-3 text-center text-xs text-white/40">Bis zu {{ MAX }} Spieler · Reihenfolge = Abschlag-Reihenfolge</p>
   </div>
 </template>
@@ -138,6 +148,8 @@ import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
 import { useGameStore } from '../stores/game'
+import { useLiveStore } from '../stores/live'
+import { friendlyError } from '../lib/live'
 import { track } from '../lib/analytics'
 import { loadRecentNames, rememberNames } from '../lib/players'
 import HandicapInfoSheet from '../components/HandicapInfoSheet.vue'
@@ -168,6 +180,9 @@ function normalizeInput(p) {
   const v = parseManualHandicap(p.handicapInput)
   p.handicapInput = v == null ? '' : String(v)
 }
+const live = useLiveStore()
+const creating = ref(false)
+const liveError = ref('')
 
 let key = 0
 const players = ref([])
@@ -214,6 +229,24 @@ function startGame() {
   game.startGame(names)
   track('game_start', { player_count: names.length })
   router.push('/Traks')
+}
+
+async function startLive() {
+  if (draft.value.trim()) addFromInput()
+  if (!players.value.length || creating.value) return
+  const names = players.value.map((p) => p.name)
+  creating.value = true
+  liveError.value = ''
+  try {
+    rememberNames(names)
+    const code = await live.create(names)
+    track('live_game_create', { player_count: names.length })
+    router.push({ path: `/live/${code}`, query: { share: '1' } })
+  } catch (err) {
+    liveError.value = friendlyError(err)
+  } finally {
+    creating.value = false
+  }
 }
 
 onMounted(() => inputEl.value?.focus({ preventScroll: true }))

@@ -2,30 +2,29 @@ rules_version = '2';
 
 // Minigolf Bern-Waldau – Cloud Firestore security rules (deployed 2026-12-08 with Justin's OK).
 //
-// feature/tournaments (MBM-4) adds roles/, tournaments/ and an admin read rule on users/. That part is NOT
-// deployed yet: until it is, the tournament pages get 'permission denied'.
+// Combined rules (owner-only base + stats-badges + qr-game + tournaments/roles), deployed with Justin's OK.
+// Before 2026-12-08 the project ran fully open rules (allow read, write for everyone).
+// Existing data paths are kept, every user may only touch their own data:
+//   users/{uid}, playedGames/{uid}/{uid}/{gameId}
+// plus publicStats (stats-badges), liveGames (qr-game), roles + tournaments (tournaments).
+// Anonymous auth (QR games) is accepted ONLY for liveGames; everything else needs isAccount().
 //
-// Current live rules (read on 2026-12-08) are fully open:
-//   match /{document=**} { allow read, write; }
-// These proposed rules keep the existing data paths but restrict each user to their own data:
-//   users/{uid}
-//   playedGames/{uid}/{uid}/{gameId}
-//
-// Deploy only after Justin's OK (affects prod data too):
+// Deploy (project-wide, affects prod data too):
 //   npx firebase-tools deploy --only firestore:rules --project minigolf-club-bern
+// Tests: tests/rules/firestore.rules.check.mjs (roles, tournaments, anonymous) and rules-test/ (liveGames).
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function isOwner(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return isAccount() && request.auth.uid == uid;
     }
 
     // Club member profile: users/{uid}
     match /users/{uid} {
       allow read, create, update, delete: if isOwner(uid);
       // Admins may read all profiles (needed for "Rollen verwalten"). Write stays owner-only.
-      allow get, list: if request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'
+      allow get, list: if isAccount()
         && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
         && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role == 'admin';
     }
@@ -43,7 +42,7 @@ service cloud.firestore {
     // aggregated numbers only, readable by signed-in users, written only by the owner.
     // Raw games (playedGames) stay owner-only.
     match /publicStats/{uid} {
-      allow read: if request.auth != null;
+      allow read: if isAccount();
       allow delete: if isOwner(uid);
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly(
@@ -59,17 +58,88 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
 
+    // ---- shared live games ---------------------------------------------------------------
+    // liveGames/{code}: code = 8 random chars (~40 bits), only reachable by knowing it:
+    // `get` yes, `list` never. Anyone signed in (anonymous is enough) may join while the game is open.
+    match /liveGames/{code} {
+
+      function notExpired() {
+        return resource.data.expiresAt > request.time;
+      }
+      function isOpen() {
+        return notExpired() && resource.data.status == 'open';
+      }
+      function isHost() {
+        return isSignedIn() && resource.data.hostUid == request.auth.uid;
+      }
+      function isMember() {
+        return isSignedIn() && request.auth.uid in resource.data.members;
+      }
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      function onlyKnownFields() {
+        return request.resource.data.keys().hasOnly([
+          'hostUid', 'status', 'createdAt', 'expiresAt', 'finishedAt',
+          'players', 'nextPlayerId', 'scores', 'members', 'v'
+        ]);
+      }
+
+      allow get: if isSignedIn() && notExpired();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && code.matches('[A-HJ-KM-NP-Z2-9]{8}')
+        && onlyKnownFields()
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(25, 'h')
+        && request.resource.data.players.size() >= 1
+        && request.resource.data.players.size() <= 8
+        && request.resource.data.scores.size() == 0
+        && request.resource.data.members.keys().hasOnly([request.auth.uid]);
+
+      allow update: if notExpired() && onlyKnownFields() && (
+        // host: players, status, kick members, scores (while open) – never the ownership/expiry fields
+        (isHost()
+          && !changed().hasAny(['hostUid', 'createdAt', 'expiresAt', 'v'])
+          && (isOpen() || changed().hasOnly(['status', 'finishedAt']))
+          && request.resource.data.status in ['open', 'finished']
+          && request.resource.data.players.size() <= 8
+          && request.resource.data.scores.values().hasOnly([1, 2, 3, 4, 5, 6, 7]))
+        // join: add exactly my own uid to members
+        || (isSignedIn() && isOpen()
+          && changed().hasOnly(['members'])
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.members[request.auth.uid] == true
+          && request.resource.data.members.size() <= 16)
+        // score: members change only score cells (1..7 strokes)
+        || (isMember() && isOpen()
+          && changed().hasOnly(['scores'])
+          && request.resource.data.scores.values().hasOnly([1, 2, 3, 4, 5, 6, 7]))
+      );
+
+      // the host can always delete (also after expiry, for client-side cleanup)
+      allow delete: if isHost();
+    }
+
     // ---- roles (MBM-4) ----------------------------------------------------------
     // roles/{uid} = { role: 'admin' | 'turnierleiter', grantedBy, grantedAt }.
     // No document = plain member. The FIRST admin is created by hand in the Firebase console
     // (console writes bypass the rules); nobody can bootstrap or grant themselves a role.
-    function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
-    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    // A real account (e-mail/Google/…): anonymous users (shared live games) do NOT count.
+    // Everything except liveGames requires a real account.
+    function isAccount() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+    // Any signed-in user, anonymous included (liveGames only).
+    function isSignedIn() { return request.auth != null; }
+    function isSelf(uid) { return isAccount() && request.auth.uid == uid; }
     function roleDoc() { return get(/databases/$(database)/documents/roles/$(request.auth.uid)).data; }
     function hasRoleDoc() { return exists(/databases/$(database)/documents/roles/$(request.auth.uid)); }
-    function isAdmin() { return signedIn() && hasRoleDoc() && roleDoc().role == 'admin'; }
+    function isAdmin() { return isAccount() && hasRoleDoc() && roleDoc().role == 'admin'; }
     // Turnierleiter and admins
-    function isManager() { return signedIn() && hasRoleDoc() && roleDoc().role in ['admin', 'turnierleiter']; }
+    function isManager() { return isAccount() && hasRoleDoc() && roleDoc().role in ['admin', 'turnierleiter']; }
 
     match /roles/{uid} {
       // A user reads their own role doc; admins read (and list) all of them.
@@ -97,7 +167,7 @@ service cloud.firestore {
           && d.status in ['geplant', 'offen', 'abgeschlossen'];
       }
 
-      allow read: if signedIn();
+      allow read: if isAccount();
       // Turnierleiter and admins create, edit and close tournaments; only admins delete.
       allow create: if isManager() && validTournament(request.resource.data)
         && request.resource.data.createdBy == request.auth.uid;
@@ -110,7 +180,7 @@ service cloud.firestore {
       }
 
       match /participants/{uid} {
-        allow read: if signedIn();
+        allow read: if isAccount();
         allow create, update: if isSelf(uid)
           && tournament().status != 'abgeschlossen'
           && request.resource.data.keys().hasOnly(['uid', 'displayName', 'joinedAt'])
@@ -143,7 +213,7 @@ service cloud.firestore {
           return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
         }
 
-        allow read: if signedIn();
+        allow read: if isAccount();
 
         // CREATE: members submit their OWN round, always as 'pending_marker', naming another
         // participant as marker (Zähler). A player can never create a confirmed entry.
@@ -183,7 +253,7 @@ service cloud.firestore {
         //     'rejected', changing only status + review fields (optional note, max. 300 chars).
         allow update:
           if (resource.data.status == 'pending_marker'
-               && signedIn() && resource.data.markerUid == request.auth.uid
+               && isAccount() && resource.data.markerUid == request.auth.uid
                && resource.data.uid != request.auth.uid
                && changed(['status', 'markedAt'])
                && request.resource.data.markedAt == request.time

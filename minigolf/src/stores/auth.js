@@ -35,7 +35,6 @@ export function snapshotUser(user) {
     email: user.email,
     displayName: user.displayName || '',
     emailVerified: Boolean(user.emailVerified),
-    isAnonymous: Boolean(user.isAnonymous), // anonymous (QR game) users count as guests
     createdAt: user.metadata?.creationTime || null,
   }
 }
@@ -79,9 +78,8 @@ export const useAuthStore = defineStore('auth', {
     sessionExpired: false,
   }),
   getters: {
-    // Anonymous users (QR games) count as guests: not "logged in" for member features.
-    isLoggedIn: (s) => Boolean(s.user) && !s.user.isAnonymous,
-    isAnonymous: (s) => Boolean(s.user?.isAnonymous),
+    // Anonymous users (shared live games) never end up in `user` (see init()), so they are guests.
+    isLoggedIn: (s) => Boolean(s.user),
     providers: () => AUTH_PROVIDERS,
     hasExtraProviders: () => AUTH_PROVIDERS.google || AUTH_PROVIDERS.apple,
   },
@@ -99,11 +97,13 @@ export const useAuthStore = defineStore('auth', {
                 .catch(() => {})
             }
             onAuthStateChanged(auth, (user) => {
+              // Anonymous users (shared live games) are not "logged in" for the rest of the app.
+              const real = user && !user.isAnonymous ? user : null
               const hadSession = Boolean(readHint())
-              if (user) {
-                this.user = snapshotUser(user)
+              if (real) {
+                this.user = snapshotUser(real)
                 this.sessionExpired = false
-                writeHint(user.uid)
+                writeHint(real.uid)
               } else {
                 // Device had a session, nobody pressed "Logout" -> the session expired / was revoked.
                 if (hadSession && !explicitLogout) this.sessionExpired = true
@@ -220,7 +220,7 @@ export const useAuthStore = defineStore('auth', {
     },
     /** Re-reads the Firebase user and updates the store snapshot. */
     setUserSnapshot(user) {
-      this.user = user ? snapshotUser(user) : null
+      this.user = user && !user.isAnonymous ? snapshotUser(user) : null
       this.revision = (this.revision || 0) + 1
     },
     /**

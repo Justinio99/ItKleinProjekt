@@ -21,6 +21,20 @@ function gtagSafe(...args) {
   else window.dataLayer.push(args)
 }
 
+/**
+ * Join codes (/join/ABCD2345, /live/ABCD2345/…) act like a password for a shared game, so they
+ * must never reach Google Analytics: strip them from every path / page_location we send.
+ */
+export function sanitizePath(path) {
+  return String(path || '')
+    .replace(/(\/(?:join|live)\/)[^/?#]+/g, '$1_')
+    .replace(/[?#].*$/, '')
+}
+
+function currentPath() {
+  return typeof location !== 'undefined' ? sanitizePath(location.pathname) : ''
+}
+
 export function readConsent() {
   try {
     const v = localStorage.getItem(CONSENT_KEY)
@@ -46,15 +60,18 @@ async function getAnalyticsInstance() {
   if (!consentGranted || !MEASUREMENT_ID) return null
   if (!analyticsPromise) {
     analyticsPromise = (async () => {
-      const { isSupported, initializeAnalytics } = await import('firebase/analytics')
+      const { isSupported, initializeAnalytics, setDefaultEventParameters } = await import('firebase/analytics')
       if (!(await isSupported())) return null
-      return initializeAnalytics(firebaseApp, {
+      const inst = initializeAnalytics(firebaseApp, {
         config: {
           measurementId: MEASUREMENT_ID,
           // page views are sent manually on every route change
           send_page_view: false,
         },
       })
+      // gtag adds the real URL to every event: override it so join codes are never sent
+      setDefaultEventParameters({ page_location: location.origin + currentPath() })
+      return inst
     })().catch(() => null)
   }
   return analyticsPromise
@@ -110,7 +127,15 @@ export async function track(name, params = {}) {
   logEvent(a, name, params)
 }
 
-export async function trackPageView(path, title) {
+export async function trackPageView(rawPath, title) {
+  const path = sanitizePath(rawPath)
+  if (consentGranted && MEASUREMENT_ID) {
+    const a = await getAnalyticsInstance()
+    if (a) {
+      const { setDefaultEventParameters } = await import('firebase/analytics')
+      setDefaultEventParameters({ page_location: location.origin + path })
+    }
+  }
   await track('page_view', {
     page_path: path,
     page_location: typeof location !== 'undefined' ? location.origin + path : path,

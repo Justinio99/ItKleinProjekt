@@ -48,6 +48,8 @@ const ICONS = {
   info: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 11v5', 'M12 8h.01'],
   share: ['M12 15V3', 'M8 7l4-4 4 4', 'M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7'],
   download: ['M12 3v12', 'M7 10l5 5 5-5', 'M5 21h14'],
+  qr: ['M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h2v2h-2z', 'M18 14h2v2h-2z', 'M14 18h2v2h-2z', 'M18 18h2v2h-2z'],
+  copy: ['M9 9h11v11H9z', 'M5 15H4V4h11v1'],
 }
 
 const paths = computed(() => ICONS[props.name] || [])

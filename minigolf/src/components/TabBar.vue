@@ -28,16 +28,30 @@ import { useRoute } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import { useGameStore } from '../stores/game'
 import { useAuthStore } from '../stores/auth'
+import { useLiveStore } from '../stores/live'
 
 const route = useRoute()
 const game = useGameStore()
 const auth = useAuthStore()
+const live = useLiveStore()
 
 const tabs = computed(() => {
   const list = [
     { key: 'start', to: '/', icon: 'home', label: 'Start', active: ['start', 'setup'].includes(route.name) },
   ]
-  if (game.hasGame) {
+  // One slot for the running game: a shared (live) game wins over the local scorecard
+  // (the local game stays reachable from the Start page). Max. 5 tabs on mobile:
+  // Start, Spiel/Live, Statistik, Turniere, Konto/Login. "Reglement" lives on the Start page.
+  if (live.code) {
+    list.push({
+      key: 'live',
+      to: `/live/${live.code}`,
+      icon: 'qr',
+      label: 'Live',
+      active: ['live-play', 'live-ranking', 'join'].includes(route.name),
+      dot: !live.isFinished,
+    })
+  } else if (game.hasGame) {
     list.push({
       key: 'play',
       to: game.isGameComplete ? '/ranking' : '/Traks',
@@ -56,7 +70,6 @@ const tabs = computed(() => {
       label: 'Turniere',
       active: String(route.name || '').startsWith('turnier'),
     },
-    { key: 'rules', to: '/gameinfo', icon: 'book', label: 'Reglement', active: route.name === 'gameinfo' },
   )
   return list
 })

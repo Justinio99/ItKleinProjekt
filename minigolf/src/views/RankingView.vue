@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <header class="text-center">
-      <p class="kicker">Spiel beendet</p>
+      <p class="kicker">{{ isLive && !game.isFinished ? 'Zwischenstand · Gemeinsames Spiel' : 'Spiel beendet' }}</p>
       <h1 class="text-4xl font-bold">Rangliste</h1>
     </header>
 
@@ -104,11 +104,11 @@
 
     <p v-if="!game.isGameComplete" class="mt-4 text-center text-sm text-sun bg-sun/10 rounded-2xl px-3 py-2.5 ring-1 ring-sun/25">
       Es sind noch nicht alle Bahnen eingetragen.
-      <router-link to="/Traks" class="font-bold underline">Weiter spielen</router-link>
+      <router-link v-if="!game.readOnly" :to="playPath" class="font-bold underline">Weiter spielen</router-link>
     </p>
 
     <!-- Club tournament: submit this round when the game was played in Turniermodus -->
-    <TournamentSubmitCard />
+    <TournamentSubmitCard v-if="!isLive" />
     <!-- Assign own handicap for the Netto ranking (logged-in users) -->
     <section v-if="auth.isLoggedIn && ownValue != null" class="glass mt-4 p-4">
       <p class="font-display font-bold">
@@ -131,8 +131,24 @@
       </div>
     </section>
 
+    <!-- Live game: host finishes the game for everybody -->
+    <section v-if="isLive && !game.isFinished" class="glass mt-4 p-4">
+      <template v-if="game.isHost">
+        <p class="font-display font-bold">Spiel beenden?</p>
+        <p class="text-sm text-white/55 mt-1">
+          Alle sehen dann diese Rangliste und können ihr Resultat speichern. Danach sind keine Änderungen mehr möglich.
+        </p>
+        <button type="button" class="btn btn-primary w-full mt-3" @click="finishLive">
+          <AppIcon name="trophy" :size="18" /> Spiel für alle beenden
+        </button>
+      </template>
+      <p v-else class="text-sm text-white/65">
+        Das Spiel läuft noch. Sobald der Host es beendet, kannst du dein Resultat speichern.
+      </p>
+    </section>
+
     <!-- Save result (only when logged in) -->
-    <section v-if="auth.isLoggedIn" class="glass mt-4 p-4">
+    <section v-if="auth.isLoggedIn && (!isLive || game.isFinished)" class="glass mt-4 p-4">
       <template v-if="saved">
         <p class="font-display font-bold text-mint flex items-center gap-2">
           <AppIcon name="check" :size="20" /> Dein Resultat wurde gespeichert.
@@ -173,7 +189,7 @@
     </section>
 
     <!-- Guest: invite to log in and keep the round -->
-    <section v-else-if="auth.initialized" class="glass guest mt-4 p-4">
+    <section v-else-if="auth.initialized && !auth.isLoggedIn" class="glass guest mt-4 p-4">
       <div class="flex items-start gap-3">
         <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sun/20 text-sun">
           <AppIcon name="chart" :size="22" />
@@ -199,7 +215,7 @@
     </button>
 
     <div class="mt-3 grid grid-cols-2 gap-2">
-      <router-link to="/Traks" class="btn btn-ghost">Scorekarte ändern</router-link>
+      <router-link :to="playPath" class="btn btn-ghost">{{ game.readOnly ? 'Scorekarte ansehen' : 'Scorekarte ändern' }}</router-link>
       <button type="button" class="btn btn-primary" @click="closeGame">Schliessen</button>
     </div>
     <HandicapInfoSheet :open="infoOpen" @close="infoOpen = false" />
@@ -217,13 +233,14 @@
 
 <script setup>
 import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import Podium from '../components/Podium.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
 import TournamentSubmitCard from '../components/TournamentSubmitCard.vue'
 import HandicapInfoSheet from '../components/HandicapInfoSheet.vue'
 import { playerTotal, useGameStore } from '../stores/game'
+import { useLiveStore } from '../stores/live'
 import { useHandicap } from '../composables/useHandicap'
 import { formatHandicap, formatScore, rankPlayers } from '../lib/handicap'
 import { useAuthStore } from '../stores/auth'
@@ -236,7 +253,11 @@ import { track } from '../lib/analytics'
 const ShareSheet = defineAsyncComponent(() => import('../components/ShareSheet.vue'))
 
 const router = useRouter()
-const game = useGameStore()
+const route = useRoute()
+// Same screen for the local game and for a shared live game (both stores have the same interface).
+const isLive = route.meta.live === true
+const game = isLive ? useLiveStore() : useGameStore()
+const playPath = computed(() => (isLive ? `/live/${game.code}` : '/Traks'))
 const auth = useAuthStore()
 const statsStore = useStatsStore()
 const showUnlock = ref(false)
@@ -281,7 +302,7 @@ const replayKey = ref(0)
 const askForPlayer = ref(false)
 const selectedId = ref(null)
 const saving = ref(false)
-const saved = ref(false)
+const saved = ref(isLive ? game.saved : false)
 const saveError = ref('')
 const own = useHandicap()
 const ownValue = computed(() => own.handicap.value.value)
@@ -316,6 +337,7 @@ async function saveToDatabase() {
     saved.value = true
     showUnlock.value = true
     own.reload() // include the newly saved round in the handicap
+    if (isLive) game.markSaved()
     track('save_result', { player_count: game.playerCount })
   } catch (err) {
     saveError.value = auth.sessionExpired
@@ -326,7 +348,23 @@ async function saveToDatabase() {
   }
 }
 
+function finishLive() {
+  game.finish()
+  track('live_game_finish', { player_count: game.playerCount, device_count: game.memberCount })
+}
+
 function closeGame() {
+  if (isLive) {
+    const ok = window.confirm(
+      game.isFinished || game.readOnly
+        ? 'Gemeinsames Spiel auf diesem Gerät schliessen?'
+        : 'Gemeinsames Spiel verlassen? Das Spiel läuft für die anderen weiter, du kannst jederzeit über den Link zurück.',
+    )
+    if (!ok) return
+    game.leave()
+    router.push('/')
+    return
+  }
   const ok = window.confirm('Spiel schliessen? Die Scorekarte dieses Spiels wird gelöscht.')
   if (!ok) return
   game.resetGame()
