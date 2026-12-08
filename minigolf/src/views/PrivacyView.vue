@@ -22,6 +22,16 @@
         </p>
       </div>
       <div>
+        <h2 class="font-display text-lg font-bold text-white">Gemeinsames Spiel</h2>
+        <p class="mt-1">
+          Wenn du ein gemeinsames Spiel startest oder per QR-Code beitrittst, wirst du bei Firebase
+          anonym angemeldet (zufällige ID, kein Konto nötig). Spielernamen, Punkte und diese ID
+          werden in Firebase (Google) gespeichert, damit alle Teilnehmenden die Resultate live sehen.
+          Das Spiel wird nach 24 Stunden gesperrt und gelöscht. Der Spiel-Code aus dem Link wird nicht
+          an Google Analytics übermittelt.
+        </p>
+      </div>
+      <div>
         <h2 class="font-display text-lg font-bold text-white">Google Analytics</h2>
         <p class="mt-1">
           Mit deiner Zustimmung verwenden wir Google Analytics, um anonymisiert zu erfahren, wie die App

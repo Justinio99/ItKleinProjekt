@@ -3,10 +3,13 @@
     <!-- Top bar -->
     <header class="top">
       <div class="flex items-center justify-between gap-3">
-        <button type="button" class="icon-btn" aria-label="Spiel zurücksetzen" @click="confirmReset">
+        <button v-if="isLive" type="button" class="icon-btn !bg-sun/20 !text-sun" aria-label="Gemeinsames Spiel: QR-Code & Verwaltung" @click="showShare = true">
+          <AppIcon name="qr" :size="22" />
+        </button>
+        <button v-else type="button" class="icon-btn" aria-label="Spiel zurücksetzen" @click="confirmReset">
           <AppIcon name="trash" :size="20" />
         </button>
-        <router-link v-if="game.isGameComplete" to="/ranking" class="pill pill-sun anim-pop">
+        <router-link v-if="game.isGameComplete || game.isFinished" :to="rankingPath" class="pill pill-sun anim-pop">
           <AppIcon name="trophy" :size="16" /> Zur Rangliste
         </router-link>
         <div v-else class="flex items-center gap-2">
@@ -39,6 +42,20 @@
         ></button>
       </div>
     </header>
+
+    <!-- Live status -->
+    <div v-if="isLive" class="livebar">
+      <span class="conn" :class="`conn-${game.connection}`">
+        <i></i>
+        {{ game.connection === 'live' ? 'Live' : game.connection === 'syncing' ? 'Sende…' : 'Offline – Änderungen werden später gesendet' }}
+      </span>
+      <span class="text-white/50">{{ game.memberCount }} {{ game.memberCount === 1 ? 'Gerät' : 'Geräte' }}</span>
+    </div>
+    <p v-if="isLive && game.notice" class="livenote" role="alert" @click="game.notice = ''">{{ game.notice }}</p>
+    <p v-if="isLive && game.readOnly" class="livenote livenote-sun">
+      {{ game.isFinished ? 'Das Spiel ist beendet.' : 'Das Spiel ist abgelaufen (24 h).' }}
+      <router-link :to="rankingPath" class="font-bold underline">Zur Rangliste</router-link>
+    </p>
 
     <!-- Swipeable hole cards -->
     <div ref="scroller" class="scroller no-scrollbar" @scroll.passive="onScroll">
@@ -81,6 +98,7 @@
                 :class="{ 'num-on': p.played[h - 1] && p.hits[h - 1] === n, 'num-max': n === 7 }"
                 :style="{ '--c': colorFor(p.id) }"
                 :aria-checked="p.played[h - 1] && p.hits[h - 1] === n"
+                :disabled="game.readOnly"
                 @click="score(p, h, n)"
               >{{ n }}</button>
             </div>
@@ -155,6 +173,8 @@
       </div>
     </aside>
 
+    <LiveShare v-if="isLive && showShare" @close="showShare = false" />
+
     <!-- Video modal -->
     <div v-if="showVideo" class="modal" @click.self="showVideo = false">
       <div class="modal-card">
@@ -180,18 +200,25 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
 import ProgressRing from '../components/ProgressRing.vue'
+import LiveShare from '../components/LiveShare.vue'
 import { useGameStore, playerTotal } from '../stores/game'
+import { useLiveStore } from '../stores/live'
 import { HOLE_VIDEOS } from '../lib/constants'
 import { colorFor } from '../lib/players'
 import { track } from '../lib/analytics'
 
 const router = useRouter()
-const game = useGameStore()
+const route = useRoute()
+// Same screen for the local game and for a shared live game (both stores have the same interface).
+const isLive = route.meta.live === true
+const game = isLive ? useLiveStore() : useGameStore()
+const showShare = ref(isLive && route.query.share === '1')
+const rankingPath = computed(() => (isLive ? `/live/${game.code}/ranking` : '/ranking'))
 
 const hole = computed(() => game.currentHole)
 const videoId = computed(() => HOLE_VIDEOS[hole.value - 1])
@@ -286,7 +313,7 @@ function score(p, h, n) {
 }
 
 function finish() {
-  if (game.isGameComplete) router.push('/ranking')
+  if (game.isGameComplete) router.push(rankingPath.value)
   else {
     const open = game.firstOpenHole
     goHole(open)
@@ -354,12 +381,23 @@ function dragEnd() {
 }
 
 onMounted(async () => {
+  if (route.query.share) router.replace({ query: {} })
   await nextTick()
   scrollToHole(game.currentHole, false)
   measure()
   window.addEventListener('resize', measure)
 })
+// When the host finishes the game, everybody lands on the podium.
+const stopFinishWatch = isLive
+  ? watch(
+      () => game.isFinished,
+      (done) => {
+        if (done) router.push(rankingPath.value)
+      },
+    )
+  : null
 onBeforeUnmount(() => {
+  stopFinishWatch?.()
   clearTimeout(advanceTimer)
   window.removeEventListener('resize', measure)
 })
@@ -379,6 +417,32 @@ onBeforeUnmount(() => {
 .top {
   padding: max(0.75rem, env(safe-area-inset-top, 0px)) 1rem 0.5rem;
 }
+
+/* live status */
+.livebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.conn { display: inline-flex; align-items: center; gap: 6px; }
+.conn i { width: 8px; height: 8px; border-radius: 9999px; background: #3ddc97; box-shadow: 0 0 8px #3ddc97; }
+.conn-live { color: #3ddc97; }
+.conn-syncing { color: #ffd23f; }
+.conn-syncing i { background: #ffd23f; box-shadow: 0 0 8px #ffd23f; }
+.conn-offline { color: #ff8b84; }
+.conn-offline i { background: #ff5a4f; box-shadow: 0 0 8px #ff5a4f; }
+.livenote {
+  margin: 0 1rem 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 1rem;
+  font-size: 0.8rem;
+  background: rgba(229, 50, 43, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(229, 50, 43, 0.4);
+}
+.livenote-sun { background: rgba(255, 210, 63, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 210, 63, 0.35); color: #ffd23f; }
 
 /* progress segments */
 .segs {

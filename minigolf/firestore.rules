@@ -1,0 +1,88 @@
+rules_version = '2';
+
+// Minigolf Bern-Waldau – Firestore rules (proposal, NOT deployed by the feature branch).
+// Requires Firebase Authentication. For shared live games "Anonymous" sign-in must be enabled.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // ---- existing data (unchanged paths): owner only -------------------------------------
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+    // playedGames/{uid}/{uid}/{doc}
+    match /playedGames/{uid}/{sub}/{docId} {
+      allow read, write: if signedIn() && request.auth.uid == uid && sub == uid;
+    }
+
+    // ---- shared live games ---------------------------------------------------------------
+    // liveGames/{code}: code = 8 random chars (~40 bits), only reachable by knowing it:
+    // `get` yes, `list` never. Anyone signed in (anonymous is enough) may join while the game is open.
+    match /liveGames/{code} {
+
+      function notExpired() {
+        return resource.data.expiresAt > request.time;
+      }
+      function isOpen() {
+        return notExpired() && resource.data.status == 'open';
+      }
+      function isHost() {
+        return signedIn() && resource.data.hostUid == request.auth.uid;
+      }
+      function isMember() {
+        return signedIn() && request.auth.uid in resource.data.members;
+      }
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      function onlyKnownFields() {
+        return request.resource.data.keys().hasOnly([
+          'hostUid', 'status', 'createdAt', 'expiresAt', 'finishedAt',
+          'players', 'nextPlayerId', 'scores', 'members', 'v'
+        ]);
+      }
+
+      allow get: if signedIn() && notExpired();
+      allow list: if false;
+
+      allow create: if signedIn()
+        && code.matches('[A-HJ-KM-NP-Z2-9]{8}')
+        && onlyKnownFields()
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(25, 'h')
+        && request.resource.data.players.size() >= 1
+        && request.resource.data.players.size() <= 8
+        && request.resource.data.scores.size() == 0
+        && request.resource.data.members.keys().hasOnly([request.auth.uid]);
+
+      allow update: if notExpired() && onlyKnownFields() && (
+        // host: players, status, kick members, scores (while open) – never the ownership/expiry fields
+        (isHost()
+          && !changed().hasAny(['hostUid', 'createdAt', 'expiresAt', 'v'])
+          && (isOpen() || changed().hasOnly(['status', 'finishedAt']))
+          && request.resource.data.status in ['open', 'finished']
+          && request.resource.data.players.size() <= 8
+          && request.resource.data.scores.values().hasOnly([1, 2, 3, 4, 5, 6, 7]))
+        // join: add exactly my own uid to members
+        || (signedIn() && isOpen()
+          && changed().hasOnly(['members'])
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.members[request.auth.uid] == true
+          && request.resource.data.members.size() <= 16)
+        // score: members change only score cells (1..7 strokes)
+        || (isMember() && isOpen()
+          && changed().hasOnly(['scores'])
+          && request.resource.data.scores.values().hasOnly([1, 2, 3, 4, 5, 6, 7]))
+      );
+
+      // the host can always delete (also after expiry, for client-side cleanup)
+      allow delete: if isHost();
+    }
+  }
+}

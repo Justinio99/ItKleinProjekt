@@ -42,9 +42,28 @@
       </button>
     </section>
 
+    <!-- Resume shared game -->
+    <section v-if="liveCode" class="glass p-4 mb-4 anim-rise ring-1 !ring-sun/30">
+      <div class="flex items-center gap-3">
+        <span class="grid h-12 w-12 place-items-center rounded-2xl bg-sun/15 text-sun"><AppIcon name="qr" :size="26" /></span>
+        <div class="min-w-0 flex-1">
+          <p class="font-display text-lg font-bold leading-tight">Gemeinsames Spiel</p>
+          <p class="text-sm text-white/55 tabular-nums">Code {{ formatCode(liveCode) }}</p>
+        </div>
+      </div>
+      <div class="mt-3 grid grid-cols-[1fr_auto] gap-2">
+        <router-link :to="`/live/${liveCode}`" class="btn btn-sun">Zurück ins Spiel <AppIcon name="right" :size="20" /></router-link>
+        <button type="button" class="btn btn-ghost !px-4" aria-label="Spiel auf diesem Gerät verlassen" @click="leaveLive"><AppIcon name="x" :size="18" /></button>
+      </div>
+    </section>
+
     <button type="button" class="btn btn-primary w-full !py-5 text-xl font-display" @click="newGame">
       <AppIcon name="plus" :size="24" /> Neues Spiel
     </button>
+
+    <router-link to="/join" class="btn btn-ghost w-full mt-3 !py-3.5">
+      <AppIcon name="qr" :size="20" /> Spiel beitreten (QR-Code / Code)
+    </router-link>
 
     <div class="mt-4 grid grid-cols-3 gap-2">
       <router-link to="/statistik" class="quick">
@@ -66,6 +85,9 @@ import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
 import ProgressRing from '../components/ProgressRing.vue'
 import { useGameStore } from '../stores/game'
+import { useLiveStore } from '../stores/live'
+import { formatCode } from '../lib/live'
+import { computed } from 'vue'
 import { track } from '../lib/analytics'
 import { useAuthStore } from '../stores/auth'
 import logo from '../assets/logo-mcbern.png'
@@ -73,6 +95,12 @@ import logo from '../assets/logo-mcbern.png'
 const router = useRouter()
 const game = useGameStore()
 const auth = useAuthStore()
+const live = useLiveStore()
+const liveCode = computed(() => live.code)
+
+function leaveLive() {
+  if (window.confirm('Gemeinsames Spiel auf diesem Gerät verlassen? Es läuft für die anderen weiter.')) live.leave()
+}
 
 function newGame() {
   if (game.hasGame) {

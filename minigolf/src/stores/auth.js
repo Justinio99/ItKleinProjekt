@@ -38,7 +38,8 @@ export const useAuthStore = defineStore('auth', {
         loadAuth()
           .then(({ auth, onAuthStateChanged }) => {
             onAuthStateChanged(auth, (user) => {
-              this.user = user ? { uid: user.uid, email: user.email } : null
+              // Anonymous users (shared live games) are not "logged in" for the rest of the app.
+              this.user = user && !user.isAnonymous ? { uid: user.uid, email: user.email } : null
               this.initialized = true
               resolve(user)
             })

@@ -2,6 +2,8 @@ import { trackPageView } from '../lib/analytics'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useGameStore } from '../stores/game'
+import { useLiveStore } from '../stores/live'
+import { normalizeCode } from '../lib/live'
 
 const routes = [
   { path: '/', name: 'start', component: () => import('../views/StartView.vue') },
@@ -28,6 +30,19 @@ const routes = [
     meta: { requiresAuth: true },
   },
   { path: '/chart', redirect: '/statistik' },
+  { path: '/join/:code?', name: 'join', component: () => import('../views/JoinView.vue') },
+  {
+    path: '/live/:code',
+    name: 'live-play',
+    component: () => import('../views/PlayView.vue'),
+    meta: { live: true },
+  },
+  {
+    path: '/live/:code/ranking',
+    name: 'live-ranking',
+    component: () => import('../views/RankingView.vue'),
+    meta: { live: true },
+  },
   { path: '/gameinfo', name: 'gameinfo', component: () => import('../views/RulesView.vue') },
   { path: '/datenschutz', name: 'datenschutz', component: () => import('../views/PrivacyView.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/' },
@@ -44,6 +59,22 @@ router.beforeEach(async (to) => {
     const authStore = useAuthStore()
     await authStore.ready()
     if (!authStore.isLoggedIn) return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  if (to.meta.live) {
+    const code = normalizeCode(to.params.code)
+    if (!code) return { name: 'join' }
+    const live = useLiveStore()
+    try {
+      await live.connect(code)
+    } catch {
+      return { name: 'join', params: { code } }
+    }
+    // Only people who joined (or the host) may score; others see the join screen first.
+    if (to.name === 'live-play') {
+      if (live.isFinished) return { name: 'live-ranking', params: { code } }
+      if (!live.isMember) return { name: 'join', params: { code } }
+    }
+    return true
   }
   if (to.meta.requiresGame) {
     const game = useGameStore()

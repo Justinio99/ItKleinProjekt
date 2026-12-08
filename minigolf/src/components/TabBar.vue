@@ -24,16 +24,28 @@ import { useRoute, useRouter } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import { useGameStore } from '../stores/game'
 import { useAuthStore } from '../stores/auth'
+import { useLiveStore } from '../stores/live'
 
 const route = useRoute()
 const router = useRouter()
 const game = useGameStore()
 const auth = useAuthStore()
+const live = useLiveStore()
 
 const tabs = computed(() => {
   const list = [
     { key: 'start', to: '/', icon: 'home', label: 'Start', active: ['start', 'setup'].includes(route.name) },
   ]
+  if (live.code) {
+    list.push({
+      key: 'live',
+      to: `/live/${live.code}`,
+      icon: 'qr',
+      label: 'Live',
+      active: ['live-play', 'live-ranking', 'join'].includes(route.name),
+      dot: !live.isFinished,
+    })
+  }
   if (game.hasGame) {
     list.push({
       key: 'play',
