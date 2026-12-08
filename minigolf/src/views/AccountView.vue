@@ -43,6 +43,17 @@
       <p v-if="verifyError" class="msg err mt-2">{{ verifyError }}</p>
     </section>
 
+    <!-- Handicap -->
+    <HandicapMiniCard class="mt-4" />
+
+    <!-- Klub-Rangliste (opt-in) -->
+    <div class="mt-4">
+      <ClubOptInCard />
+      <router-link :to="{ path: '/statistik', query: { tab: 'club' } }" class="mt-2 block text-center text-sm font-bold text-sun underline">
+        Zur Klub-Rangliste
+      </router-link>
+    </div>
+
     <!-- Name -->
     <section class="glass mt-4 p-4">
       <h2 class="sec-title">Name ändern</h2>
@@ -163,6 +174,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
+import HandicapMiniCard from '../components/HandicapMiniCard.vue'
+import ClubOptInCard from '../components/stats/ClubOptInCard.vue'
 import { useAuthStore } from '../stores/auth'
 import { useAccountStore } from '../stores/account'
 import { track } from '../lib/analytics'

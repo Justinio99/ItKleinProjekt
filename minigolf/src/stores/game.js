@@ -16,7 +16,7 @@ function load() {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const data = JSON.parse(raw)
-      if (data && Array.isArray(data.players)) return data
+      if (data && Array.isArray(data.players)) return { ...data, startedAt: validIso(data.startedAt) }
     }
     // Migrate a game saved by the old app, if there is one.
     const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null')
@@ -29,12 +29,17 @@ function load() {
           played: emptyPlayed().map((_, h) => Boolean(u.track?.[h]?.played)),
         })),
         currentHole: 1,
+        startedAt: null, // unknown for games migrated from the old app
       }
     }
   } catch {
     /* corrupt storage: start fresh */
   }
-  return { players: [], currentHole: 1 }
+  return { players: [], currentHole: 1, startedAt: null }
+}
+
+function validIso(v) {
+  return typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null
 }
 
 export function playerTotal(player, upToHole = HOLE_COUNT) {
@@ -82,24 +87,39 @@ export const useGameStore = defineStore('game', {
     },
   },
   actions: {
+    /** Sets or clears (null) a player's handicap for the Netto ranking. */
+    setHandicap(playerId, handicap) {
+      const p = this.players.find((x) => x.id === playerId)
+      if (!p) return
+      p.handicap = typeof handicap === 'number' && Number.isFinite(handicap) ? handicap : null
+      this.persist()
+    },
     persist() {
       try {
         localStorage.setItem(
           STORAGE_KEY,
-          JSON.stringify({ players: this.players, currentHole: this.currentHole }),
+          JSON.stringify({ players: this.players, currentHole: this.currentHole, startedAt: this.startedAt }),
         )
       } catch {
         /* storage unavailable (private mode) */
       }
     },
+    /** @param {(string|{name: string, handicap?: number|null})[]} names */
     startGame(names) {
-      this.players = names.map((name, i) => ({
-        id: i + 1,
-        name: (name || '').trim() || `Spieler ${i + 1}`,
-        hits: emptyHits(),
-        played: emptyPlayed(),
-      }))
+      this.players = names.map((entry, i) => {
+        const name = typeof entry === 'string' ? entry : entry?.name
+        const hcp = typeof entry === 'object' && entry ? entry.handicap : null
+        return {
+          id: i + 1,
+          name: (name || '').trim() || `Spieler ${i + 1}`,
+          // Optional handicap for the Netto ranking (manual entry in setup, or own computed handicap).
+          handicap: typeof hcp === 'number' && Number.isFinite(hcp) ? hcp : null,
+          hits: emptyHits(),
+          played: emptyPlayed(),
+        }
+      })
       this.currentHole = 1
+      this.startedAt = new Date().toISOString()
       try {
         localStorage.removeItem(LEGACY_KEY)
       } catch {
@@ -110,6 +130,7 @@ export const useGameStore = defineStore('game', {
     resetGame() {
       this.players = []
       this.currentHole = 1
+      this.startedAt = null
       try {
         localStorage.removeItem(STORAGE_KEY)
         localStorage.removeItem(LEGACY_KEY)

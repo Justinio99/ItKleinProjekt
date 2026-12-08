@@ -1,47 +1,14 @@
 <template>
   <div>
-    <!-- Opt-in -->
-    <section class="glass p-4">
-      <div class="flex items-start gap-3">
-        <div class="flex-1">
-          <h2 class="font-display text-lg font-bold">In Klub-Rangliste erscheinen</h2>
-          <p class="text-xs text-white/50 mt-0.5">
-            Freiwillig. Sichtbar sind nur dein Anzeigename und Kennzahlen (Runden, Ø, Bestes, Ø pro Bahn) –
-            nie deine einzelnen Runden.
-          </p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          class="switch"
-          :class="{ on: draftOptIn }"
-          :aria-checked="draftOptIn"
-          aria-label="In Klub-Rangliste erscheinen"
-          @click="draftOptIn = !draftOptIn"
-        ><i></i></button>
-      </div>
-      <label v-if="draftOptIn" class="block mt-3">
-        <span class="label">Anzeigename</span>
-        <input v-model="draftName" class="input" maxlength="30" placeholder="z. B. Justin S." autocomplete="nickname" />
-      </label>
-      <p v-if="error" class="mt-2 text-sm text-[#ff8b84] font-semibold">{{ error }}</p>
-      <p v-if="savedMsg" class="mt-2 text-sm text-mint font-semibold">{{ savedMsg }}</p>
-      <button
-        v-if="dirty"
-        type="button"
-        class="btn btn-sun w-full mt-3"
-        :disabled="busy || (draftOptIn && !draftName.trim())"
-        @click="save"
-      >{{ busy ? 'Wird gespeichert…' : 'Einstellung speichern' }}</button>
-    </section>
+    <ClubOptInCard />
 
     <!-- Leaderboard -->
     <section class="glass mt-4 p-4">
       <div class="flex items-center justify-between gap-2">
         <h2 class="font-display text-lg font-bold">Klub-Rangliste</h2>
-        <span class="text-xs text-white/45">{{ board.length }} Mitglieder</span>
+        <span v-if="!statsStore.clubLocked" class="text-xs text-white/45">{{ board.length }} Mitglieder</span>
       </div>
-      <div class="seg-wrap mt-3" role="tablist" aria-label="Sortierung">
+      <div v-if="!statsStore.clubLocked" class="seg-wrap mt-3" role="tablist" aria-label="Sortierung">
         <button
           v-for="o in sorts"
           :key="o.value"
@@ -54,6 +21,13 @@
         >{{ o.label }}</button>
       </div>
       <p v-if="statsStore.clubError" class="mt-4 text-sm text-[#ff8b84]">{{ statsStore.clubError }}</p>
+      <div v-else-if="statsStore.clubLocked" class="mt-4 rounded-2xl bg-white/5 px-4 py-6 text-center">
+        <AppIcon name="users" :size="34" class="mx-auto mb-2 text-sun/80" />
+        <p class="font-display text-lg font-bold">Klub-Rangliste wird bald freigeschaltet</p>
+        <p class="mt-1 text-sm text-white/55">
+          Wenn du oben schon mitmachst, ist deine Einstellung gespeichert – du erscheinst automatisch.
+        </p>
+      </div>
       <p v-else-if="!statsStore.clubLoaded" class="mt-6 text-center text-white/50">Lade Rangliste…</p>
       <p v-else-if="!board.length" class="mt-6 mb-2 text-center text-white/50">
         Noch niemand in der Rangliste. Sei die/der Erste!
@@ -100,45 +74,15 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import AppIcon from '../AppIcon.vue'
+import ClubOptInCard from './ClubOptInCard.vue'
 import { useStatsStore } from '../../stores/stats'
 import { HOLE_COUNT, MAX_HITS } from '../../lib/constants'
 
 const statsStore = useStatsStore()
 const uid = computed(() => statsStore.uid)
 const myStats = computed(() => statsStore.stats)
-
-const draftOptIn = ref(statsStore.profile.clubOptIn)
-const draftName = ref(statsStore.suggestedDisplayName)
-const busy = ref(false)
-const error = ref('')
-const savedMsg = ref('')
-watch(
-  () => statsStore.profile,
-  (p) => {
-    draftOptIn.value = p.clubOptIn
-    draftName.value = statsStore.suggestedDisplayName
-  },
-)
-const dirty = computed(
-  () =>
-    draftOptIn.value !== statsStore.profile.clubOptIn ||
-    (draftOptIn.value && draftName.value.trim() !== (statsStore.profile.clubDisplayName || '')),
-)
-
-async function save() {
-  busy.value = true
-  error.value = ''
-  savedMsg.value = ''
-  try {
-    await statsStore.setClubOptIn(draftOptIn.value, draftName.value)
-    savedMsg.value = draftOptIn.value ? 'Du erscheinst jetzt in der Klub-Rangliste.' : 'Du bist nicht mehr in der Rangliste.'
-  } catch {
-    error.value = 'Speichern fehlgeschlagen. Bitte später erneut versuchen.'
-  } finally {
-    busy.value = false
-  }
-}
 
 onMounted(() => statsStore.loadClub())
 
@@ -197,13 +141,6 @@ const diffClass = (me, club) => {
 
 <style scoped>
 @reference "../../style.css";
-.label { @apply block text-xs font-bold uppercase tracking-wider text-white/50 mb-1.5; }
-.switch {
-  @apply relative h-8 w-14 shrink-0 rounded-full bg-white/15 ring-1 ring-white/15 transition;
-}
-.switch i { @apply absolute top-1 left-1 h-6 w-6 rounded-full bg-white shadow transition-transform; }
-.switch.on { @apply bg-mint; }
-.switch.on i { transform: translateX(24px); }
 .seg-wrap { @apply flex gap-1 rounded-2xl bg-white/[0.07] ring-1 ring-white/10 p-1; }
 .seg-btn { @apply flex-1 rounded-xl px-2 py-2 text-[13px] font-bold text-white/55 transition; }
 .seg-btn.on { @apply bg-sun text-ink shadow-md shadow-sun/20; }

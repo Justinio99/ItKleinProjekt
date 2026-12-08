@@ -27,8 +27,8 @@
           <PlayerAvatar :id="slot.entry.id" :name="slot.entry.name" :size="slot.place === 1 ? 'lg' : 'md'" class="av" />
           <p class="name" :title="slot.entry.name">{{ slot.entry.name }}</p>
           <p class="score">
-            <span class="score-num">{{ displayed[slot.entry.id] ?? 0 }}</span>
-            <span class="score-unit">{{ slot.entry.result === 1 ? 'Schlag' : 'Schläge' }}</span>
+            <span class="score-num">{{ formatDisplayed(displayed[slot.entry.id]) }}</span>
+            <span class="score-unit">{{ unit || (slot.entry.result === 1 ? 'Schlag' : 'Schläge') }}</span>
           </p>
         </div>
 
@@ -53,7 +53,14 @@ const props = defineProps({
   ranking: { type: Array, required: true },
   /** Increment to replay the animation. */
   replayKey: { type: Number, default: 0 },
+  /** Label under the score (e.g. "Netto"), defaults to "Schläge". */
+  unit: { type: String, default: '' },
 })
+
+function formatDisplayed(v) {
+  if (v == null) return 0
+  return Number.isInteger(v) ? v : v.toFixed(1)
+}
 const emit = defineEmits(['finished'])
 
 const reduced =
@@ -100,7 +107,7 @@ function countUp(entry, duration = 700) {
   const tick = (now) => {
     const t = Math.min(1, (now - start) / duration)
     const eased = 1 - Math.pow(1 - t, 3)
-    displayed[entry.id] = Math.round(target * eased)
+    displayed[entry.id] = t < 1 ? Math.round(target * eased) : target
     if (t < 1) rafs.push(requestAnimationFrame(tick))
   }
   rafs.push(requestAnimationFrame(tick))
@@ -150,6 +157,11 @@ function run() {
 
 onMounted(run)
 watch(() => props.replayKey, run)
+// Keep the shown scores in sync if the ranking changes without a replay (Brutto / Netto toggle).
+watch(
+  () => props.ranking.map((e) => `${e.id}:${e.result}`).join('|'),
+  () => props.ranking.forEach((e) => (displayed[e.id] = e.result)),
+)
 onBeforeUnmount(clearAll)
 </script>
 

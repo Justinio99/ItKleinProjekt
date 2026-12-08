@@ -10,9 +10,12 @@
         type="button"
         class="icon-btn"
         aria-label="Neu laden"
-        @click="statsStore.load(true)"
+        @click="reloadAll"
       ><AppIcon name="replay" :size="18" /></button>
     </header>
+
+    <!-- Handicap (all saved rounds, independent of the selected period) -->
+    <HandicapCard class="mt-5" />
 
     <nav class="tabs mt-5" role="tablist" aria-label="Statistik-Bereiche">
       <button
@@ -62,6 +65,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
+import HandicapCard from '../components/HandicapCard.vue'
+import { useHandicap } from '../composables/useHandicap'
 import StatsOverview from '../components/stats/StatsOverview.vue'
 import HoleStats from '../components/stats/HoleStats.vue'
 import BadgeGrid from '../components/stats/BadgeGrid.vue'
@@ -72,6 +77,7 @@ import { track } from '../lib/analytics'
 const route = useRoute()
 const router = useRouter()
 const statsStore = useStatsStore()
+const { reload: reloadHandicap } = useHandicap()
 
 const tabs = [
   { value: 'overview', label: 'Übersicht', icon: 'chart' },
@@ -89,6 +95,11 @@ const highlight = ref(
 function selectTab(value) {
   router.replace({ query: value === 'overview' ? {} : { tab: value } })
   track('stats_tab', { tab: value })
+}
+
+function reloadAll() {
+  statsStore.load(true)
+  reloadHandicap()
 }
 
 onMounted(() => {

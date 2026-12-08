@@ -4,6 +4,11 @@ import { normalizeGame, computeStats, toPublicStats } from '../lib/stats'
 import { badgeStates, diffAfterSave } from '../lib/badges'
 import { track } from '../lib/analytics'
 
+export function isPermissionDenied(err) {
+  const code = String(err?.code || '')
+  return code.includes('permission-denied') || /missing or insufficient permissions/i.test(err?.message || '')
+}
+
 const fs = () =>
   Promise.all([import('../lib/firebaseDb'), import('firebase/firestore')]).then(([{ db }, f]) => ({
     db,
@@ -28,6 +33,8 @@ export const useStatsStore = defineStore('stats', {
     club: [], // publicStats docs: { uid, displayName, rounds, avg, best, holeAvg, aces, updatedAt }
     clubLoaded: false,
     clubError: '',
+    clubLocked: false, // publicStats not readable yet (rules for it not deployed)
+    clubPending: false, // preference saved, but publicStats write was denied
     lastSave: null, // result of diffAfterSave() for the unlock overlay
   }),
   getters: {
@@ -128,8 +135,18 @@ export const useStatsStore = defineStore('stats', {
           { merge: true },
         )
         this.profile = { ...this.profile, clubOptIn: Boolean(enabled), clubDisplayName: name }
-        if (enabled) await this.syncPublic()
-        else await deleteDoc(doc(db, 'publicStats', uid))
+        // The preference lives in users/{uid} (owner-only, always allowed). The public
+        // aggregate may be blocked until the publicStats rules ship -> remember as pending.
+        try {
+          if (enabled) await this.syncPublic()
+          else await deleteDoc(doc(db, 'publicStats', uid))
+          this.clubPending = false
+          if (enabled) this.clubLocked = false
+        } catch (err) {
+          if (!isPermissionDenied(err)) throw err
+          this.clubPending = Boolean(enabled)
+          this.clubLocked = true
+        }
         track('club_optin', { enabled: Boolean(enabled) })
         if (this.clubLoaded) await this.loadClub(true)
       } catch (err) {
@@ -156,9 +173,20 @@ export const useStatsStore = defineStore('stats', {
           .map((d) => ({ uid: d.id, ...d.data() }))
           .filter((x) => x.displayName && Number(x.rounds) > 0)
         this.clubLoaded = true
+        this.clubLocked = false
+        // Member opted in but their public doc is missing (e.g. opted in before the rules
+        // shipped): publish it now.
+        if (this.profile.clubOptIn && !this.club.some((x) => x.uid === this.uid)) {
+          await this.syncPublic().catch(() => {})
+        }
       } catch (err) {
-        if (!(await useAuthStore().handleSessionError(err)))
+        if (await useAuthStore().handleSessionError(err)) return
+        if (isPermissionDenied(err)) {
+          this.clubLocked = true
+          this.club = []
+        } else {
           this.clubError = 'Klub-Rangliste konnte nicht geladen werden.'
+        }
       }
     },
   },
