@@ -137,13 +137,14 @@ service cloud.firestore {
           && (!('exitAt' in p) || hlPoint(p.exitAt));
       }
       function hlLine(l) {
-        return l is map && l.keys().hasOnly(['tee', 'banks', 'hole', 'example', 'portal', 'banksAfter'])
+        return l is map && l.keys().hasOnly(['tee', 'banks', 'hole', 'example', 'portal', 'banksAfter', 'speed'])
           && l.keys().hasAll(['tee', 'banks'])
           && hlPoint(l.tee) && hlPoints(l.banks)
           && (!('hole' in l) || hlPoint(l.hole))
           && (!('example' in l) || l.example is bool)
           && (!('portal' in l) || hlPortal(l.portal))
-          && (!('banksAfter' in l) || hlPoints(l.banksAfter));
+          && (!('banksAfter' in l) || hlPoints(l.banksAfter))
+          && (!('speed' in l) || (l.speed is int && l.speed >= 1 && l.speed <= 10));
       }
       allow get, list: if true;
       allow create, update: if isAdmin()

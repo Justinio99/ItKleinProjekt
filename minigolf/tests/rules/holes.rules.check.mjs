@@ -103,6 +103,13 @@ await t('holeLines: 7 banks rejected', setDoc(doc(adm, 'holeLines/3'), HL(3, {},
 await t('holeLines: bad point rejected', setDoc(doc(adm, 'holeLines/3'), HL(3, {}, { tee: { x: 'a', y: 1 } })), false)
 await t('holeLines: huge coordinate rejected', setDoc(doc(adm, 'holeLines/3'), HL(3, {}, { banks: [{ x: 1e6, y: 1 }] })), false)
 await t('holeLines: bad portal rejected', setDoc(doc(adm, 'holeLines/3'), HL(3, {}, { portal: { id: 't3', exit: 'x' } })), false)
+await t('holeLines: admin saves line.speed 1', setDoc(doc(adm, 'holeLines/5'), HL(5, {}, { speed: 1 })))
+await t('holeLines: admin saves line.speed 10', setDoc(doc(adm, 'holeLines/6'), HL(6, {}, { speed: 10 })))
+await t('holeLines: speed 0 rejected', setDoc(doc(adm, 'holeLines/7'), HL(7, {}, { speed: 0 })), false)
+await t('holeLines: speed 11 rejected', setDoc(doc(adm, 'holeLines/8'), HL(8, {}, { speed: 11 })), false)
+await t('holeLines: speed 5.5 rejected', setDoc(doc(adm, 'holeLines/9'), HL(9, {}, { speed: 5.5 })), false)
+await t('holeLines: speed string rejected', setDoc(doc(adm, 'holeLines/10'), HL(10, {}, { speed: '5' })), false)
+await t('holeLines: member cannot save speed', setDoc(doc(mem, 'holeLines/11'), HL(11, { updatedBy: 'mem' }, { speed: 5 })), false)
 await t('holeLines: member cannot delete', deleteDoc(doc(mem, 'holeLines/3')), false)
 await t('holeLines: admin deletes (reset to default)', deleteDoc(doc(adm, 'holeLines/3')))
 
