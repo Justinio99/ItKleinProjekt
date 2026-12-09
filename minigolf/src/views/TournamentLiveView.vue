@@ -166,7 +166,6 @@ import { buildLiveBoard, formatGap, nextScroll, rankMoves } from '../lib/liveBoa
 import { liveBoardUrl, qrDataUrl } from '../lib/liveLink'
 import { useScreenMode } from '../composables/useScreenMode'
 import { useAuthStore } from '../stores/auth'
-import { track } from '../lib/analytics'
 import { trackFeature } from '../stores/badges'
 
 const route = useRoute()
@@ -233,7 +232,6 @@ watch(
 
 // ---- big-screen mode ---------------------------------------------------------------------
 async function startTv() {
-  track('live_board_tv')
   await enterTv()
   router.replace({ query: { ...route.query, tv: '1' } })
 }
@@ -280,7 +278,6 @@ const unsubs = []
 let clockTimer = null
 onMounted(async () => {
   clockTimer = setInterval(() => (now.value = Date.now()), 10000)
-  track('live_board_view')
   trackFeature('live_view')
   await auth.ready()
   const fail = (e) => {
@@ -438,7 +435,6 @@ onBeforeUnmount(() => {
 <style>
 /* Bildschirm-Modus: nothing but the leaderboard (tab bar, banners) */
 html.tv-mode .tabbar,
-html.tv-mode .consent-wrap,
 html.tv-mode .verify,
 html.tv-mode .tm-banner { display: none !important; }
 html.tv-mode, html.tv-mode body { overflow: hidden; }

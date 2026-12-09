@@ -46,6 +46,7 @@ const ACTIONS = {
   // Member management (list, edit, lock, CSV). Admin only: users/{uid} contains personal data and
   // the rules only let admins list it, so Turnierleiter get no access (not even read-only).
   'members.manage': 'admin',
+  'usage.view': 'admin', // anonymous usage statistics (usageStats), /admin/statistik
 }
 
 /** Friendly German sentence part for "Melde dich an, um …". */
@@ -60,6 +61,7 @@ export const ACTION_PROMPTS = {
   'roles.manage': 'Rollen zu verwalten',
   'holes.edit': 'Bahn-Infos zu bearbeiten',
   'members.manage': 'Mitglieder zu verwalten',
+  'usage.view': 'die Nutzungsstatistik zu sehen',
   account: 'dein Konto zu verwalten',
 }
 

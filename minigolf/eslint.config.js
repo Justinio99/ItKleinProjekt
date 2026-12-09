@@ -21,4 +21,5 @@ export default [
       'vue/html-closing-bracket-newline': 'off',
     },
   },
+  { files: ['tools/**/*.mjs'], languageOptions: { globals: { ...globals.node } } },
 ]

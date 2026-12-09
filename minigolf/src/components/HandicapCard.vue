@@ -78,7 +78,6 @@ import AppIcon from './AppIcon.vue'
 import HandicapInfoSheet from './HandicapInfoSheet.vue'
 import { useHandicap } from '../composables/useHandicap'
 import { formatHandicap } from '../lib/handicap'
-import { track } from '../lib/analytics'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip)
 
@@ -87,7 +86,6 @@ const infoOpen = ref(false)
 
 function openInfo() {
   infoOpen.value = true
-  track('handicap_info_open')
 }
 
 function formatAvg(v) {

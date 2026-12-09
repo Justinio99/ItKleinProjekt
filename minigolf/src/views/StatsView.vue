@@ -79,7 +79,6 @@ import HoleStats from '../components/stats/HoleStats.vue'
 import BadgeGrid from '../components/stats/BadgeGrid.vue'
 import ClubPanel from '../components/stats/ClubPanel.vue'
 import { useStatsStore } from '../stores/stats'
-import { track } from '../lib/analytics'
 import OfflineNote from '../components/OfflineNote.vue'
 import { online } from '../lib/pwa'
 
@@ -103,7 +102,6 @@ const highlight = ref(
 
 function selectTab(value) {
   router.replace({ query: value === 'overview' ? {} : { tab: value } })
-  track('stats_tab', { tab: value })
 }
 
 function reloadAll() {
@@ -112,7 +110,6 @@ function reloadAll() {
 }
 
 onMounted(() => {
-  track('stats_tab', { tab: tab.value })
   statsStore.load()
 })
 // Back online: replace the cached list with the server state.

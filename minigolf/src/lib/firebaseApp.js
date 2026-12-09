@@ -2,17 +2,8 @@
 // The app is initialised here; Auth and Firestore live in separate modules so they
 // are loaded lazily (dynamic import) and kept out of the main bundle.
 import { initializeApp } from 'firebase/app'
+import { firebaseConfig } from './firebaseConfig'
 
-export const firebaseConfig = {
-  apiKey: 'AIzaSyAFp5CCNfNwObPjYf3FdbtBwUoGl245OJg',
-  authDomain: 'minigolf-club-bern.firebaseapp.com',
-  databaseURL: 'https://minigolf-club-bern.firebaseio.com',
-  projectId: 'minigolf-club-bern',
-  storageBucket: 'minigolf-club-bern-holes',
-  messagingSenderId: '39177503999',
-  // Web app "Minigolf Bern-Waldau" (Firebase console); measurementId = Google Analytics 4
-  appId: '1:39177503999:web:555f7d6892e07492a3f8ca',
-  measurementId: 'G-G5ZG05X5S1',
-}
+export { firebaseConfig }
 
 export const firebaseApp = initializeApp(firebaseConfig)

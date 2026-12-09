@@ -92,7 +92,7 @@ describe('onboarding store', () => {
     const o = useOnboardingStore()
     o.openAuto()
     expect(o.open).toBe(true)
-    o.close('skip', 2)
+    o.close('skip')
     expect(o.open).toBe(false)
     expect(readSeen()).toBe(true)
   })

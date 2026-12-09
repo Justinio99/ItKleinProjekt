@@ -63,6 +63,11 @@
       <span class="flex-1"><span class="block font-display font-bold">Rollen verwalten</span><span class="block text-xs text-white/55">Admins und Turnierleiter festlegen</span></span>
       <AppIcon name="right" :size="20" class="text-white/35" />
     </router-link>
+    <router-link v-if="isAdmin" to="/admin/statistik" class="glass mt-4 p-4 flex items-center gap-3">
+      <span class="grid h-11 w-11 place-items-center rounded-2xl bg-sun/15 text-sun ring-1 ring-sun/25"><AppIcon name="chart" :size="20" /></span>
+      <span class="flex-1"><span class="block font-display font-bold">Nutzungsstatistik</span><span class="block text-xs text-white/55">Sessions, Features, Dauer – anonym</span></span>
+      <AppIcon name="right" :size="20" class="text-white/35" />
+    </router-link>
     <router-link v-if="can('tournament.manage')" to="/turniere/neu" class="glass mt-4 p-4 flex items-center gap-3">
       <span class="grid h-11 w-11 place-items-center rounded-2xl bg-mint/15 text-mint ring-1 ring-mint/25"><AppIcon name="trophy" :size="20" /></span>
       <span class="flex-1"><span class="block font-display font-bold">Neues Turnier</span><span class="block text-xs text-white/55">Turnier erstellen</span></span>
@@ -212,7 +217,6 @@ import { useAuthStore } from '../stores/auth'
 import { useAccountStore } from '../stores/account'
 import { useBadgesStore } from '../stores/badges'
 import { useRole } from '../composables/useRole'
-import { track } from '../lib/analytics'
 import { LAST_ADMIN_MESSAGE, checkLastAdmin } from '../lib/lastAdmin'
 import { useOnboardingStore } from '../stores/onboarding'
 
@@ -365,7 +369,6 @@ async function saveName() {
     auth.setUserSnapshot(u)
     await loadProfile()
     nameMsg.value = { ok: true, text: 'Name gespeichert.' }
-    track('account_update', { field: 'name' })
   } catch (err) {
     nameMsg.value = { ok: false, text: errText(err) }
   } finally {
@@ -391,7 +394,6 @@ async function saveEmail() {
       text: 'Bestätigungslink gesendet. Öffne ihn, um die neue E-Mail-Adresse zu bestätigen.',
     }
     emailPassword.value = ''
-    track('account_update', { field: 'email' })
   } catch (err) {
     emailMsg.value = { ok: false, text: errText(err) }
   } finally {
@@ -414,7 +416,6 @@ async function savePassword() {
     await account.changePassword(pwCurrent.value, pwNew.value)
     pwCurrent.value = pwNew.value = pwRepeat.value = ''
     pwMsg.value = { ok: true, text: 'Passwort geändert.' }
-    track('account_update', { field: 'password' })
   } catch (err) {
     pwMsg.value = { ok: false, text: errText(err) }
   } finally {
@@ -445,7 +446,6 @@ async function confirmDelete() {
   deleteMsg.value = ''
   try {
     await account.deleteAccount(deletePassword.value)
-    track('account_delete')
     deleteOpen.value = false
     router.push('/')
   } catch (err) {

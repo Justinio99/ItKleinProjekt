@@ -97,7 +97,7 @@
                 v-if="s.link"
                 :to="s.link.to"
                 class="ob-try mt-4"
-                @click="tryFeature(s)"
+                @click="tryFeature()"
               >
                 {{ s.link.label }} <AppIcon name="right" :size="16" />
               </router-link>
@@ -164,7 +164,7 @@ import logo from '../assets/logo-mcbern.png'
 import { useOnboardingStore } from '../stores/onboarding'
 import { clampIndex, swipeDirection } from '../lib/onboarding'
 import { installMode, isStandalone, promptInstall } from '../lib/pwa'
-import { track } from '../lib/analytics'
+import { usageOnboarding } from '../lib/usage'
 
 const onboarding = useOnboardingStore()
 
@@ -267,17 +267,16 @@ function go(i) {
 }
 
 function finish(reason) {
-  onboarding.close(reason, index.value + 1)
+  onboarding.close(reason)
 }
 
-function tryFeature(s) {
-  track('onboarding_try', { slide: s.key })
+function tryFeature() {
+  usageOnboarding('try')
   finish('complete')
 }
 
 async function install() {
-  const outcome = await promptInstall()
-  track('pwa_install_prompt', { outcome, source: 'onboarding' })
+  await promptInstall()
 }
 
 // ---- swipe ------------------------------------------------------------------------------------
@@ -433,7 +432,7 @@ onBeforeUnmount(() => {
 .ob-overlay {
   position: fixed;
   inset: 0;
-  z-index: 100; /* above tab bar (40), consent banner (60), sheets (61–80); below dialogs (1200) */
+  z-index: 100; /* above tab bar (40), sheets (61–80); below dialogs (1200) */
   display: flex;
   flex-direction: column;
   outline: none;

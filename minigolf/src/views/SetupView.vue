@@ -153,7 +153,6 @@ import PlayerAvatar from '../components/PlayerAvatar.vue'
 import { useGameStore } from '../stores/game'
 import { useLiveStore } from '../stores/live'
 import { friendlyError } from '../lib/live'
-import { track } from '../lib/analytics'
 import { trackFeature } from '../stores/badges'
 import { loadRecentNames, rememberNames } from '../lib/players'
 import HandicapInfoSheet from '../components/HandicapInfoSheet.vue'
@@ -231,7 +230,6 @@ function startGame() {
   }))
   rememberNames(names.map((n) => n.name))
   game.startGame(names)
-  track('game_start', { player_count: names.length })
   router.push('/Traks')
 }
 
@@ -244,7 +242,6 @@ async function startLive() {
   try {
     rememberNames(names)
     const code = await live.create(names)
-    track('live_game_create', { player_count: names.length })
     trackFeature('qr_host')
     router.push({ path: `/live/${code}`, query: { share: '1' } })
   } catch (err) {

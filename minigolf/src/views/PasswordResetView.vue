@@ -64,7 +64,6 @@ import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import { useAuthStore } from '../stores/auth'
-import { track } from '../lib/analytics'
 import logo from '../assets/logo-mcbern.png'
 
 const route = useRoute()
@@ -99,8 +98,6 @@ async function submit() {
   try {
     await auth.sendPasswordReset(email.value)
     sent.value = true
-    // No e-mail address or other PII is sent to analytics.
-    track('password_reset_request')
   } catch (err) {
     error.value = RESET_ERRORS[err?.code] || 'Der Link konnte nicht gesendet werden. Bitte versuche es später erneut.'
   } finally {

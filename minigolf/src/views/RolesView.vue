@@ -62,7 +62,6 @@ import PlayerAvatar from '../components/PlayerAvatar.vue'
 import { ROLE_LABELS, assignRole, listMembersWithRoles, removeRole } from '../lib/roles'
 import { useAuthStore } from '../stores/auth'
 import { useRole } from '../composables/useRole'
-import { track } from '../lib/analytics'
 import { confirmDialog } from '../lib/dialog'
 
 const auth = useAuthStore()
@@ -125,7 +124,6 @@ async function change(m, role) {
     m.role = role === 'mitglied' ? null : role
     msgOk.value = true
     msg.value = `${m.name} ist jetzt ${ROLE_LABELS[role]}.`
-    track('role_change', { role })
   } catch (e) {
     msgOk.value = false
     msg.value = 'Fehlgeschlagen: ' + (e?.message || 'unbekannter Fehler')

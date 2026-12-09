@@ -41,7 +41,7 @@ import { online, pendingSync, needRefresh, offlineReady, applyUpdate, dismissUpd
 
 <style scoped>
 /* Slim strips at the top (in the page flow, like the e-mail banner): they never cover the
-   tab bar, the consent banner or the tournament banner at the bottom. */
+   tab bar or the tournament banner at the bottom. */
 .pwa-status {
   display: flex;
   flex-direction: column;

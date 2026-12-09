@@ -208,8 +208,8 @@
         </div>
       </div>
       <div class="mt-3 grid grid-cols-2 gap-2">
-        <router-link :to="{ path: '/login', query: { redirect: '/ranking' } }" class="btn btn-sun" @click="track('guest_save_prompt', { action: 'login' })">Einloggen</router-link>
-        <router-link :to="{ path: '/signup', query: { redirect: '/ranking' } }" class="btn btn-ghost" @click="track('guest_save_prompt', { action: 'signup' })">Registrieren</router-link>
+        <router-link :to="{ path: '/login', query: { redirect: '/ranking' } }" class="btn btn-sun">Einloggen</router-link>
+        <router-link :to="{ path: '/signup', query: { redirect: '/ranking' } }" class="btn btn-ghost">Registrieren</router-link>
       </div>
     </section>
 
@@ -252,7 +252,6 @@ import { useAuthStore } from '../stores/auth'
 import { useStatsStore } from '../stores/stats'
 import BadgeUnlock from '../components/stats/BadgeUnlock.vue'
 import { colorFor } from '../lib/players'
-import { track } from '../lib/analytics'
 import { trackFeature } from '../stores/badges'
 import { pendingSync } from '../lib/pwa'
 import { confirmDialog } from '../lib/dialog'
@@ -298,13 +297,11 @@ function toggleOwn(playerId) {
     if (x.handicap === ownValue.value) game.setHandicap(x.id, null)
   })
   game.setHandicap(playerId, ownValue.value)
-  track('handicap_assigned')
 }
 
 function setMode(m) {
   if (mode.value === m) return
   mode.value = m
-  track('ranking_mode', { mode: m })
 }
 const replayKey = ref(0)
 const askForPlayer = ref(false)
@@ -319,11 +316,9 @@ const shareOpen = ref(false)
 
 function replay() {
   replayKey.value++
-  track('podium_replay')
 }
 
 onMounted(() => {
-  track('podium_view', { player_count: game.playerCount, game_complete: game.isGameComplete })
   // A finished round with at least two players = "zusammen gespielt".
   if (game.playerCount >= 2 && (game.isGameComplete || (isLive && game.isFinished))) trackFeature('group_game')
 })
@@ -350,7 +345,6 @@ async function saveToDatabase() {
     showUnlock.value = true
     own.reload() // include the newly saved round in the handicap
     if (isLive) game.markSaved()
-    track('save_result', { player_count: game.playerCount })
   } catch (err) {
     saveError.value = auth.sessionExpired
       ? 'Deine Sitzung ist abgelaufen. Bitte erneut einloggen.'
@@ -362,7 +356,6 @@ async function saveToDatabase() {
 
 function finishLive() {
   game.finish()
-  track('live_game_finish', { player_count: game.playerCount, device_count: game.memberCount })
 }
 
 async function closeGame() {

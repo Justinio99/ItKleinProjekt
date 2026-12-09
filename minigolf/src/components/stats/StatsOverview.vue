@@ -84,12 +84,11 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { Line, Bar } from 'vue-chartjs'
 import AppIcon from '../AppIcon.vue'
 import { tooltip, tick, gridLine } from './chartSetup'
 import { computeStats } from '../../lib/stats'
-import { track } from '../../lib/analytics'
 
 const props = defineProps({ games: { type: Array, required: true } })
 
@@ -101,7 +100,6 @@ const intervals = [
 ]
 const interval = ref('all')
 const showAll = ref(false)
-watch(interval, (v) => track('stats_view', { range: v }))
 
 const rangeStart = computed(() => {
   const d = new Date()

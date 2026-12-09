@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { useAuthStore } from './auth'
 import { useStatsStore } from './stats'
-import { track } from '../lib/analytics'
 import { legacyBaseline, pendingAnnouncements } from '../lib/badges'
+import { usageFeature } from '../lib/usage'
 import {
   isFeatureKey,
   mergeUses,
@@ -128,14 +128,12 @@ export const useBadgesStore = defineStore('badges', {
         if (this.uid) this.setUser(null)
         this.uses = { ...this.uses, [key]: Date.now() }
         writeGuestUses(this.uses)
-        track('feature_first_use', { feature: key })
         return
       }
       await this.ensureHydrated()
       if (this.uses[key] != null) return
       const at = Date.now()
       this.uses = { ...this.uses, [key]: at }
-      track('feature_first_use', { feature: key })
       await this._writeUses(uid, { [key]: at })
       await this.evaluate()
     },
@@ -184,7 +182,6 @@ export const useBadgesStore = defineStore('badges', {
       for (const b of list) next[b.id] = Math.max(next[b.id] || 0, b.level)
       this.announced = next
       this.queue = this.queue.filter((q) => (next[q.id] || 0) < q.level)
-      list.forEach((b) => track('badge_unlocked', { badge_id: b.id, level: b.level }))
       this._writeMeta()
     },
 
@@ -208,6 +205,7 @@ export const useBadgesStore = defineStore('badges', {
 
 /** The app-wide helper: `trackFeature('share_image')` – safe to call anywhere, never throws. */
 export function trackFeature(key) {
+  usageFeature(key) // anonymous counter, once per session (lib/usage.js)
   try {
     return useBadgesStore().trackFeature(key).catch(() => {})
   } catch {

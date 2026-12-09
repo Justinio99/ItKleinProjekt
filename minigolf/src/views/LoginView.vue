@@ -73,7 +73,6 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore, authErrorMessage } from '../stores/auth'
 import logo from '../assets/logo-mcbern.png'
-import { track } from '../lib/analytics'
 
 const route = useRoute()
 const router = useRouter()
@@ -91,7 +90,6 @@ async function login() {
   try {
     await auth.login(email.value, password.value)
     success.value = true
-    track('login', { method: 'password' })
     setTimeout(() => router.push(redirectTarget()), 600)
   } catch (err) {
     error.value = authErrorMessage(err)
@@ -111,7 +109,6 @@ async function loginWith(name) {
   try {
     await auth.loginWithProvider(name)
     if (auth.isLoggedIn) {
-      track('login', { method: name })
       router.push(redirectTarget())
     }
   } catch (err) {

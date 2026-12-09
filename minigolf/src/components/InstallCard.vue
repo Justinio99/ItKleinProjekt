@@ -34,7 +34,6 @@
 import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { installMode, promptInstall } from '../lib/pwa'
-import { track } from '../lib/analytics'
 
 const props = defineProps({
   /** 'start' = dismissible hint on the start page, 'account' = permanent entry in "Mein Konto" */
@@ -62,8 +61,7 @@ function dismiss() {
 }
 
 async function install() {
-  const outcome = await promptInstall()
-  track('pwa_install_prompt', { outcome })
+  await promptInstall()
 }
 </script>
 

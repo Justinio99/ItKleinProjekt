@@ -66,7 +66,6 @@
       <router-link
         :to="auth.isLoggedIn ? '/statistik' : { path: '/login', query: { redirect: '/statistik' } }"
         class="btn btn-sun w-full mt-3 !py-3"
-        @click="track('stats_notice_click', { logged_in: auth.isLoggedIn })"
       >
         {{ auth.isLoggedIn ? 'Statistik ansehen' : 'Einloggen' }}
         <AppIcon name="right" :size="18" />
@@ -147,7 +146,6 @@ import ProgressRing from '../components/ProgressRing.vue'
 import { useGameStore } from '../stores/game'
 import { useLiveStore } from '../stores/live'
 import { formatCode } from '../lib/live'
-import { track } from '../lib/analytics'
 import { useAuthStore } from '../stores/auth'
 import logo from '../assets/logo-mcbern.png'
 import { confirmDialog } from '../lib/dialog'
@@ -187,7 +185,6 @@ function dismissNotice() {
   } catch {
     /* ignore */
   }
-  track('stats_notice_dismiss')
 }
 
 async function newGame() {
@@ -204,7 +201,6 @@ async function newGame() {
 }
 
 function resume() {
-  track('resume_game', { player_count: game.playerCount, holes_played: game.playedHolesCount })
   if (game.isGameComplete) {
     router.push('/ranking')
   } else {

@@ -92,7 +92,7 @@ Statistik › Bahnen), Info-Button (i) bei jeder Bahn im Spiel, Admin-Seite `/ad
 ## PWA & Offline (feature/pwa)
 
 - **Installierbar:** Manifest + Icons (`public/icon-*.png`, `apple-touch-icon.png`), erzeugt durch `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'prompt'`). Installieren: Start-Seite / Mein Konto («App installieren», Android/Desktop) bzw. iOS: Teilen → Zum Home-Bildschirm.
-- **Service Worker:** precacht App-Shell + alle Route-Chunks (ohne nicht-lateinische Schriften), SPA-Fallback auf `index.html` (ausser `/__/…`, `/api/…`, Dateien). Firestore/Auth/Analytics-Aufrufe sind cross-origin und werden vom SW **nie** angefasst; Google Analytics lädt weiterhin nur nach Einwilligung.
+- **Service Worker:** precacht App-Shell + alle Route-Chunks (ohne nicht-lateinische Schriften), SPA-Fallback auf `index.html` (ausser `/__/…`, `/api/…`, Dateien). Firestore/Auth-Aufrufe sind cross-origin und werden vom SW **nie** angefasst.
 - **Updates:** nie automatisch. Ein Hinweis «Neue Version verfügbar – Aktualisieren» erscheint oben (`PwaStatus.vue`), erst der Tipp wendet die neue Version an. Das laufende Spiel liegt in `localStorage` und bleibt erhalten.
 - **Offline:** Solo-Spiel zählen/beenden geht ohne Netz. «Resultat speichern» schreibt in den persistenten Firestore-Cache (`persistentLocalCache`) und synchronisiert automatisch (`stores/stats.js` → `saveGame`, wartet offline nicht auf den Server). Live/QR-Spiele, Turniere, Klub-Rangliste, Login und Konto-Aktionen brauchen Netz und zeigen einen Hinweis (`OfflineNote.vue`, `lib/offline.js`).
 - **Hosting-Header (`firebase.json`):** `sw.js`, `index.html` (alle SPA-Routen) und `manifest.webmanifest` → `no-cache`; `/assets/**` (gehasht) → 1 Jahr `immutable`.
@@ -111,45 +111,26 @@ npm run lint
 npm test      # unit tests (vitest)
 ```
 
-## Google Analytics & consent
+## Anonyme Nutzungsstatistik (statt Google Analytics)
 
-The app uses Firebase Analytics (GA4) with **Consent Mode v2**:
+Google / Firebase Analytics ist **vollständig entfernt** (SDK, Init, Consent-Banner, Einstellungen). Stattdessen zählt die
+App anonym und aggregiert in Firestore, **ohne Einwilligung** (nDSG / DSGVO): `src/lib/usageCore.js` (Logik, Tests),
+`src/lib/usage.js` (Browser), Admin-Seite `/admin/statistik` (`UsageStatsView.vue`, nur Admins).
 
-- `index.html` sets the consent defaults to *denied* (`analytics_storage`, `ad_storage`,
-  `ad_user_data`, `ad_personalization`) before anything else runs.
-- A German consent banner ("Akzeptieren" / "Ablehnen") is shown on the first visit. The choice is stored
-  in `localStorage` (`mcbern.analytics.consent`) and can be changed via **Reglement → Datenschutz-Einstellungen**
-  or on the page `/datenschutz` (privacy note).
-- The Analytics SDK is loaded lazily and only after the user accepts. Without consent no analytics
-  request is sent.
-
-**Measurement ID:** analytics only runs if a measurement ID is configured via the build-time variable
-`VITE_FIREBASE_MEASUREMENT_ID` (e.g. in `minigolf/.env.production`, which is not committed) or as
-`measurementId` in `src/lib/firebaseApp.js`. The Firebase project `minigolf-club-bern` currently has **no
-registered Firebase web app and no linked Google Analytics property**, so analytics is disabled until
-one is created (Firebase console → Project settings → Integrations → Google Analytics → *Enable*,
-then register a web app / copy its *Measurement ID*, `G-XXXXXXX`).
-
-Events (never include player names or e-mail addresses):
-
-| Event | Parameters |
-|---|---|
-| `page_view` | `page_path`, `page_location`, `page_title` (every route change) |
-| `game_start` | `player_count` |
-| `resume_game` | `player_count`, `holes_played` |
-| `hole_scored` | `hole`, `strokes` |
-| `game_complete` | `player_count`, `holes`, `avg_score`, `best_score` |
-| `podium_view` | `player_count`, `game_complete` |
-| `podium_replay` | – |
-| `save_result` | `player_count` |
-| `login` / `sign_up` | `method: password` |
-| `stats_view` | `range` (`oneMonth`, `threeMonths`, `year`) |
-| `rules_view` | – |
-| `video_view` | `hole` |
-
-When a user is logged in, `setUserId` is called with the Firebase uid and the user property
-`logged_in` is set to `yes`/`no`. Google Signals and ads features are not enabled in code; configure
-them in the Google Analytics property settings if wanted.
+- **Nur Zähler**, `increment()` auf feste Schlüssel; keine Nutzer-/Geräte-ID, keine Cookies, keine IP-Speicherung, keine
+  Verknüpfung zwischen Sitzungen, kein `localStorage`. Der Sitzungszustand (verstrichene Zeit, «schon gezählt»-Marker) liegt nur
+  in `sessionStorage` des Tabs und wird nie gesendet. Einzige Dimension: `mitglied` (eingeloggtes Konto, auch Admin/Turnierleiter) oder `gast`.
+- **Dokumente pro UTC-Tag** (`usageStats/…`): `{tag}` = `sessions`, `durations.{typ}.{ge1m|ge5m|ge15m|ge30m}` (Sessions, deren aktive Zeit
+  1/5/15/30 Min. erreicht hat; die Stufen «unter 1 Min.» … «über 30 Min.» werden daraus abgeleitet), `rounds`, `actions`, `pwa`, `onboarding`;
+  `{tag}_f` = Features (aus `features.js`, ohne `usage:false`), `{tag}_v` = Seitennamen (nie Parameter/Codes).
+  Aufgeteilt, weil eine Regel-Auswertung höchstens 1000 Ausdrücke haben darf.
+- **Session:** Beginn beim Start, Ende nach 30 Min. im Hintergrund. Features zählen höchstens einmal pro Session und Typ.
+  Schreiben gesammelt alle 30–60 s und beim Verlassen; Fehler (offline, Regeln nicht aktiv) bleiben stumm.
+- **Nicht gezählt:** localhost, Emulator, `?nostats` (gilt für die aktuelle Tab-Sitzung, `?nostats=0` hebt auf), Build-Flag `VITE_DISABLE_USAGE_STATS=1`.
+- **Regeln:** Block `usageStats` in `firestore.rules` wird mit `node tools/genUsageRules.mjs --write` aus den Listen in `usageCore.js` erzeugt
+  (`tests/usage.test.js` prüft, dass beides übereinstimmt). Jeder darf nur ganzzahlige, nicht sinkende Zähler (max. +200 pro Schreibvorgang)
+  auf erlaubte Schlüssel schreiben, Tag ±1 Tag um die Serverzeit; lesen nur Admins. Test:
+  `npx firebase-tools emulators:exec --only firestore --config <config mit freiem Port> --project demo-minigolf "node tests/rules/usage.rules.check.mjs"`.
 
 ## Deployment (Firebase Hosting)
 

@@ -232,8 +232,8 @@ import { useLiveStore } from '../stores/live'
 import { HOLE_VIDEOS } from '../lib/constants'
 import { HOLE_VIDEOS_BY_HOLE } from '../data/holeVideos'
 import { colorFor } from '../lib/players'
-import { track } from '../lib/analytics'
 import { confirmDialog } from '../lib/dialog'
+import { usageRound } from '../lib/usage'
 
 const router = useRouter()
 const route = useRoute()
@@ -307,16 +307,9 @@ function onScroll() {
 /* ---------- scoring ---------- */
 let advanceTimer = null
 
+// Anonymous usage counter: a finished round is counted once (the key never leaves the device).
 function trackGameCompleteIfDone() {
-  if (!game.isGameComplete) return
-  const totals = game.players.map((p) => playerTotal(p))
-  const avg = totals.reduce((a, b) => a + b, 0) / (totals.length || 1)
-  track('game_complete', {
-    player_count: game.playerCount,
-    holes: 18,
-    avg_score: Math.round(avg * 10) / 10,
-    best_score: Math.min(...totals),
-  })
+  if (game.isGameComplete) usageRound(game.startedAt || 'local')
 }
 
 function score(p, h, n) {
@@ -326,7 +319,6 @@ function score(p, h, n) {
   }
   const wasComplete = game.isHoleComplete(h)
   game.setScore(p.id, h, n)
-  track('hole_scored', { hole: h, strokes: n })
   trackGameCompleteIfDone()
   if (!wasComplete && game.isHoleComplete(h) && h < 18) {
     clearTimeout(advanceTimer)
@@ -349,12 +341,10 @@ const showInfo = ref(false)
 function openInfo() {
   showInfo.value = true
   holeInfo.load()
-  track('hole_info_open', { hole: hole.value })
 }
 
 function openVideo() {
   showVideo.value = true
-  track('video_view', { hole: hole.value })
 }
 
 async function confirmReset() {

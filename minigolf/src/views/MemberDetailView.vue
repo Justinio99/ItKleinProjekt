@@ -165,7 +165,6 @@ import { deleteMember, loadMember, lockMember, removeFromRanking, saveMemberProf
 import { FunctionError } from '../lib/membersFunctions'
 import { useAuthStore } from '../stores/auth'
 import { useRole } from '../composables/useRole'
-import { track } from '../lib/analytics'
 import { alertDialog, confirmDialog, promptDialog } from '../lib/dialog'
 
 const ROLE_OPTIONS = [
@@ -259,7 +258,6 @@ async function saveProfile() {
     m.lastname = form.lastname.trim()
     m.isClubMember = form.isClubMember
     m.name = [m.firstname, m.lastname].filter(Boolean).join(' ')
-    track('member_edit')
   }
 }
 
@@ -279,7 +277,6 @@ async function changeRole(role) {
   )
   if (done) {
     m.role = role === 'mitglied' ? null : role
-    track('role_change', { role })
   }
 }
 
@@ -296,7 +293,6 @@ async function removeRanking() {
   if (done) {
     m.clubOptIn = false
     m.rounds = m.avg = m.best = m.aces = m.lastGameAt = null
-    track('member_ranking_remove')
   }
 }
 
@@ -331,7 +327,6 @@ async function lock() {
     m.lockReason = reason.trim().slice(0, 200)
     m.lockedAt = Date.now()
     m.lockedBy = me.value
-    track('member_lock')
     if (m.clubOptIn || m.rounds != null) {
       const rank = await confirmDialog({
         title: 'Auch aus der Rangliste entfernen?',
@@ -365,7 +360,6 @@ async function unlock() {
     m.locked = false
     m.lockReason = ''
     m.lockedAt = null
-    track('member_unlock')
   }
 }
 
@@ -395,7 +389,6 @@ async function deleteAccount() {
   busy.value = 'delete'
   try {
     const res = await deleteMember(m.uid)
-    track('member_delete')
     busy.value = ''
     const parts = []
     if (res?.games) parts.push(`${res.games} Runden`)

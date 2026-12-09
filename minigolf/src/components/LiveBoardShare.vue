@@ -43,7 +43,6 @@ import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { liveBoardUrl, qrDataUrl } from '../lib/liveLink'
 import { promptDialog } from '../lib/dialog'
-import { track } from '../lib/analytics'
 
 const props = defineProps({
   tournamentId: { type: String, required: true },
@@ -78,14 +77,12 @@ async function copy() {
     await promptDialog({ text: 'Link kopieren:', value: url.value, readonly: true })
   }
   copied.value = true
-  track('live_board_share', { method: 'copy', kind: tv.value ? 'tv' : 'phone' })
   setTimeout(() => (copied.value = false), 2000)
 }
 async function share() {
   try {
     if (navigator.share) {
       await navigator.share({ title: 'Minigolf Bern-Waldau', text: `Live-Rangliste: ${props.name}`, url: url.value })
-      track('live_board_share', { method: 'native', kind: tv.value ? 'tv' : 'phone' })
       return
     }
   } catch {

@@ -240,7 +240,6 @@ import { useGameStore } from '../stores/game'
 import { useTournamentStore } from '../stores/tournament'
 import { useRole } from '../composables/useRole'
 import { useHandicap } from '../composables/useHandicap'
-import { track } from '../lib/analytics'
 import { trackFeature } from '../stores/badges'
 import { tournamentFeatureKeys } from '../lib/tournamentBadges'
 import { confirmDialog } from '../lib/dialog'
@@ -334,7 +333,6 @@ async function join() {
   busy.value = true
   try {
     await joinTournament(id, uid.value, joinName.value)
-    track('tournament_join')
     trackFeature('tournament_registered')
     say('Du bist angemeldet. Viel Glück!')
   } catch (e) {
@@ -369,7 +367,6 @@ async function playTournament() {
   // Put the member's tournament name first in the name suggestions on the setup page.
   rememberNames([me.value.displayName])
   tstore.startMode({ id, name: t.value.name, displayName: me.value.displayName, uid: uid.value })
-  track('tournament_mode_start')
   router.push('/neu')
 }
 
@@ -415,7 +412,6 @@ async function submitSaved(r) {
       flags,
       handicap,
     })
-    track('tournament_submit', { source: 'gespeichert', flagged: flags.length > 0 })
     showSaved.value = false
     say(`Runde mit ${r.total} Schlägen eingereicht. ${marker.displayName} muss sie noch bestätigen.`)
   } catch (e) {
@@ -438,7 +434,6 @@ async function decide(e, approve) {
   busy.value = true
   try {
     const status = await markerDecision(id, e, approve)
-    track('tournament_marker', { result: status })
     if (approve) trackFeature('marker_confirmed')
     say(approve ? (status === ENTRY.review ? 'Bestätigt. Die Runde geht zur Prüfung an die Turnierleitung.' : 'Bestätigt. Die Runde zählt jetzt.') : 'Abgelehnt.')
   } catch (err) {
@@ -452,7 +447,6 @@ async function review(e, approve) {
   busy.value = true
   try {
     await resolveReview(id, e.id, approve, uid.value, notes.value[e.id] || '')
-    track('tournament_review', { approved: approve })
     say(approve ? 'Freigegeben.' : 'Abgelehnt.')
   } catch (err) {
     say('Fehlgeschlagen: ' + (err?.message || ''), false)
@@ -475,7 +469,6 @@ async function remove(e) {
   if (!(await confirmDialog({ text: q, confirmText: mine && !manage.value ? 'Zurückziehen' : 'Entfernen', danger: true }))) return
   try {
     await removeEntry(id, e.id)
-    track('tournament_entry_remove', { by_manager: manage.value && !mine })
   } catch (err) {
     say('Entfernen fehlgeschlagen: ' + (err?.message || ''), false)
   }

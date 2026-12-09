@@ -103,7 +103,6 @@ import AppIcon from './AppIcon.vue'
 import PlayerAvatar from './PlayerAvatar.vue'
 import { useLiveStore } from '../stores/live'
 import { formatCode, MAX_PLAYERS } from '../lib/live'
-import { track } from '../lib/analytics'
 import { confirmDialog, promptDialog } from '../lib/dialog'
 
 const emit = defineEmits(['close'])
@@ -138,7 +137,6 @@ async function share() {
   try {
     if (navigator.share) {
       await navigator.share(data)
-      track('live_game_share', { method: 'native' })
       return
     }
   } catch {
@@ -155,7 +153,6 @@ async function copy() {
     await promptDialog({ text: 'Link kopieren:', value: live.joinUrl, readonly: true })
   }
   copied.value = true
-  track('live_game_share', { method: 'copy' })
   setTimeout(() => (copied.value = false), 2000)
 }
 
@@ -182,7 +179,6 @@ async function finish() {
   })
   if (!ok) return
   live.finish()
-  track('live_game_finish', { player_count: live.playerCount, device_count: live.memberCount })
   emit('close')
 }
 

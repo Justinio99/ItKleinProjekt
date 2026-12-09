@@ -20,7 +20,6 @@ import {
   sortMembers,
   validateProfile,
 } from '../src/lib/members'
-import { sanitizePath } from '../src/lib/analytics'
 import { ADMIN_CHECK_FAILED_MESSAGE, LAST_ADMIN_MESSAGE, isLastAdmin } from '../src/lib/lastAdmin'
 import { ROLE, roleAllows } from '../src/lib/roles'
 
@@ -162,11 +161,6 @@ describe('helpers', () => {
     expect(roleAllows(ROLE.leader, 'members.manage')).toBe(false)
     expect(roleAllows(ROLE.member, 'members.manage')).toBe(false)
     expect(roleAllows(ROLE.guest, 'members.manage')).toBe(false)
-  })
-  it('never sends member ids to analytics', () => {
-    expect(sanitizePath('/admin/mitglieder/AbC123uid')).toBe('/admin/mitglieder/_')
-    expect(sanitizePath('/admin/mitglieder')).toBe('/admin/mitglieder')
-    expect(sanitizePath('/join/ABCD2345')).toBe('/join/_')
   })
 })
 

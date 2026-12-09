@@ -302,7 +302,6 @@ import { usePracticeStore } from '../stores/practice'
 import { useHolesStore } from '../stores/holes'
 import { trackFeature } from '../stores/badges'
 import { confirmDialog } from '../lib/dialog'
-import { track } from '../lib/analytics'
 import { HOLE_COUNT } from '../lib/constants'
 import { practiceMilestoneKeys } from '../lib/practiceBadges'
 import {
@@ -386,7 +385,6 @@ function startNew() {
   if (!selected.value.length) return
   practice.start(selected.value, target.value)
   screen.value = 'play'
-  track('practice_start', { holes: selected.value.length, target: target.value })
 }
 function resume() {
   if (!practice.active.holes.includes(practice.currentHole)) practice.setCurrentHole(practice.active.holes[0])
@@ -425,7 +423,6 @@ async function finishActive() {
   syncMilestones()
   screen.value = 'setup'
   tab.value = 'verlauf'
-  track('practice_finish', { attempts: a.attempts.length, holes: a.holes.length })
 }
 
 async function removeSession(s) {
@@ -442,7 +439,6 @@ onMounted(() => {
   practice.restoreCurrentHole()
   holesStore.load()
   trackFeature('practice')
-  track('practice_view')
   // A running session opens directly (quick continue on the course).
   if (practice.hasActive) resume()
 })

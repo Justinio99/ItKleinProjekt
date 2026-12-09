@@ -25,27 +25,17 @@
     </div>
     <footer class="mt-3 text-center text-sm text-white/55 space-x-2">
       <router-link to="/datenschutz" class="underline underline-offset-4 hover:text-sun">Datenschutz</router-link>
-      <span aria-hidden="true">·</span>
-      <button type="button" class="underline underline-offset-4 hover:text-sun" @click="consent.openBanner()">
-        Datenschutz-Einstellungen
-      </button>
     </footer>
   </div>
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { useConsentStore } from '../stores/consent'
 import { useOnboardingStore } from '../stores/onboarding'
-import { track } from '../lib/analytics'
 import logo from '../assets/logo-mcbern.png'
 
 const router = useRouter()
-const consent = useConsentStore()
 const onboarding = useOnboardingStore()
-
-onMounted(() => track('rules_view'))
 
 // Static text from the original app (contains <b> markup).
 const rules = [

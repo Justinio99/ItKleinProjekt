@@ -47,14 +47,12 @@ import AppIcon from './AppIcon.vue'
 import HandicapInfoSheet from './HandicapInfoSheet.vue'
 import { useHandicap } from '../composables/useHandicap'
 import { formatHandicap } from '../lib/handicap'
-import { track } from '../lib/analytics'
 
 const { config, loading, error, handicap } = useHandicap()
 const infoOpen = ref(false)
 
 function openInfo() {
   infoOpen.value = true
-  track('handicap_info_open', { source: 'konto' })
 }
 </script>
 

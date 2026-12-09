@@ -75,7 +75,6 @@ import { useAuthStore } from '../stores/auth'
 import { useGameStore } from '../stores/game'
 import { useTournamentStore } from '../stores/tournament'
 import { useHandicap } from '../composables/useHandicap'
-import { track } from '../lib/analytics'
 import { confirmDialog } from '../lib/dialog'
 
 const auth = useAuthStore()
@@ -161,7 +160,6 @@ async function submit() {
       startedAt: m.playStart,
       finishedAt: m.finishedAt,
     })
-    track('tournament_submit', { source: 'turniermodus', flagged: flags.length > 0 })
     doneId.value = t.id
     doneTotal.value = total
     doneMarker.value = marker.displayName

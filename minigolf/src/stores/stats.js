@@ -2,7 +2,6 @@ import { defineStore } from 'pinia'
 import { useAuthStore } from './auth'
 import { normalizeGame, computeStats, toPublicStats } from '../lib/stats'
 import { badgeStates, diffAfterSave } from '../lib/badges'
-import { track } from '../lib/analytics'
 import { useBadgesStore, trackFeature } from './badges'
 import { holeCounts } from '../lib/holes'
 import { isOnline, readDocs, readDoc, settleWithin, timedOut } from '../lib/offline'
@@ -169,7 +168,6 @@ export const useStatsStore = defineStore('stats', {
         this.games = [...this.games, game]
         this.lastSave = diff
         badges.markAnnounced(diff.newBadges) // shown in the unlock sheet right now
-        if (diff.newBest) track('personal_best')
         if (this.profile.clubOptIn) this.syncPublic().catch(() => {})
         return { ...diff, queued }
       } catch (err) {
@@ -219,7 +217,6 @@ export const useStatsStore = defineStore('stats', {
           this.clubPending = Boolean(enabled)
           this.clubLocked = true
         }
-        track('club_optin', { enabled: Boolean(enabled) })
         if (enabled) {
           trackFeature('club_optin')
           useBadgesStore().checkProfile({ ...this.profile })

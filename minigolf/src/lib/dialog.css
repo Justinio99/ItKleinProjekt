@@ -3,7 +3,7 @@
    so plain class selectors here win regardless of load order. */
 
 .mc-dlg-container.swal2-container {
-  z-index: 1200; /* above tab bar (40), consent banner (60), sheets (61–80) */
+  z-index: 1200; /* above tab bar (40), sheets (61–80) */
   --swal2-backdrop: rgba(0, 0, 0, 0.65);
   padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))
     max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));

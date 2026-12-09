@@ -103,7 +103,6 @@ import {
 } from '../lib/tournaments'
 import { useAuthStore } from '../stores/auth'
 import { useRole } from '../composables/useRole'
-import { track } from '../lib/analytics'
 import { SEASON_STATUS, listSeasons } from '../lib/season'
 
 const route = useRoute()
@@ -177,7 +176,6 @@ async function save() {
   saving.value = true
   try {
     const newId = await saveTournament(id, form, auth.user.uid)
-    track(id ? 'tournament_update' : 'tournament_create', { status: form.status })
     router.replace(`/turniere/${newId}`)
   } catch (e) {
     error.value = 'Speichern fehlgeschlagen: ' + (e?.message || 'unbekannter Fehler')

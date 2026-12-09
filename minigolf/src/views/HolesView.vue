@@ -47,7 +47,6 @@ import HoleMeta from '../components/holes/HoleMeta.vue'
 import HoleFacts from '../components/holes/HoleFacts.vue'
 import { useHoleInfo } from '../composables/useHoleInfo'
 import { useRole } from '../composables/useRole'
-import { track } from '../lib/analytics'
 import { trackFeature } from '../stores/badges'
 
 const route = useRoute()
@@ -60,7 +59,6 @@ async function scrollToHash() {
   document.querySelector(route.hash)?.scrollIntoView({ block: 'start' })
 }
 onMounted(async () => {
-  track('holes_overview_view')
   trackFeature('hole_info')
   await load()
   scrollToHash()

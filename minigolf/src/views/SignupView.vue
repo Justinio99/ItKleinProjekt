@@ -61,7 +61,6 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore, authErrorMessage } from '../stores/auth'
 import logo from '../assets/logo-mcbern.png'
-import { track } from '../lib/analytics'
 
 const route = useRoute()
 const router = useRouter()
@@ -88,7 +87,6 @@ async function signUp() {
       isClubMember: isClubMember.value,
     })
     success.value = true
-    track('sign_up', { method: 'password' })
     const redirect =
       typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : '/'
     setTimeout(() => router.push(redirect), 900)

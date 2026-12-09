@@ -1,4 +1,4 @@
-import { trackPageView } from '../lib/analytics'
+import { usageView } from '../lib/usage'
 import { createRouter, createWebHistory } from 'vue-router'
 import { resolveRole } from '../composables/useRole'
 import { useGameStore } from '../stores/game'
@@ -121,6 +121,12 @@ const routes = [
     name: 'gast-hinweis',
     component: () => import('../views/GuestPromptView.vue'),
   },
+  {
+    path: '/admin/statistik',
+    name: 'admin-statistik',
+    component: () => import('../views/UsageStatsView.vue'),
+    meta: { can: 'usage.view' },
+  },
   // Member management (admin only) and the screen for locked accounts
   {
     path: '/admin/mitglieder',
@@ -201,8 +207,9 @@ router.beforeEach(async (to) => {
   return true
 })
 
-router.afterEach((to) => {
-  trackPageView(to.fullPath)
+// Anonymous usage statistics: only the route NAME is counted (never params / query / join codes).
+router.afterEach((to, from, failure) => {
+  if (!failure) usageView(to.name)
 })
 
 export default router

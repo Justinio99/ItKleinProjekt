@@ -114,7 +114,6 @@ import { loadMembers } from '../lib/membersDb'
 import { useAuthStore } from '../stores/auth'
 import { useRole } from '../composables/useRole'
 import { alertDialog } from '../lib/dialog'
-import { track } from '../lib/analytics'
 
 const auth = useAuthStore()
 const { isAdmin } = useRole()
@@ -167,7 +166,6 @@ async function exportCsv() {
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 2000)
-    track('members_csv_export') // no personal data, just the event
   } catch (e) {
     await alertDialog({ title: 'Export fehlgeschlagen', text: e?.message || 'Unbekannter Fehler', icon: 'error' })
   }

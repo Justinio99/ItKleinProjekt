@@ -107,7 +107,6 @@ import {
 import { toDate, toIsoDay } from '../lib/tournaments'
 import { useAuthStore } from '../stores/auth'
 import { useRole } from '../composables/useRole'
-import { track } from '../lib/analytics'
 
 const route = useRoute()
 const router = useRouter()
@@ -167,7 +166,6 @@ async function save() {
   saving.value = true
   try {
     const sid = await saveSeason(id, form, auth.user.uid)
-    track(id ? 'season_update' : 'season_create', { status: form.status })
     router.replace({ path: '/turniere', query: { tab: 'jahreswertung', saison: sid } })
   } catch (e) {
     error.value = 'Speichern fehlgeschlagen: ' + (e?.message || 'unbekannter Fehler')

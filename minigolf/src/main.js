@@ -7,6 +7,7 @@ import router from './router'
 import { useAuthStore } from './stores/auth'
 import './style.css'
 import { initPwa } from './lib/pwa'
+import { initUsage } from './lib/usage'
 
 const app = createApp(App)
 app.use(createPinia())
@@ -28,3 +29,6 @@ document.addEventListener('visibilitychange', () => {
 
 // Service worker (update prompt), online/offline state and install prompt.
 initPwa()
+
+// Anonymous usage counters (no consent needed, no identifiers; see lib/usage.js).
+initUsage()
