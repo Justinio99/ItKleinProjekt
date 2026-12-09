@@ -344,7 +344,7 @@ export const BADGES = [
   // ---- Trainingsmodus (feature/practice): local practice sessions, milestones in featureUse ----
   {
     id: 'practice_sessions', category: 'ausdauer', icon: '🏋️', title: 'Trainingsfleiss',
-    desc: 'Trainings im Trainingsmodus abgeschlossen',
+    desc: 'Trainings im Trainingsmodus gespielt',
     hint: 'Übe im Trainingsmodus (Startseite → Training): Bronze ab 1 Training, Silber ab 10, Gold ab 50.',
     requires: ['practice'],
     tiers: {
