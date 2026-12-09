@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest'
+import {
+  bankAngles, buildTimeline, isValidScene, legsOnSurface, liftAt, lineFromDoc, lineToDoc, loadScene, pathNodes, pathPoints, portalOf,
+  segmentOnSurface, sharedLineError, solidObstacles, stateAt, suggestBanks, suggestBanksAfter, suggestBanksBetween, underLength,
+} from '../src/lib/holeScene'
+import { obstacleKinds } from '../src/components/holes/holeLegend'
+
+// lane 0..800 x 0..100 with a tunnel block at x 300..360 and a stone at (600, 20)
+const tunnel = {
+  schema: 3, hole: 99, title: 't',
+  surface: { outline: [[0, 0], [800, 0], [800, 100], [0, 100]] },
+  obstacles: [
+    { kind: 'tunnel', points: [[300, 0], [360, 0], [360, 100], [300, 100]] },
+    { kind: 'stone', points: [[590, 10], [610, 10], [610, 30], [590, 30]] },
+    { kind: 'rock', points: [[100, -60], [120, -60], [120, -40]], outside: true },
+  ],
+  features: [
+    { kind: 'ramp', points: [[150, 0], [290, 0], [290, 100], [150, 100]], dir: [1, 0], height: 1 },
+    { kind: 'steps', a: [500, 0], b: [500, 100], dir: [1, 0] },
+  ],
+  portals: [{ id: 'T', kind: 'tunnel', entry: [296, 50], exits: [[364, 50], [364, 80]] }],
+  hole: { at: [750, 50], r: 5 },
+  line: { tee: [40, 50], banks: [], portal: { id: 'T', exit: 0 }, banksAfter: [], hole: [750, 50] },
+}
+
+describe('portals (tunnel: ball disappears at the entry, comes out at the exit)', () => {
+  it('builds the path tee -> entry ~> exit -> hole', () => {
+    expect(isValidScene(tunnel)).toBe(true)
+    const nodes = pathNodes(tunnel)
+    expect(nodes.map((n) => n.type)).toEqual(['tee', 'entry', 'exit', 'hole'])
+    expect(pathPoints(tunnel)).toEqual([[40, 50], [296, 50], [364, 50], [750, 50]])
+  })
+  it('chooses another exit and applies editor overrides', () => {
+    expect(portalOf(tunnel, { ...tunnel.line, portal: { id: 'T', exit: 1 } }).exit).toEqual([364, 80])
+    const po = portalOf(tunnel, { ...tunnel.line, portal: { id: 'T', exit: 0, entry: [295, 40], exitAt: [365, 30] } })
+    expect(po.entry).toEqual([295, 40])
+    expect(po.exit).toEqual([365, 30])
+    expect(portalOf(tunnel, { ...tunnel.line, portal: { id: 'nope' } })).toBeNull()
+  })
+  it('the underground segment does not count as leaving the surface, the solid block does', () => {
+    expect(legsOnSurface(tunnel)).toBe(true)
+    // the same line WITHOUT the portal goes straight through the block -> invalid
+    expect(legsOnSurface(tunnel, { tee: [40, 50], banks: [], hole: [750, 50] })).toBe(false)
+    expect(segmentOnSurface(tunnel, [400, 20], [700, 20])).toBe(false) // the stone blocks it
+    expect(segmentOnSurface(tunnel, [400, 70], [700, 70])).toBe(true)
+  })
+  it('outside obstacles are drawn only (no geometry)', () => {
+    expect(solidObstacles(tunnel)).toHaveLength(2)
+  })
+  it('hides the ball underground and shows it again at the exit', () => {
+    const tl = buildTimeline(tunnel)
+    const [entry, exit] = tl.events
+    expect(entry.type).toBe('entry')
+    expect(exit.t).toBeGreaterThan(entry.t)
+    const under = stateAt(tunnel, (entry.t + exit.t) / 2, tunnel.line, tl)
+    expect(under.ball.underground).toBe(true)
+    expect(under.ball.alpha).toBe(0)
+    expect(under.parts.some((p) => p.under)).toBe(true)
+    const after = stateAt(tunnel, exit.t + 0.3, tunnel.line, tl)
+    expect(after.ball.alpha).toBe(1)
+    expect(after.ball.pos[0]).toBeGreaterThan(364)
+    expect(after.parts.map((p) => p.under)).toEqual([false, true, false])
+    // the underground part is shortened in time
+    expect(tl.len).toBeCloseTo(256 + underLength(68) + 386, 0)
+  })
+  it('suggests banks per part (tee -> entry, exit -> hole)', () => {
+    // move the hole behind the stone: exit (364,50) -> (700,15) is blocked, a bank is needed
+    const s = { ...tunnel, line: { ...tunnel.line, hole: [700, 15] }, hole: { at: [700, 15], r: 5 } }
+    // first part: candidates lead to the portal ENTRY, not to the hole
+    for (const c of suggestBanks(s)) expect(segmentOnSurface(s, s.line.tee, c.point) && segmentOnSurface(s, c.point, [296, 50])).toBe(true)
+    expect(suggestBanks(s).every((c) => c.point[0] < 296)).toBe(true)
+    const after = suggestBanksAfter(s)
+    expect(after.length).toBeGreaterThan(0)
+    const line = { ...s.line, banksAfter: [after[0].point] }
+    expect(legsOnSurface(s, line)).toBe(true)
+    const ang = bankAngles(s, line)
+    expect(ang).toHaveLength(1)
+    expect(ang[0].after).toBe(true)
+    expect(ang[0].diff).toBeLessThan(0.5)
+    expect(suggestBanksBetween(s, [400, 50], [700, 15]).length).toBeGreaterThan(0)
+  })
+})
+
+describe('ramps lift the ball', () => {
+  it('rises along the ramp direction, 0 outside', () => {
+    expect(liftAt(tunnel, [100, 50])).toBe(0)
+    expect(liftAt(tunnel, [160, 50])).toBeLessThan(liftAt(tunnel, [280, 50]))
+    expect(liftAt(tunnel, [289, 50])).toBeCloseTo(1, 1)
+  })
+  it('jumps to the landing point when the ramp has one', () => {
+    const s = { ...tunnel, features: [{ kind: 'ramp', points: [[150, 0], [290, 0], [290, 100], [150, 100]], dir: [1, 0], landing: [390, 50] }] }
+    expect(liftAt(s, [340, 50])).toBeGreaterThan(0.5)
+    expect(liftAt(s, [395, 50])).toBe(0)
+    const tl = buildTimeline({ ...s, portals: [], line: { tee: [40, 50], banks: [], hole: [750, 50] } })
+    expect(tl.events).toHaveLength(0)
+  })
+})
+
+describe('shared line (holeLines/{n})', () => {
+  it('round-trips portal choice, overrides and banks after the exit', () => {
+    const line = { tee: [40, 50], banks: [[200, 0]], portal: { id: 'T', exit: 1, entry: [295, 50] }, banksAfter: [[500, 100]], hole: [750, 50] }
+    const doc = lineToDoc(line)
+    expect(JSON.stringify(doc)).not.toMatch(/\[\[/) // no nested arrays for Firestore
+    const back = lineFromDoc(doc)
+    expect(back.portal).toEqual({ id: 'T', exit: 1, entry: [295, 50] })
+    expect(back.banksAfter).toEqual([[500, 100]])
+    expect(sharedLineError(tunnel, doc)).toBe('')
+  })
+  it('rejects bad or oversized lines', () => {
+    const base = lineToDoc(tunnel.line)
+    expect(sharedLineError(tunnel, { ...base, tee: { x: NaN, y: 1 } })).not.toBe('')
+    expect(sharedLineError(tunnel, { ...base, banks: Array.from({ length: 7 }, () => ({ x: 1, y: 0 })) })).toMatch(/Banden/)
+    expect(sharedLineError(tunnel, { ...base, portal: { id: 'X', exit: 0 } })).toMatch(/Tunnel/)
+    expect(sharedLineError(tunnel, { ...base, tee: { x: 330, y: 50 } })).toMatch(/Abschlag/) // inside the block
+  })
+  it('loadScene: local draft > shared line > bundled default', async () => {
+    const shared = { tee: { x: -400, y: 6 }, banks: [], example: false }
+    const s = await loadScene(1, undefined, { shared, ignoreLocal: true })
+    expect(s.lineSource).toBe('shared')
+    expect(s.line.tee).toEqual([-400, 6])
+    const d = await loadScene(1, undefined, { ignoreLocal: true })
+    expect(d.lineSource).toBe('default')
+    const bad = await loadScene(1, undefined, { shared: { tee: { x: 99999, y: 0 }, banks: [] }, ignoreLocal: true })
+    expect(bad.lineSource).toBe('default')
+  })
+})
+
+describe('legend', () => {
+  it('lists the kinds present in a scene', () => {
+    expect(obstacleKinds(tunnel)).toEqual(['stone', 'rock', 'tunnel', 'portal', 'steps', 'ramp'])
+  })
+})
+
+describe('course data: special elements', () => {
+  const files = import.meta.glob('../src/data/holeScenes/*.json', { eager: true })
+  const scenes = Object.fromEntries(Object.entries(files).map(([k, m]) => [Number(k.match(/(\d+)\.json$/)[1]), m.default || m]))
+  it('every example line respects borders and solid obstacles (portal holes per part)', () => {
+    for (const [n, s] of Object.entries(scenes)) expect(legsOnSurface(s), `bahn ${n}`).toBe(true)
+  })
+  it('portal holes: entry and exits sit right at the surface', () => {
+    for (const n of [3, 4, 6, 8, 16]) {
+      const s = scenes[n]
+      expect(s.line.portal, `bahn ${n}`).toBeTruthy()
+      const po = portalOf(s)
+      expect(po, `bahn ${n}`).toBeTruthy()
+      expect(pathNodes(s).map((x) => x.type)).toContain('exit')
+    }
+  })
+  it('the expected obstacles are drawn', () => {
+    expect(scenes[1].features.some((f) => f.kind === 'plate')).toBe(true)
+    expect(scenes[2].obstacles.filter((o) => o.kind === 'block')).toHaveLength(4)
+    expect(scenes[4].features.some((f) => f.kind === 'ramp')).toBe(true)
+    expect(scenes[5].obstacles.filter((o) => o.kind === 'stone')).toHaveLength(2)
+    expect(scenes[8].obstacles[0].kind).toBe('planter')
+    expect(scenes[9].features.filter((f) => f.kind === 'steps').length).toBeGreaterThan(1)
+    expect(scenes[10].features.filter((f) => f.kind === 'steps').length).toBeGreaterThan(1)
+    expect(scenes[11].obstacles.every((o) => o.kind === 'rock' && o.outside)).toBe(true)
+    expect(scenes[13].obstacles.filter((o) => o.kind === 'stone')).toHaveLength(2)
+    expect(scenes[14].obstacles.some((o) => o.kind === 'block')).toBe(true)
+    expect(scenes[16].obstacles[0].kind).toBe('tunnel')
+    expect(scenes[17].obstacles.some((o) => o.kind === 'wall')).toBe(true)
+  })
+  it('bahn 7: the tee shot is only described, the animation starts in the bowl', () => {
+    const s = scenes[7]
+    expect(s.teeShot.animate).toBe(false)
+    expect(s.teeShot.text.length).toBeGreaterThan(20)
+    expect(s.line.portal).toBeUndefined()
+    expect(pathNodes(s).map((x) => x.type)).toEqual(['tee', 'hole'])
+  })
+  it('every hole lists its uncertainties', () => {
+    for (let n = 2; n <= 18; n++) expect(scenes[n].notes.length, `bahn ${n}`).toBeGreaterThan(0)
+  })
+})

@@ -8,7 +8,7 @@
     <template v-if="mode === 'scene'">
       <HoleScene v-if="scene" :scene="scene" />
       <div v-else class="skeleton" aria-hidden="true" />
-      <router-link v-if="scene && can('holes.edit')" :to="`/admin/bahnen/${hole.number}/linie`" class="edit-link">Linie bearbeiten</router-link>
+      <router-link v-if="scene && (can('holes.edit') || isMember)" :to="`/admin/bahnen/${hole.number}/linie`" class="edit-link">{{ can('holes.edit') ? 'Linie bearbeiten' : 'Eigene Linie zeichnen' }}</router-link>
     </template>
     <HoleLineVideo v-else-if="mode === 'video' && !videoFailed" :number="hole.number" @failed="videoFailed = true" />
     <HoleMedia v-else :hole="hole" />
@@ -26,6 +26,7 @@
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import { holeAnimation } from '../../lib/holeLine'
 import { hasScene, loadScene } from '../../lib/holeScene'
+import { fetchSharedLine } from '../../lib/holeLinesDb'
 import { useRole } from '../../composables/useRole'
 import HoleLineVideo from './HoleLineVideo.vue'
 import HoleMedia from './HoleMedia.vue'
@@ -34,7 +35,7 @@ import HoleVideoEmbed from './HoleVideoEmbed.vue'
 
 // Per hole: animated bank-shot diagram (default), real video with line overlay (toggle), or the photo.
 const props = defineProps({ hole: { type: Object, required: true } })
-const { can } = useRole()
+const { can, isMember } = useRole()
 const scene = shallowRef(null)
 const sceneFailed = ref(false)
 const videoFailed = ref(false)
@@ -50,6 +51,13 @@ onMounted(async () => {
   } catch {
     sceneFailed.value = true
     mode.value = 'video'
+    return
+  }
+  // a line saved for everybody by an admin (Firestore) replaces the bundled default line
+  const shared = await fetchSharedLine(props.hole.number)
+  if (shared && scene.value.lineSource !== 'local') {
+    const s = await loadScene(props.hole.number, undefined, { shared })
+    if (s) scene.value = s
   }
 })
 </script>

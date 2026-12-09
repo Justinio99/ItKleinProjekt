@@ -81,6 +81,31 @@ await t('publicStats: cannot write for someone else', setDoc(doc(mem, 'publicSta
 await t('publicStats: member reads', getDoc(doc(mem, 'publicStats/mem')))
 await t('publicStats: logged-out cannot read', getDoc(doc(out, 'publicStats/mem')), false)
 
+// ---- holeLines/{n}: line of the hole diagram saved for everybody (admin only)
+const HL = (n, over = {}, line = {}) => ({
+  number: n,
+  line: { tee: { x: 40, y: 50 }, banks: [{ x: 200.5, y: 0 }], hole: { x: 750, y: 50 }, example: false, portal: { id: 't3', exit: 0, entry: { x: 826, y: 50 } }, banksAfter: [], ...line },
+  updatedAt: serverTimestamp(), updatedBy: 'adm', ...over,
+})
+await t('holeLines: logged-out reads', getDoc(doc(out, 'holeLines/3')))
+await t('holeLines: logged-out lists', getDocs(collection(out, 'holeLines')))
+await t('holeLines: admin saves a line', setDoc(doc(adm, 'holeLines/3'), HL(3)))
+await t('holeLines: admin saves a plain line (no portal)', setDoc(doc(adm, 'holeLines/1'), { ...HL(1), line: { tee: { x: -467, y: 6 }, banks: [{ x: 108.6, y: 100 }], example: false } }))
+await t('holeLines: member cannot save', setDoc(doc(mem, 'holeLines/3'), HL(3, { updatedBy: 'mem' })), false)
+await t('holeLines: turnierleiter cannot save', setDoc(doc(lead, 'holeLines/3'), HL(3, { updatedBy: 'lead' })), false)
+await t('holeLines: anonymous cannot save', setDoc(doc(anon, 'holeLines/3'), HL(3, { updatedBy: 'anon1' })), false)
+await t('holeLines: hole 19 rejected', setDoc(doc(adm, 'holeLines/19'), HL(19)), false)
+await t('holeLines: wrong number rejected', setDoc(doc(adm, 'holeLines/4'), HL(3)), false)
+await t('holeLines: foreign updatedBy rejected', setDoc(doc(adm, 'holeLines/3'), HL(3, { updatedBy: 'x' })), false)
+await t('holeLines: extra field (name) rejected', setDoc(doc(adm, 'holeLines/3'), HL(3, { name: 'Justin' })), false)
+await t('holeLines: extra line field rejected', setDoc(doc(adm, 'holeLines/3'), HL(3, {}, { note: 'x' })), false)
+await t('holeLines: 7 banks rejected', setDoc(doc(adm, 'holeLines/3'), HL(3, {}, { banks: Array.from({ length: 7 }, () => ({ x: 1, y: 1 })) })), false)
+await t('holeLines: bad point rejected', setDoc(doc(adm, 'holeLines/3'), HL(3, {}, { tee: { x: 'a', y: 1 } })), false)
+await t('holeLines: huge coordinate rejected', setDoc(doc(adm, 'holeLines/3'), HL(3, {}, { banks: [{ x: 1e6, y: 1 }] })), false)
+await t('holeLines: bad portal rejected', setDoc(doc(adm, 'holeLines/3'), HL(3, {}, { portal: { id: 't3', exit: 'x' } })), false)
+await t('holeLines: member cannot delete', deleteDoc(doc(mem, 'holeLines/3')), false)
+await t('holeLines: admin deletes (reset to default)', deleteDoc(doc(adm, 'holeLines/3')))
+
 // ---- Storage
 const png = new Uint8Array([1, 2, 3, 4])
 const big = new Uint8Array(1500 * 1024 + 10)

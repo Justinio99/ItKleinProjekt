@@ -63,3 +63,17 @@ Firestore kennt keine verschachtelten Arrays, daher das Dokument-Format (`lineTo
 - `filmed`: `{ label, points:[[x,y,tMs],…], extrapolatedFromMs, dropAtMs, outcome, notes }` – the tracked ball path with real timing (layer «Gefilmter Schlag»; the part after `extrapolatedFromMs` is drawn dashed).
 - `camera`: `{ H:[9], size:[w,h] }` – row-major homography from scene units to the pixels of the video's reference frame; drives the view «Wie im Video». Without it only the top view is offered.
 - Test hooks: `?sceneT=<s>` freezes the animation, `?sceneView=top` forces the top view, and a `hole-scene-seek` window event (detail = seconds) moves a frozen scene.
+
+## Hindernisse, Schanzen, Tunnel (schema 3, Erweiterung)
+
+- `obstacles[].kind`: `block` | `stone` | `rock` | `wall` | `planter` | `tunnel` | `post` | `tube` – feste Hindernisse
+  auf der Spielfläche (Ball prallt ab, Linien dürfen nicht hindurch). `outside: true` = nur Dekoration ausserhalb der
+  Bande (z. B. Steingarten Bahn 11, Betonwand Bahn 7).
+- `features[]` (nicht fest, nur eingezeichnet): `plate` (Platte ums Loch), `steps` (Stufe, `dir` = abwärts),
+  `slope`, `hill`, `ramp` (`points`, `dir` = aufwärts, optional `landing` → Sprung), `gate`, `net`.
+- `portals[]`: `{ id, kind, entry, exits:[…] }` – der Ball verschwindet beim Einlauf und kommt bei einem Auslauf heraus.
+  Die Linie nutzt ihn über `line.portal = { id, exit, entry?, exitAt? }` und `line.banksAfter` (Banden nach dem Auslauf).
+- `teeShot`: `{ text, at?, animate:false }` – erster Schlag wird nur beschrieben (Bahn 7), die Animation startet bei `line.tee`.
+- `notes[]`: Unsicherheiten pro Bahn.
+- Eine von Admins «für alle» gespeicherte Linie liegt in Firestore `holeLines/{n}` und ersetzt `line` (Reihenfolge:
+  lokaler Entwurf > holeLines > JSON).

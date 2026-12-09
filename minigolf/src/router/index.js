@@ -114,7 +114,7 @@ const routes = [
     path: '/admin/bahnen/:n(\\d+)/linie',
     name: 'bahn-linie-bearbeiten',
     component: () => import('../views/HoleLineEditView.vue'),
-    meta: { can: 'holes.edit' },
+    meta: { requiresAuth: true }, // members: local draft; admins: also «Für alle speichern»
   },
   {
     path: '/anmelden-erforderlich',

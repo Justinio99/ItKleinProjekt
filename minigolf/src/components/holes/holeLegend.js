@@ -1,0 +1,28 @@
+// Legend entries (label + small SVG swatch) for the obstacle / feature kinds drawn by HoleScene.
+export const LEGEND = {
+  block: { label: 'Betonblock', swatch: '<rect x="3" y="2" width="16" height="10" rx="1" fill="#a2a9ad" stroke="#5d666b"/>' },
+  stone: { label: 'Stein', swatch: '<ellipse cx="11" cy="7" rx="8" ry="5.5" fill="#8c8172" stroke="#4e463c"/>' },
+  rock: { label: 'Felsen', swatch: '<path d="M3 11L6 4L12 2L19 6L18 12Z" fill="#8c8172" stroke="#4e463c"/>' },
+  wall: { label: 'Mauer', swatch: '<rect x="1" y="4" width="20" height="6" fill="#cfc6b3" stroke="#7d7462"/>' },
+  planter: { label: 'Blumenkasten', swatch: '<rect x="2" y="2" width="18" height="10" fill="#8a5a3c" stroke="#4c2f1c"/><rect x="5" y="4" width="12" height="6" fill="#4f8a3a"/>' },
+  tunnel: { label: 'Tunnelblock', swatch: '<rect x="2" y="2" width="18" height="10" fill="#8e979c" stroke="#3d4448"/><rect x="7" y="4.5" width="8" height="5" fill="#5a6268"/>' },
+  post: { label: 'Pfosten', swatch: '<circle cx="11" cy="7" r="4" fill="#3a3f44"/>' },
+  tube: { label: 'Röhre', swatch: '<rect x="1" y="4" width="20" height="6" rx="3" fill="#6b7ea0" stroke="#2c3b55"/>' },
+  portal: { label: 'Einlauf → Auslauf (unterirdisch)', swatch: '<circle cx="4" cy="7" r="3.5" fill="#2a1830" stroke="#c9a7ff" stroke-width="1.5"/><path d="M8 7H15" stroke="#c9a7ff" stroke-width="1.5" stroke-dasharray="1.5 2.5"/><circle cx="18" cy="7" r="3.5" fill="rgba(201,167,255,.3)" stroke="#c9a7ff" stroke-width="1.5"/>' },
+  plate: { label: 'Platte ums Loch', swatch: '<rect x="5" y="1.5" width="12" height="11" fill="#e48a73" stroke="#fff" stroke-width=".8"/>' },
+  steps: { label: 'Stufe (Pfeil = abwärts)', swatch: '<path d="M2 7H20" stroke="#fff2c4" stroke-width="2"/><path d="M8 3L11 6L14 3" stroke="#fff2c4" fill="none" stroke-width="1.4"/>' },
+  slope: { label: 'Gefälle', swatch: '<path d="M2 7H18M14 3L18 7L14 11" stroke="#9be7ff" fill="none" stroke-width="1.8"/>' },
+  hill: { label: 'Welle / Hügel', swatch: '<ellipse cx="11" cy="7" rx="9" ry="5.5" fill="none" stroke="#ffeec8"/><ellipse cx="11" cy="7" rx="4.5" ry="2.6" fill="none" stroke="#ffeec8"/>' },
+  ramp: { label: 'Schanze / Rampe (Pfeil = aufwärts)', swatch: '<rect x="1" y="2" width="20" height="10" fill="#e7b04a" stroke="#8a5a10"/><path d="M8 4L12 7L8 10" stroke="#4a2c00" fill="none" stroke-width="1.4"/>' },
+  gate: { label: 'Tor', swatch: '<circle cx="4" cy="7" r="2.5" fill="#33363a" stroke="#fff"/><circle cx="18" cy="7" r="2.5" fill="#33363a" stroke="#fff"/><path d="M7 7H15" stroke="#ffe08a" stroke-dasharray="2 2"/>' },
+  net: { label: 'Netz', swatch: '<rect x="2" y="2" width="18" height="10" fill="none" stroke="#fff"/><path d="M2 2L20 12M20 2L2 12" stroke="#fff" stroke-width=".8"/>' },
+}
+
+/** Kinds present in a scene, in legend order (obstacles, portals, features). */
+export function obstacleKinds(scene) {
+  const set = new Set()
+  for (const o of scene.obstacles || []) set.add(o.kind || 'block')
+  if ((scene.portals || []).length) set.add('portal')
+  for (const f of scene.features || []) set.add(f.kind)
+  return Object.keys(LEGEND).filter((k) => set.has(k))
+}

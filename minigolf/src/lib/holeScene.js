@@ -3,14 +3,29 @@
 //
 // Scene JSON  (src/data/holeScenes/<n>.json, schema 2 or 3) – coordinates in 1/100 lane widths, y down:
 //   surface.outline  [[x,y],…]  closed ring = the playing surface; its edges are the BORDER (Bande)
-//   obstacles        [{ kind, points:[[x,y],…] }]  extra closed rings inside the surface (bankable)
+//   obstacles        [{ kind, points:[[x,y],…], label?, outside? }]  SOLID obstacles inside the surface (bankable, the
+//                    ball cannot pass): kind 'block' | 'stone' | 'wall' | 'planter' | 'tunnel' | 'post' | 'tube'
+//   features         [{ kind, … }]  NOT solid, drawn on the surface (schema 3):
+//                      plate { points }            plate / marked square around the hole
+//                      steps { a:[x,y], b:[x,y], dir:[dx,dy] }   step edge across the lane, dir = downhill
+//                      slope { at, dir }           slope arrow (downhill)
+//                      hill  { at, r }             wave / bump
+//                      ramp  { points, dir, height?, landing?:[x,y] }   Schanze: ball rises along dir, may
+//                                                  jump to `landing` (dashed arc)
+//                      gate  { a, b }              gate (two posts), net { points }
+//   portals          [{ id, kind:'tunnel'|'tube'|'pipe', entry:[x,y], exits:[[x,y],…], label? }]
+//                    the ball disappears at `entry` and comes out at one of the `exits`
+//   teeShot          { text, at?:[x,y], animate:false }  a first stage that is only DESCRIBED (e.g. Bahn 7:
+//                    tee shot up to the circle); the animated line then starts at a typical lie (line.tee)
 //   hole             { at:[x,y], r }
-//   line             { tee:[x,y], banks:[[x,y],…], example?, note? }   <- editable part
+//   line             { tee:[x,y], banks:[[x,y],…], portal?:{ id, exit?, entry?, exitAt? }, banksAfter?,
+//                      example?, note? }   <- editable part
 //   confidence       'gut' | 'grob'  (optional; 'grob' = rough trace from video, shown with a hint)
 //   filmed           { label, points:[[x,y,tMs],…], extrapolatedFromMs?, dropAtMs?, outcome?, notes? }  (optional, schema 3)
 //   camera           { H:[9 numbers], size:[w,h] }  homography units -> video image px (view «Wie im Video»)
 //   context          { pavingMargin, landmarks:[{ kind:'lamp'|'tree', at:[x,y], r }] }  (decoration)
-// The ball path is tee -> bank 1 -> … -> bank n -> hole, straight segments only.
+// The ball path is tee -> banks -> [portal entry ~> exit -> banksAfter] -> hole, straight segments only;
+// the entry ~> exit segment runs underground (ball hidden, dashed connector).
 // Bank points always sit ON a border edge (snapToBorder).
 
 const EPS = 1e-9
@@ -23,7 +38,7 @@ export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
 /** All closed rings whose edges act as border. */
 export function rings(scene) {
-  return [scene.surface.outline, ...(scene.obstacles || []).map((o) => o.points)]
+  return [scene.surface.outline, ...solidObstacles(scene).map((o) => o.points)]
 }
 
 /** Border edges: [{ a, b, ring, index, len }] */
@@ -82,15 +97,43 @@ function inRing(pts, p) {
 /** True when p lies on the playing surface (inside the outline, outside every obstacle). */
 export function onSurface(scene, p) {
   if (!inRing(scene.surface.outline, p)) return false
-  return !(scene.obstacles || []).some((o) => inRing(o.points, p))
+  return !solidObstacles(scene).some((o) => inRing(o.points, p))
 }
+/** Obstacles on the playing surface (solid, bankable). `outside: true` ones (rock garden, wall behind
+ *  the bowl) are drawn but do not take part in the geometry. */
+export const solidObstacles = (scene) => (scene.obstacles || []).filter((o) => !o.outside)
 
 /** Hole position: the line may carry its own (edited) hole position, default = scene.hole.at. */
 export const holeOf = (scene, line = scene.line) => (line && line.hole) || scene.hole.at
 
-/** Ball path: tee, banks, hole. */
+/** The portal the line uses (with editor overrides for entry / exit applied), or null. */
+export function portalOf(scene, line = scene.line) {
+  const lp = line && line.portal
+  if (!lp) return null
+  const p = (scene.portals || []).find((x) => x.id === lp.id)
+  if (!p || !p.exits || !p.exits.length) return null
+  const exitIndex = Math.min(Math.max(0, lp.exit || 0), p.exits.length - 1)
+  return { ...p, entry: lp.entry || p.entry, exit: lp.exitAt || p.exits[exitIndex], exitIndex }
+}
+
+/** Path nodes: [{ p, type: 'tee'|'bank'|'entry'|'exit'|'hole', after? }] */
+export function pathNodes(scene, line = scene.line) {
+  const nodes = [{ p: line.tee, type: 'tee' }]
+  for (const b of line.banks || []) nodes.push({ p: b, type: 'bank' })
+  const po = portalOf(scene, line)
+  if (po) {
+    nodes.push({ p: po.entry, type: 'entry' }, { p: po.exit, type: 'exit' })
+    for (const b of line.banksAfter || []) nodes.push({ p: b, type: 'bank', after: true })
+  }
+  nodes.push({ p: holeOf(scene, line), type: 'hole' })
+  return nodes
+}
+/** True when the segment ending at node i runs underground (portal entry -> exit). */
+export const isUnder = (nodes, i) => i > 0 && nodes[i - 1].type === 'entry' && nodes[i].type === 'exit'
+
+/** Ball path points: tee, banks, [entry, exit, banksAfter], hole. */
 export function pathPoints(scene, line = scene.line) {
-  return [line.tee, ...(line.banks || []), holeOf(scene, line)]
+  return pathNodes(scene, line).map((n) => n.p)
 }
 
 export function pathLength(pts) {
@@ -101,10 +144,13 @@ export function pathLength(pts) {
 
 /** Angle in degrees between the incoming and outgoing leg at a bank point (reflection law check). */
 export function bankAngles(scene, line = scene.line) {
-  const pts = pathPoints(scene, line)
-  return (line.banks || []).map((bk, i) => {
-    const prev = pts[i]
-    const next = pts[i + 2]
+  const nodes = pathNodes(scene, line)
+  const out = []
+  nodes.forEach((nd, i) => {
+    if (nd.type !== 'bank') return
+    const bk = nd.p
+    const prev = nodes[i - 1].p
+    const next = nodes[i + 1].p
     const s = snapToBorder(scene, bk)
     const n = s.normal
     const din = unit([bk[0] - prev[0], bk[1] - prev[1]])
@@ -112,8 +158,9 @@ export function bankAngles(scene, line = scene.line) {
     // angle to the normal: incident uses -din (pointing back to the tee), reflected uses dout
     const ai = angleDeg(n, [-din[0], -din[1]])
     const ao = angleDeg(n, dout)
-    return { incidence: ai, reflection: ao, diff: Math.abs(ai - ao) }
+    out.push({ incidence: ai, reflection: ao, diff: Math.abs(ai - ao), after: !!nd.after })
   })
+  return out
 }
 const unit = (v) => {
   const l = Math.hypot(v[0], v[1]) || 1
@@ -123,16 +170,20 @@ const angleDeg = (a, b) => (Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1
 
 /** Do all legs stay on the playing surface? (sampled; tolerance for points on the border) */
 export function legsOnSurface(scene, line = scene.line) {
-  const pts = pathPoints(scene, line)
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1]
-    const b = pts[i]
-    const n = Math.max(8, Math.ceil(dist(a, b) / 6))
-    for (let k = 1; k < n; k++) {
-      const t = k / n
-      const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-      if (!onSurface(scene, p) && !nearBorder(scene, p, 1.5)) return false
-    }
+  const nodes = pathNodes(scene, line)
+  for (let i = 1; i < nodes.length; i++) {
+    if (isUnder(nodes, i)) continue // underground: the tunnel / pipe connects entry and exit
+    if (!segmentOnSurface(scene, nodes[i - 1].p, nodes[i].p)) return false
+  }
+  return true
+}
+/** A straight leg a -> b stays on the surface and does not cross a solid obstacle (sampled). */
+export function segmentOnSurface(scene, a, b) {
+  const n = Math.max(8, Math.ceil(dist(a, b) / 6))
+  for (let k = 1; k < n; k++) {
+    const t = k / n
+    const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+    if (!onSurface(scene, p) && !nearBorder(scene, p, 1.5)) return false
   }
   return true
 }
@@ -146,8 +197,16 @@ function nearBorder(scene, p, tol) {
  * edge, both legs on the surface) are returned, shortest total path first, distinct locations only.
  */
 export function suggestBanks(scene, line = scene.line, minEdge = 20) {
-  const tee = line.tee
-  const hole = holeOf(scene, line)
+  const po = portalOf(scene, line)
+  return suggestBanksBetween(scene, line.tee, po ? po.entry : holeOf(scene, line), minEdge)
+}
+/** Portal holes: bank suggestions for the second part (portal exit -> hole). */
+export function suggestBanksAfter(scene, line = scene.line, minEdge = 20) {
+  const po = portalOf(scene, line)
+  return po ? suggestBanksBetween(scene, po.exit, holeOf(scene, line), minEdge) : []
+}
+/** Mirror-method suggestions for one straight part a -> b (a = tee / portal exit, b = portal entry / hole). */
+export function suggestBanksBetween(scene, tee, hole, minEdge = 20) {
   const found = []
   for (const e of borderEdges(scene)) {
     if (e.len < minEdge) continue
@@ -166,7 +225,7 @@ export function suggestBanks(scene, line = scene.line, minEdge = 20) {
     if (t <= 0.02 || t >= 0.98 || u < 0 || u > e.len) continue
     const p = [tee[0] + r[0] * t, tee[1] + r[1] * t]
     const cand = { point: p.map((v) => Math.round(v * 10) / 10), path: dist(tee, p) + dist(p, hole), edge: e }
-    if (!legsOnSurface(scene, { tee, banks: [cand.point], hole })) continue
+    if (!segmentOnSurface(scene, tee, cand.point) || !segmentOnSurface(scene, cand.point, hole)) continue
     if (found.some((f) => dist(f.point, cand.point) < 40)) continue
     found.push(cand)
   }
@@ -182,21 +241,37 @@ export function rollSeconds(len) {
 /** Position along the path (0..1 of the length) after u (0..1) of the roll time: friction, ends at rest. */
 export const rollEase = (u) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 1.6)
 
+/** Effective (time) length of an underground segment: the ball is hidden, a short pause. */
+export const underLength = (real) => 30 + real * 0.25
+
 export function buildTimeline(scene, line = scene.line, timing = DEFAULT_TIMING) {
-  const pts = pathPoints(scene, line)
-  const len = pathLength(pts)
-  const roll = rollSeconds(len)
-  const nb = (line.banks || []).length
+  const nodes = pathNodes(scene, line)
+  const pts = nodes.map((n) => n.p)
+  // cumulative distances use the EFFECTIVE length (underground segments are shortened)
   const cum = [0]
-  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist(pts[i - 1], pts[i]))
+  for (let i = 1; i < pts.length; i++) {
+    const d = dist(pts[i - 1], pts[i])
+    cum.push(cum[i - 1] + (isUnder(nodes, i) ? underLength(d) : d))
+  }
+  const len = cum[cum.length - 1]
+  const roll = rollSeconds(len)
   const t0 = timing.idle
   // time at which the ball has covered distance s (inverse of rollEase)
-  const timeAt = (s) => roll * (1 - Math.pow(1 - Math.min(1, s / len), 1 / 1.6))
+  const timeAt = (s) => roll * (1 - Math.pow(1 - Math.min(1, s / (len || 1)), 1 / 1.6))
   const hits = []
-  for (let k = 1; k <= nb; k++) hits.push({ index: k - 1, s: cum[k], t: t0 + timeAt(cum[k]) + timing.bankPause * (k - 1), point: pts[k] })
+  const events = [] // portal entry / exit
+  let nb = 0
+  nodes.forEach((nd, k) => {
+    if (nd.type === 'bank') {
+      hits.push({ index: nb, s: cum[k], t: t0 + timeAt(cum[k]) + timing.bankPause * nb, point: pts[k], node: k, after: !!nd.after })
+      nb++
+    } else if (nd.type === 'entry' || nd.type === 'exit') {
+      events.push({ type: nd.type, s: cum[k], t: t0 + timeAt(cum[k]) + timing.bankPause * nb, point: pts[k], node: k })
+    }
+  })
   const tRollEnd = t0 + roll + timing.bankPause * nb
   return {
-    pts, len, roll, cum, hits, t0, tRollEnd,
+    nodes, pts, len, roll, cum, hits, events, t0, tRollEnd,
     tDropEnd: tRollEnd + timing.drop,
     total: tRollEnd + timing.drop + timing.hold,
     timing,
@@ -210,16 +285,50 @@ function pointAtDistance(pts, cum, s) {
   let i = 1
   while (cum[i] < s) i++
   const f = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1)
-  return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f, i - 1]
+  return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f, i - 1, f]
 }
 
 /**
- * Everything the renderer needs at time t (seconds): ball position, travelled polyline, which bank
- * has just been hit (and how long ago), hole drop, ...
+ * Height of the ball above the surface at p (0 = rolling): ramps lift it along their direction,
+ * a ramp with `landing` gives a parabolic jump from the ramp end to the landing point, hills a bump.
+ * Used for the ball size + shadow offset only (top view).
+ */
+export function liftAt(scene, p) {
+  let h = 0
+  for (const f of scene.features || []) {
+    if (f.kind === 'ramp' && f.points && f.dir) {
+      const d = unit(f.dir)
+      const pr = f.points.map((q) => q[0] * d[0] + q[1] * d[1])
+      const lo = Math.min(...pr)
+      const hi = Math.max(...pr)
+      const v = p[0] * d[0] + p[1] * d[1]
+      const top = f.height ?? 1
+      if (inRing(f.points, p)) h = Math.max(h, (top * (v - lo)) / (hi - lo || 1))
+      else if (f.landing && v > hi) {
+        const L = f.landing[0] * d[0] + f.landing[1] * d[1] - hi
+        // lateral: within the ramp's band
+        const n = [-d[1], d[0]]
+        const lat = f.points.map((q) => q[0] * n[0] + q[1] * n[1])
+        const w = p[0] * n[0] + p[1] * n[1]
+        const ln = f.landing[0] * n[0] + f.landing[1] * n[1]
+        const u = (v - hi) / (L || 1)
+        if (L > 0 && u <= 1 && w >= Math.min(...lat, ln) - 10 && w <= Math.max(...lat, ln) + 10) h = Math.max(h, top * (1 - u * u) + 0.6 * Math.sin(Math.PI * u))
+      }
+    } else if (f.kind === 'hill' && f.at && f.r) {
+      const dd = dist(p, f.at)
+      if (dd < f.r) h = Math.max(h, 0.35 * Math.cos((dd / f.r) * (Math.PI / 2)))
+    }
+  }
+  return h
+}
+
+/**
+ * Everything the renderer needs at time t (seconds): ball position, travelled polyline (split into
+ * rolling and underground parts), which bank has just been hit (and how long ago), hole drop, ...
  */
 export function stateAt(scene, t, line = scene.line, timeline = buildTimeline(scene, line)) {
   const tl = timeline
-  const { pts, cum, len, roll, hits, timing } = tl
+  const { nodes, pts, cum, len, roll, hits, timing } = tl
   // distance covered: time minus bank pauses already spent
   let tt = t - tl.t0
   for (const h of hits) {
@@ -232,8 +341,18 @@ export function stateAt(scene, t, line = scene.line, timeline = buildTimeline(sc
   const travelled = []
   for (let i = 0; i <= seg; i++) travelled.push(pts[i])
   travelled.push([bx, by])
+  // parts: consecutive rolling segments in one polyline, underground segments separate
+  const parts = []
+  for (let i = 1; i < travelled.length; i++) {
+    const under = isUnder(nodes, Math.min(i, nodes.length - 1))
+    const lastPart = parts[parts.length - 1]
+    if (lastPart && lastPart.under === under) lastPart.pts.push(travelled[i])
+    else parts.push({ under, pts: [travelled[i - 1], travelled[i]] })
+  }
+  const underground = s > 0 && s < len && isUnder(nodes, seg + 1)
   const hole = holeOf(scene, line)
-  let ball = { pos: [bx, by], scale: 1, alpha: 1 }
+  const lift = underground ? 0 : liftAt(scene, [bx, by])
+  let ball = { pos: [bx, by], scale: 1 + 0.35 * lift, alpha: underground ? 0 : 1, lift, underground }
   let phase = 'idle'
   if (t >= tl.t0) phase = 'roll'
   if (t >= tl.tRollEnd) phase = 'drop'
@@ -241,7 +360,7 @@ export function stateAt(scene, t, line = scene.line, timeline = buildTimeline(sc
   let drop = 0
   if (phase === 'drop' || phase === 'hold') {
     drop = Math.min(1, (t - tl.tRollEnd) / (timing.drop * 0.7))
-    ball = { pos: hole.slice(), scale: 1 - 0.85 * drop, alpha: 1 - drop }
+    ball = { pos: hole.slice(), scale: 1 - 0.85 * drop, alpha: 1 - drop, lift: 0, underground: false }
   }
   const bankState = hits.map((h) => ({
     index: h.index,
@@ -249,9 +368,10 @@ export function stateAt(scene, t, line = scene.line, timeline = buildTimeline(sc
     hit: t >= h.t,
     age: t >= h.t ? t - h.t : -1, // seconds since the impact
   }))
+  const portalState = tl.events.map((e) => ({ type: e.type, point: e.point, age: t >= e.t ? t - e.t : -1 }))
   const lastHit = [...bankState].reverse().find((b) => b.hit) || null
   return {
-    phase, t, ball, travelled, bankState, lastHit, drop,
+    phase, t, ball, travelled, parts, bankState, portalState, lastHit, drop,
     holeFlash: phase === 'hold' || phase === 'drop' ? Math.max(0, 1 - (t - tl.tRollEnd) / 1.2) : 0,
     teePulse: phase === 'idle' ? 1 : 0,
     progress: len ? s / len : 0,
@@ -301,7 +421,7 @@ function boundsOf(pts) {
  * `scene.viewVideo` (bounds of the outline projected into the video image, own aspect).
  */
 export function withView(scene, aspect = 16 / 6) {
-  const b = boundsOf(scene.surface.outline)
+  const b = boundsOf([...scene.surface.outline, ...(scene.teeShot?.at ? [scene.teeShot.at] : [])])
   const m = 70
   const view = growTo(b.minX - m, b.minY - m, b.maxX + m, b.maxY + m, aspect)
   const out = { ...scene, view }
@@ -370,6 +490,27 @@ export function isValidScene(s) {
   if (s.filmed && (!Array.isArray(s.filmed.points) || s.filmed.points.length < 2 || !s.filmed.points.every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)))) return false
   if (s.camera && !(Array.isArray(s.camera.H) && s.camera.H.length === 9 && s.camera.H.every(Number.isFinite))) return false
   if ((s.obstacles || []).some((o) => !Array.isArray(o.points) || o.points.length < 3 || !o.points.every(ok))) return false
+  if (s.features && (!Array.isArray(s.features) || !s.features.every((f) => validFeature(f, ok)))) return false
+  if (s.portals && (!Array.isArray(s.portals) || !s.portals.every((p) => p && p.id && ok(p.entry) && Array.isArray(p.exits) && p.exits.every(ok)))) return false
+  if (s.teeShot && (typeof s.teeShot.text !== 'string' || (s.teeShot.at && !ok(s.teeShot.at)))) return false
+  if (!validLinePortal(s, s.line, ok)) return false
+  return true
+}
+function validFeature(f, ok) {
+  if (!f || typeof f.kind !== 'string') return false
+  if (f.points && !(Array.isArray(f.points) && f.points.length >= 3 && f.points.every(ok))) return false
+  for (const k of ['at', 'a', 'b', 'dir', 'landing']) if (f[k] && !ok(f[k])) return false
+  if (f.kind === 'ramp' && !(f.points && f.dir)) return false
+  if (f.kind === 'steps' && !(f.a && f.b && f.dir)) return false
+  return true
+}
+function validLinePortal(s, line, ok) {
+  if (line.banksAfter && !(Array.isArray(line.banksAfter) && line.banksAfter.every(ok))) return false
+  if (!line.portal) return true
+  const p = (s.portals || []).find((x) => x.id === line.portal.id)
+  if (!p) return false
+  if (line.portal.entry && !ok(line.portal.entry)) return false
+  if (line.portal.exitAt && !ok(line.portal.exitAt)) return false
   return true
 }
 
@@ -378,13 +519,40 @@ export function lineToDoc(line) {
   const xy = ([x, y]) => ({ x, y })
   const doc = { tee: xy(line.tee), banks: (line.banks || []).map(xy), example: !!line.example }
   if (line.hole) doc.hole = xy(line.hole)
+  if (line.portal) {
+    doc.portal = { id: String(line.portal.id), exit: line.portal.exit || 0 }
+    if (line.portal.entry) doc.portal.entry = xy(line.portal.entry)
+    if (line.portal.exitAt) doc.portal.exitAt = xy(line.portal.exitAt)
+    doc.banksAfter = (line.banksAfter || []).map(xy)
+  }
   return doc
 }
 export function lineFromDoc(doc) {
   const pt = (p) => [Number(p.x), Number(p.y)]
   const line = { tee: pt(doc.tee), banks: (doc.banks || []).map(pt), example: !!doc.example, note: doc.example ? doc.note || EXAMPLE_NOTE : '' }
   if (doc.hole) line.hole = pt(doc.hole)
+  if (doc.portal) {
+    line.portal = { id: String(doc.portal.id), exit: Number(doc.portal.exit) || 0 }
+    if (doc.portal.entry) line.portal.entry = pt(doc.portal.entry)
+    if (doc.portal.exitAt) line.portal.exitAt = pt(doc.portal.exitAt)
+    line.banksAfter = (doc.banksAfter || []).map(pt)
+  }
   return line
+}
+
+/** Limits for a line saved for everybody (holeLines/{n}.line); mirrored in firestore.rules. */
+export const SHARED_LINE_LIMITS = { banks: 6, bytes: 2000, coord: 5000 }
+/** Validates a line doc before it is written for everybody. Returns an error text or '' when fine. */
+export function sharedLineError(scene, doc) {
+  const L = SHARED_LINE_LIMITS
+  const pts = [doc.tee, doc.hole, ...(doc.banks || []), ...(doc.banksAfter || []), doc.portal?.entry, doc.portal?.exitAt].filter(Boolean)
+  if (!pts.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= L.coord && Math.abs(p.y) <= L.coord)) return 'Ungültige Koordinaten.'
+  if ((doc.banks || []).length > L.banks || (doc.banksAfter || []).length > L.banks) return `Höchstens ${L.banks} Banden pro Abschnitt.`
+  if (JSON.stringify(doc).length > L.bytes) return 'Linie zu gross.'
+  const line = lineFromDoc(doc)
+  if (scene && !validLinePortal(scene, line, (p) => Array.isArray(p) && p.every(Number.isFinite))) return 'Unbekannter Tunnel/Einlauf.'
+  if (scene && !onSurface(scene, line.tee)) return 'Abschlag liegt nicht auf der Bahn.'
+  return ''
 }
 
 const LS_KEY = (n) => `holeLine:v1:${n}`
@@ -411,14 +579,24 @@ const numbers = Object.keys(loaders).map((k) => Number(k.match(/(\d+)\.json$/)[1
 export const hasScene = (n) => numbers.includes(Number(n))
 
 /** Loads scene n (JSON bundled as a lazy chunk), applies a local line override, adds the view. */
-export async function loadScene(n, aspect) {
+export async function loadScene(n, aspect, opts = {}) {
   const key = Object.keys(loaders).find((k) => k.endsWith(`/${n}.json`))
   if (!key) return null
   const mod = await loaders[key]()
   const base = mod.default || mod
   if (!isValidScene(base)) return null
-  const local = loadLineLocal(n)
-  const scene = local ? { ...base, line: local } : base
+  // order: this device's local draft > line saved for everybody (Firestore holeLines/{n}) > bundled JSON
+  const local = opts.ignoreLocal ? null : loadLineLocal(n)
+  let shared = null
+  if (opts.shared) {
+    try {
+      const l = lineFromDoc(opts.shared)
+      if (!sharedLineError(base, opts.shared)) shared = l
+    } catch {
+      shared = null
+    }
+  }
+  const scene = local ? { ...base, line: local, lineSource: 'local' } : shared ? { ...base, line: shared, lineSource: 'shared' } : { ...base, lineSource: 'default' }
   return withView(scene, aspect)
 }
 

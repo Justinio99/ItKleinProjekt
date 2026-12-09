@@ -23,6 +23,13 @@
             <rect width="200" height="100" fill="#3c7a45" />
             <rect y="100" width="200" height="100" fill="#438550" />
           </pattern>
+          <pattern id="hs-ramp" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="10" height="10" fill="#e7b04a" />
+            <rect width="4" height="10" fill="#c98f2a" />
+          </pattern>
+          <pattern id="hs-net" width="8" height="8" patternUnits="userSpaceOnUse">
+            <path d="M0 0L8 8M8 0L0 8" stroke="rgba(255,255,255,0.75)" stroke-width="0.8" />
+          </pattern>
           <linearGradient id="hs-clay" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="#cf6150" />
             <stop offset="1" stop-color="#bd5041" />
@@ -57,8 +64,33 @@
         </template>
         <path :d="outlineD" fill="url(#hs-clay)" />
         <path :d="outlineD" fill="none" stroke="rgba(0,0,0,0.28)" :stroke-width="px * 2" />
-        <g v-for="(o, i) in obstacleD" :key="`ob${i}`">
-          <path :d="o" fill="#8d969d" stroke="#8d969d" :stroke-width="isVideo ? px * 2 : 12" stroke-linejoin="round" />
+        <!-- markings on the surface (not solid): plate, steps, slopes, waves, ramps, gates, nets -->
+        <g v-for="(f, i) in featureViews" :key="`ft${i}`" :class="`ft ft-${f.kind}`">
+          <path v-for="(d, j) in f.fills" :key="`ff${j}`" :d="d" class="fill" :stroke-width="px * 1.4" />
+          <path v-for="(d, j) in f.lines" :key="`fl${j}`" :d="d" class="line" :stroke-width="px * (f.kind === 'steps' ? 2.6 : 2)" />
+          <path v-for="(d, j) in f.dashed" :key="`fd${j}`" :d="d" class="dash" :stroke-width="px * 2" :stroke-dasharray="`${px * 5} ${px * 4}`" />
+          <circle v-for="(c, j) in f.dots" :key="`fc${j}`" :cx="c[0]" :cy="c[1]" :r="px * 3.6" class="dot" :stroke-width="px * 1.2" />
+        </g>
+
+        <!-- solid obstacles (the ball bounces off them): own colour per kind -->
+        <g v-for="(o, i) in obstacleViews" :key="`ob${i}`" :class="`ob ob-${o.kind}`">
+          <path :d="o.d" class="shadow" :transform="`translate(${px * 1.5} ${px * 2.5})`" />
+          <path :d="o.d" class="body" :stroke-width="px * 1.6" stroke-linejoin="round" />
+          <path v-if="o.inner" :d="o.inner" class="inner" />
+        </g>
+
+        <!-- portals: tunnel / pipe entry and exit(s), underground connection -->
+        <g v-for="(pv, i) in portalViews" :key="`pt${i}`" class="portal">
+          <path v-for="(d, j) in pv.links" :key="`pl${j}`" :d="d" class="link" :stroke-width="px * 2" :stroke-dasharray="`${px * 2} ${px * 5}`" />
+          <circle :cx="pv.entry[0]" :cy="pv.entry[1]" :r="px * 7" class="entry" :stroke-width="px * 2.2" />
+          <circle :cx="pv.entry[0]" :cy="pv.entry[1]" :r="px * 3" fill="#120b10" />
+          <g v-for="(ex, j) in pv.exits" :key="`px${j}`" :opacity="ex.used ? 1 : 0.55">
+            <circle :cx="ex.p[0]" :cy="ex.p[1]" :r="px * 7" class="exit" :stroke-width="px * 2.2" />
+            <path :d="ex.arrow" class="exit-arrow" :stroke-width="px * 2" />
+          </g>
+        </g>
+        <g v-if="!isVideo" class="txt">
+          <text v-for="(lb, i) in labels" :key="`lb${i}`" :x="lb.p[0]" :y="lb.p[1]" text-anchor="middle" :font-size="px * 10.5" :class="lb.cls">{{ lb.text }}</text>
         </g>
 
         <!-- dimensions (technical drawing, top view only) -->
@@ -88,8 +120,16 @@
         <!-- ideal line: ghost, travelled, bank markers -->
         <g v-if="showLine">
           <path :d="ghostD" class="ghost" :stroke-width="px * 2" :stroke-dasharray="`${px * 7} ${px * 6}`" />
-          <path :d="doneD" class="trace-glow" :stroke-width="px * 8" />
-          <path :d="doneD" class="trace" :stroke-width="px * 3" />
+          <template v-for="(pt, i) in doneParts" :key="`dp${i}`">
+            <path v-if="pt.under" :d="pt.d" class="trace-under" :stroke-width="px * 2.6" :stroke-dasharray="`${px * 2} ${px * 5}`" />
+            <template v-else>
+              <path :d="pt.d" class="trace-glow" :stroke-width="px * 8" />
+              <path :d="pt.d" class="trace" :stroke-width="px * 3" />
+            </template>
+          </template>
+          <g v-for="(ev, i) in portalPulses" :key="`pp${i}`">
+            <circle :cx="ev.p[0]" :cy="ev.p[1]" :r="px * (8 + ev.age * 40)" fill="none" stroke="#c9a7ff" :stroke-width="px * 3" :opacity="Math.max(0, 1 - ev.age / 1.1)" />
+          </g>
 
           <g v-for="(bk, i) in bankViews" :key="`bk${i}`">
             <line :x1="bk.p[0] - bk.n[0] * px * 26" :y1="bk.p[1] - bk.n[1] * px * 26" :x2="bk.p[0] + bk.n[0] * px * 34" :y2="bk.p[1] + bk.n[1] * px * 34" class="normal" :stroke-width="px * 1.4" :stroke-dasharray="`${px * 4} ${px * 4}`" />
@@ -103,10 +143,14 @@
         </g>
 
         <!-- tee + labels -->
+        <g v-if="teeShotP">
+          <circle :cx="teeShotP[0]" :cy="teeShotP[1]" :r="px * 7" fill="rgba(255,255,255,0.1)" stroke="#fff" :stroke-width="px * 1.6" :stroke-dasharray="`${px * 3} ${px * 3}`" />
+          <text :x="teeShotP[0]" :y="teeShotP[1] + px * 22" text-anchor="middle" class="lbl" :font-size="px * 11">Abschlag{{ (scene.portals || []).length ? ' → Röhre' : '' }}</text>
+        </g>
         <g v-if="showLine || showFilmed">
           <circle :cx="teeP[0]" :cy="teeP[1]" :r="px * (7 + 3 * st.teePulse * pulse)" fill="rgba(255,255,255,0.15)" stroke="#fff" :stroke-width="px * 2" />
           <path :d="`M${teeP[0] - px * 4} ${teeP[1]}H${teeP[0] + px * 4}M${teeP[0]} ${teeP[1] - px * 4}V${teeP[1] + px * 4}`" stroke="#fff" :stroke-width="px * 1.4" />
-          <text :x="teeP[0]" :y="teeP[1] + px * 24" text-anchor="middle" class="lbl" :font-size="px * 12">Abschlag</text>
+          <text :x="teeP[0]" :y="teeP[1] + px * 24" text-anchor="middle" class="lbl" :font-size="px * 12">{{ scene.teeShot ? 'Lage im Kreis' : 'Abschlag' }}</text>
           <text :x="holeP[0]" :y="holeP[1] + px * 30" text-anchor="middle" class="lbl gold" :font-size="px * 12">Loch</text>
         </g>
 
@@ -117,7 +161,7 @@
 
         <!-- ideal ball -->
         <g v-if="showLine && st.ball.alpha > 0.02">
-          <ellipse :cx="ballP[0] + px * 1.5" :cy="ballP[1] + px * 2.2" :rx="ballR * st.ball.scale" :ry="ballR * st.ball.scale * 0.7" fill="rgba(0,0,0,0.35)" :opacity="st.ball.alpha" />
+          <ellipse :cx="ballP[0] + px * (1.5 + 9 * st.ball.lift)" :cy="ballP[1] + px * (2.2 + 12 * st.ball.lift)" :rx="ballR * st.ball.scale" :ry="ballR * st.ball.scale * 0.7" fill="rgba(0,0,0,0.35)" :opacity="st.ball.alpha" />
           <circle :cx="ballP[0]" :cy="ballP[1]" :r="ballR * st.ball.scale" fill="#ee2f2f" stroke="#fff" :stroke-width="px * 1.4" :opacity="st.ball.alpha" />
           <circle :cx="ballP[0] - ballR * 0.3" :cy="ballP[1] - ballR * 0.3" :r="ballR * 0.28 * st.ball.scale" fill="rgba(255,255,255,0.85)" :opacity="st.ball.alpha" />
         </g>
@@ -130,6 +174,17 @@
           <g v-for="(bk, i) in line_.banks" :key="`hb${i}`" class="handle" @pointerdown.prevent="startDrag($event, 'bank', i)">
             <circle :cx="bk[0]" :cy="bk[1]" :r="px * 16" fill="rgba(255,159,67,0.18)" stroke="#ff9f43" :stroke-width="px * 1.4" />
           </g>
+          <template v-if="usedPortal">
+            <g v-for="(bk, i) in line_.banksAfter || []" :key="`ha${i}`" class="handle" @pointerdown.prevent="startDrag($event, 'bankAfter', i)">
+              <circle :cx="bk[0]" :cy="bk[1]" :r="px * 16" fill="rgba(255,159,67,0.18)" stroke="#ff9f43" :stroke-width="px * 1.4" />
+            </g>
+            <g class="handle" @pointerdown.prevent="startDrag($event, 'entry', 0)">
+              <circle :cx="usedPortal.entry[0]" :cy="usedPortal.entry[1]" :r="px * 16" fill="rgba(201,167,255,0.15)" stroke="#c9a7ff" :stroke-width="px * 1.4" />
+            </g>
+            <g class="handle" @pointerdown.prevent="startDrag($event, 'exit', 0)">
+              <circle :cx="usedPortal.exit[0]" :cy="usedPortal.exit[1]" :r="px * 16" fill="rgba(201,167,255,0.15)" stroke="#c9a7ff" :stroke-width="px * 1.4" stroke-dasharray="4 3" />
+            </g>
+          </template>
           <g class="handle" @pointerdown.prevent="startDrag($event, 'hole', 0)">
             <circle :cx="hole[0]" :cy="hole[1]" :r="px * 16" fill="rgba(255,210,63,0.12)" stroke="#ffd23f" :stroke-width="px * 1.4" stroke-dasharray="4 3" />
           </g>
@@ -152,12 +207,17 @@
           Gefilmter Schlag
         </button>
       </li>
+      <li v-for="k in legendKinds" :key="k.kind" class="key-note obstacle-key">
+        <img :src="k.src" width="22" height="14" alt="" aria-hidden="true">
+        {{ k.label }}
+      </li>
       <li v-if="film && showFilmed" class="key-note">
         <svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="29" y2="5" stroke="#7cc4ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 4" /></svg>
         extrapoliert
       </li>
     </ul>
     <p v-if="showControls && film && showFilmed && scene.filmed.outcome" class="outcome">{{ scene.filmed.outcome }}</p>
+    <p v-if="showControls && scene.teeShot" class="outcome teeshot"><b>Abschlag:</b> {{ scene.teeShot.text }}</p>
 
     <figcaption v-if="showControls" class="bar">
       <template v-if="hasVideoView">
@@ -175,8 +235,10 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
-  EXAMPLE_NOTE, buildTimeline, cameraTarget, filmedAt, holeOf, loopSeconds, onSurface, pathPoints, project, snapToBorder, stateAt,
+  EXAMPLE_NOTE, buildTimeline, cameraTarget, filmedAt, holeOf, isUnder, loopSeconds, onSurface, pathNodes, portalOf, project,
+  snapToBorder, stateAt,
 } from '../../lib/holeScene'
+import { LEGEND, obstacleKinds } from './holeLegend'
 
 // Diagram of one hole, fully driven by scene data (lib/holeScene.js): playing surface + border, tee,
 // bank points and hole. Layers: «Ideallinie» (tee -> bank(s) -> hole, animated) and «Gefilmter Schlag»
@@ -256,7 +318,123 @@ const projPoly = (pts) => (pts.length > 1 ? polyD(pts.map(P.value)) : '')
 const outlineD = computed(() => projRing(props.scene.surface.outline))
 const rimD = computed(() => (props.scene.surface.rim ? projRing(props.scene.surface.rim) : ''))
 const pavingD = computed(() => (props.scene.context?.paving ? projRing(props.scene.context.paving) : ''))
-const obstacleD = computed(() => (props.scene.obstacles || []).map((o) => projRing(o.points)))
+const centroid = (pts) => [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length]
+const shrink = (pts, k) => {
+  const c = centroid(pts)
+  return pts.map((p) => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k])
+}
+const obstacleViews = computed(() =>
+  (props.scene.obstacles || []).map((o) => ({
+    kind: o.kind || 'block',
+    d: projRing(o.points),
+    inner: o.kind === 'planter' ? projRing(shrink(o.points, 0.72)) : o.kind === 'tunnel' ? projRing(shrink(o.points, 0.5)) : '',
+  })),
+)
+const usedPortal = computed(() => portalOf(props.scene, line_.value))
+const add = (p, v, k) => [p[0] + v[0] * k, p[1] + v[1] * k]
+const nrm = (v) => {
+  const l = Math.hypot(v[0], v[1]) || 1
+  return [v[0] / l, v[1] / l]
+}
+/** chevron (scene units) at p pointing along unit d, size s */
+const chevron = (p, d, sz) => {
+  const n = [-d[1], d[0]]
+  return [add(add(p, d, -sz * 0.6), n, sz), add(p, d, sz * 0.4), add(add(p, d, -sz * 0.6), n, -sz)]
+}
+const arrowPts = (from, to, sz = 7) => {
+  const d = nrm([to[0] - from[0], to[1] - from[1]])
+  return { shaft: [from, to], head: chevron(to, d, sz) }
+}
+const featureViews = computed(() =>
+  (props.scene.features || []).map((f) => {
+    const v = { kind: f.kind, fills: [], lines: [], dashed: [], dots: [] }
+    if (f.kind === 'plate' && f.points) v.fills.push(projRing(f.points))
+    else if (f.kind === 'steps' && f.a && f.b) {
+      v.lines.push(projPoly([f.a, f.b]))
+      const d = nrm(f.dir)
+      for (const t of [0.25, 0.5, 0.75]) {
+        const m = [f.a[0] + (f.b[0] - f.a[0]) * t, f.a[1] + (f.b[1] - f.a[1]) * t]
+        v.lines.push(projPoly(chevron(add(m, d, 8), d, 5)))
+      }
+    } else if (f.kind === 'slope' && f.at && f.dir) {
+      const d = nrm(f.dir)
+      const len = f.len || 30
+      const a = arrowPts(add(f.at, d, -len / 2), add(f.at, d, len / 2))
+      v.lines.push(projPoly(a.shaft), projPoly(a.head))
+    } else if (f.kind === 'hill' && f.at && f.r) {
+      for (const k of [1, 0.62, 0.28]) v.lines.push(projRing(circlePts(f.at, f.r * k, 32)))
+    } else if (f.kind === 'ramp' && f.points && f.dir) {
+      v.fills.push(projRing(f.points))
+      const d = nrm(f.dir)
+      const c = centroid(f.points)
+      const pr = f.points.map((q) => (q[0] - c[0]) * d[0] + (q[1] - c[1]) * d[1])
+      const span = Math.max(...pr) - Math.min(...pr)
+      for (const t of [-0.25, 0, 0.25]) v.lines.push(projPoly(chevron(add(c, d, t * span), d, 9)))
+      if (f.landing) {
+        const front = add(c, d, Math.max(...pr))
+        const mid = [(front[0] + f.landing[0]) / 2, (front[1] + f.landing[1]) / 2]
+        const nn = [-d[1], d[0]]
+        const ctl = add(mid, nn, -dist2(front, f.landing) * 0.35)
+        const arc = Array.from({ length: 13 }, (_, i) => {
+          const u = i / 12
+          return [(1 - u) * (1 - u) * front[0] + 2 * u * (1 - u) * ctl[0] + u * u * f.landing[0], (1 - u) * (1 - u) * front[1] + 2 * u * (1 - u) * ctl[1] + u * u * f.landing[1]]
+        })
+        v.dashed.push(projPoly(arc), projRing(circlePts(f.landing, 14, 20)))
+      }
+    } else if (f.kind === 'gate' && f.a && f.b) {
+      v.dashed.push(projPoly([f.a, f.b]))
+      v.dots.push(P.value(f.a), P.value(f.b))
+    } else if (f.kind === 'net' && f.points) v.fills.push(projRing(f.points))
+    return v
+  }),
+)
+const dist2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+const portalViews = computed(() => {
+  const used = usedPortal.value
+  return (props.scene.portals || []).map((pt) => {
+    const isUsed = used && used.id === pt.id
+    const entry = isUsed ? used.entry : pt.entry
+    const exits = pt.exits.map((e, j) => (isUsed && j === used.exitIndex ? used.exit : e))
+    return {
+      entry: P.value(entry),
+      links: exits.map((e) => projPoly(pt.via ? [entry, ...pt.via, e] : [entry, e])),
+      exits: exits.map((e, j) => {
+        const prev = pt.via ? pt.via[pt.via.length - 1] : entry
+        const a = arrowPts(e, add(e, nrm([e[0] - prev[0], e[1] - prev[1]]), 22), 6)
+        return { p: P.value(e), used: !used || !isUsed || j === used.exitIndex, arrow: projPoly([...a.shaft, ...a.head.slice(0, 1), a.shaft[1], a.head[2]]) }
+      }),
+    }
+  })
+})
+const labels = computed(() => {
+  const out = []
+  // obstacle labels just below the obstacle (outside it), portal labels beyond the opening
+  for (const o of props.scene.obstacles || []) {
+    if (!o.label) continue
+    const c = centroid(o.points)
+    const y = o.outside ? Math.min(...o.points.map((q) => q[1])) - 8 : Math.max(...o.points.map((q) => q[1])) + 16
+    out.push({ p: [c[0], y], text: o.label, cls: 'ob-lbl' })
+  }
+  for (const f of props.scene.features || []) {
+    if (!f.label) continue
+    const at = f.at || (f.points ? centroid(f.points) : f.a && f.b ? [(f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2 - 10] : null)
+    if (at) out.push({ p: at, text: f.label, cls: 'ft-lbl' })
+  }
+  for (const pt of props.scene.portals || []) {
+    const ex0 = pt.exits[0]
+    const away = ex0 ? nrm([pt.entry[0] - ex0[0], pt.entry[1] - ex0[1]]) : [0, -1]
+    const atTee = props.scene.teeShot?.at && dist2(props.scene.teeShot.at, pt.entry) < 25
+    if (!atTee) out.push({ p: add(add(pt.entry, away, 26), [0, -1], 12), text: 'Einlauf', cls: 'pt-lbl' })
+    pt.exits.forEach((e, j) => {
+      const d = nrm([e[0] - pt.entry[0], e[1] - pt.entry[1]])
+      out.push({ p: add(add(e, d, 30), [0, -1], 12), text: pt.exits.length > 1 ? `Auslauf ${j + 1}` : 'Auslauf', cls: 'pt-lbl' })
+    })
+  }
+  return out
+})
+const swatchSrc = (svg) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="22" height="14" viewBox="0 0 22 14">${svg}</svg>`)}`
+const legendKinds = computed(() => obstacleKinds(props.scene).map((k) => ({ kind: k, label: LEGEND[k].label, src: swatchSrc(LEGEND[k].swatch) })))
+const teeShotP = computed(() => (props.scene.teeShot?.at ? P.value(props.scene.teeShot.at) : null))
 const landmarks = computed(() => (isVideo.value ? [] : props.scene.context?.landmarks || []))
 const circlePts = (c, r, n = 28) => Array.from({ length: n }, (_, i) => [c[0] + r * Math.cos((i / n) * 2 * Math.PI), c[1] + r * Math.sin((i / n) * 2 * Math.PI)])
 const holeD = computed(() => {
@@ -272,8 +450,18 @@ const holeP = computed(() => P.value(hole.value))
 const teeP = computed(() => P.value(line_.value.tee))
 const ballP = computed(() => P.value(st.value.ball.pos))
 const filmP = computed(() => (film.value ? P.value(film.value.pos) : [0, 0]))
-const ghostD = computed(() => projPoly(pathPoints(props.scene, line_.value)))
-const doneD = computed(() => (st.value.travelled.length > 1 ? projPoly(st.value.travelled) : ''))
+const ghostD = computed(() => {
+  // rolling parts only; the underground part is drawn by the portal connector
+  const nodes = pathNodes(props.scene, line_.value)
+  const runs = [[nodes[0].p]]
+  for (let i = 1; i < nodes.length; i++) {
+    if (isUnder(nodes, i)) runs.push([nodes[i].p])
+    else runs[runs.length - 1].push(nodes[i].p)
+  }
+  return runs.filter((r) => r.length > 1).map(projPoly).join(' ')
+})
+const doneParts = computed(() => (st.value.parts || []).map((pt) => ({ under: pt.under, d: projPoly(pt.pts) })))
+const portalPulses = computed(() => (st.value.portalState || []).filter((e) => e.age >= 0 && e.age < 1.1).map((e) => ({ p: P.value(e.point), age: e.age })))
 const filmGhostD = computed(() => (props.scene.filmed ? projPoly(props.scene.filmed.points.map((p) => [p[0], p[1]])) : ''))
 const filmSolidD = computed(() => (film.value ? projPoly(film.value.solid) : ''))
 const filmDashD = computed(() => (film.value ? projPoly(film.value.dashed) : ''))
@@ -330,14 +518,18 @@ function arc(p, from, to, r) {
   return `M${f1(a[0])} ${f1(a[1])}A${f1(r)} ${f1(r)} 0 0 ${cross > 0 ? 1 : 0} ${f1(c[0])} ${f1(c[1])}`
 }
 const bankViews = computed(() => {
-  const pts = pathPoints(props.scene, line_.value)
-  return (line_.value.banks || []).map((p, i) => {
+  const nodes = pathNodes(props.scene, line_.value)
+  const banks = []
+  nodes.forEach((nd, k) => {
+    if (nd.type === 'bank') banks.push({ p: nd.p, prev: nodes[k - 1].p, next: nodes[k + 1].p })
+  })
+  return banks.map(({ p, prev, next }, i) => {
     const snap = snapToBorder(props.scene, p)
     const nRaw = snap ? snap.normal : [0, -1]
     const n = dirAt(p, nRaw)
     const pp = P.value(p)
-    const toPrev = dirAt(p, [pts[i][0] - p[0], pts[i][1] - p[1]])
-    const toNext = dirAt(p, [pts[i + 2][0] - p[0], pts[i + 2][1] - p[1]])
+    const toPrev = dirAt(p, [prev[0] - p[0], prev[1] - p[1]])
+    const toNext = dirAt(p, [next[0] - p[0], next[1] - p[1]])
     const state = st.value.bankState[i]
     return {
       p: pp, n,
@@ -419,10 +611,17 @@ function onMove(e) {
   const p = svgPoint(e)
   if (!p) return
   const l = { ...line_.value, banks: [...(line_.value.banks || [])] }
-  if (drag.type === 'bank') {
+  if (l.portal) l.banksAfter = [...(l.banksAfter || [])]
+  const r1 = (q) => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]
+  if (drag.type === 'bank' || drag.type === 'bankAfter') {
     const s = snapToBorder(props.scene, p)
     if (!s) return
-    l.banks[drag.index] = s.point
+    ;(drag.type === 'bank' ? l.banks : l.banksAfter)[drag.index] = s.point
+  } else if (drag.type === 'entry' || drag.type === 'exit') {
+    // portal openings sit at the obstacle's face: keep them on (or right at the edge of) the surface
+    const ok = onSurface(props.scene, p) || (snapToBorder(props.scene, p)?.distance ?? 99) < 6
+    if (!ok) return
+    l.portal = { ...l.portal, [drag.type === 'entry' ? 'entry' : 'exitAt']: r1(p) }
   } else if (drag.type === 'tee') {
     if (!onSurface(props.scene, p)) return
     l.tee = [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]
@@ -504,6 +703,37 @@ watch(mode, () => {
 .arc-out { fill: none; stroke: #5dffaa; }
 .handle { cursor: grab; touch-action: none; }
 .tag.warn { left: auto; right: 8px; top: 8px; bottom: auto; background: rgba(255, 255, 255, 0.92); color: #7a2a00; }
+.trace-under { fill: none; stroke: #c9a7ff; stroke-linecap: round; }
+.ft .fill { fill: rgba(255, 255, 255, 0.08); stroke: rgba(255, 255, 255, 0.55); }
+.ft .line { fill: none; stroke: rgba(255, 255, 255, 0.85); stroke-linecap: round; stroke-linejoin: round; }
+.ft .dash { fill: none; stroke: #ffe08a; stroke-linecap: round; }
+.ft .dot { fill: #33363a; stroke: #fff; }
+.ft-plate .fill { fill: #e48a73; stroke: rgba(255, 255, 255, 0.8); }
+.ft-ramp .fill { fill: url(#hs-ramp); stroke: #8a5a10; }
+.ft-ramp .line { stroke: #4a2c00; }
+.ft-steps .line { stroke: #fff2c4; }
+.ft-slope .line { stroke: #9be7ff; }
+.ft-hill .line { stroke: rgba(255, 238, 200, 0.75); }
+.ft-net .fill { fill: url(#hs-net); stroke: rgba(255, 255, 255, 0.85); }
+.ob .shadow { fill: rgba(15, 20, 18, 0.4); }
+.ob .body { fill: #a2a9ad; stroke: #5d666b; }
+.ob-stone .body, .ob-rock .body { fill: #8c8172; stroke: #4e463c; }
+.ob-wall .body { fill: #cfc6b3; stroke: #7d7462; }
+.ob-planter .body { fill: #8a5a3c; stroke: #4c2f1c; }
+.ob-planter .inner { fill: #4f8a3a; }
+.ob-tunnel .body { fill: #8e979c; stroke: #3d4448; }
+.ob-tunnel .inner { fill: #5a6268; }
+.ob-post .body { fill: #3a3f44; stroke: #111; }
+.ob-tube .body { fill: #6b7ea0; stroke: #2c3b55; }
+.portal .link { fill: none; stroke: #c9a7ff; stroke-linecap: round; }
+.portal .entry { fill: #2a1830; stroke: #c9a7ff; }
+.portal .exit { fill: rgba(201, 167, 255, 0.25); stroke: #c9a7ff; }
+.portal .exit-arrow { fill: none; stroke: #e6d6ff; stroke-linecap: round; stroke-linejoin: round; }
+.txt .ob-lbl { fill: #fff; font-weight: 700; }
+.txt .ft-lbl { fill: #fff2c4; font-weight: 700; }
+.txt .pt-lbl { fill: #e6d6ff; font-weight: 700; }
+.obstacle-key { color: rgba(255, 255, 255, 0.8); }
+.teeshot b { color: #fff; }
 .f-ghost { fill: none; stroke: rgba(124, 196, 255, 0.28); stroke-linecap: round; stroke-linejoin: round; }
 .f-trace { fill: none; stroke: rgba(124, 196, 255, 0.85); stroke-linecap: round; stroke-linejoin: round; }
 .legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.78rem; font-weight: 600; }

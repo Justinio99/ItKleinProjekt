@@ -113,6 +113,50 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---- Bahn-Diagramm: Linie für alle (feature/hole-animation, NOT deployed yet – needs Justin's OK) ----
+    // holeLines/{1..18} = { number, line, updatedAt, updatedBy }: the ideal line of a hole diagram that an
+    // admin saved as the default for everybody (the app falls back to the bundled holeScenes/{n}.json).
+    //   line = { tee:{x,y}, banks:[{x,y}] (≤ 6), hole?:{x,y}, example?:bool,
+    //            portal?:{ id, exit, entry?:{x,y}, exitAt?:{x,y} }, banksAfter?:[{x,y}] (≤ 6) }
+    // No names / e-mails: only the admin's uid. Readable by everybody (like holes/{n}); only admins write.
+    match /holeLines/{n} {
+      function hlPoint(p) {
+        return p is map && p.keys().hasOnly(['x', 'y']) && p.keys().hasAll(['x', 'y'])
+          && p.x is number && p.y is number && p.x >= -5000 && p.x <= 5000 && p.y >= -5000 && p.y <= 5000;
+      }
+      function hlPoints(l) {
+        return l is list && l.size() <= 6
+          && (l.size() < 1 || hlPoint(l[0])) && (l.size() < 2 || hlPoint(l[1])) && (l.size() < 3 || hlPoint(l[2]))
+          && (l.size() < 4 || hlPoint(l[3])) && (l.size() < 5 || hlPoint(l[4])) && (l.size() < 6 || hlPoint(l[5]));
+      }
+      function hlPortal(p) {
+        return p is map && p.keys().hasOnly(['id', 'exit', 'entry', 'exitAt']) && p.keys().hasAll(['id', 'exit'])
+          && p.id is string && p.id.size() >= 1 && p.id.size() <= 20
+          && p.exit is int && p.exit >= 0 && p.exit <= 9
+          && (!('entry' in p) || hlPoint(p.entry))
+          && (!('exitAt' in p) || hlPoint(p.exitAt));
+      }
+      function hlLine(l) {
+        return l is map && l.keys().hasOnly(['tee', 'banks', 'hole', 'example', 'portal', 'banksAfter'])
+          && l.keys().hasAll(['tee', 'banks'])
+          && hlPoint(l.tee) && hlPoints(l.banks)
+          && (!('hole' in l) || hlPoint(l.hole))
+          && (!('example' in l) || l.example is bool)
+          && (!('portal' in l) || hlPortal(l.portal))
+          && (!('banksAfter' in l) || hlPoints(l.banksAfter));
+      }
+      allow get, list: if true;
+      allow create, update: if isAdmin()
+        && n.matches('^([1-9]|1[0-8])$')
+        && request.resource.data.keys().hasOnly(['number', 'line', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasAll(['number', 'line', 'updatedAt', 'updatedBy'])
+        && request.resource.data.number == int(n)
+        && hlLine(request.resource.data.line)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
     // ---- shared live games ---------------------------------------------------------------
     // liveGames/{code}: code = 8 random chars (~40 bits), only reachable by knowing it:
     // `get` yes, `list` never. Anyone signed in (anonymous is enough) may join while the game is open.
