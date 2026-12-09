@@ -22,7 +22,7 @@
 
     <ul class="mt-5 space-y-4">
       <li v-for="h in holesStore.holes" :id="`bahn-${h.number}`" :key="h.number" class="glass overflow-hidden p-3 scroll-mt-4">
-        <HoleMedia :hole="h" />
+        <HoleVisual :hole="h" />
         <div class="mt-3 flex items-start justify-between gap-3">
           <div class="min-w-0">
             <p class="kicker">Bahn {{ h.number }}</p>
@@ -42,7 +42,7 @@ import OfflineNote from '../components/OfflineNote.vue'
 import { online } from '../lib/pwa'
 import { nextTick, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import HoleMedia from '../components/holes/HoleMedia.vue'
+import HoleVisual from '../components/holes/HoleVisual.vue'
 import HoleMeta from '../components/holes/HoleMeta.vue'
 import HoleFacts from '../components/holes/HoleFacts.vue'
 import { useHoleInfo } from '../composables/useHoleInfo'

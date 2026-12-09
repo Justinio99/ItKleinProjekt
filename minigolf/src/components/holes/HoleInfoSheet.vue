@@ -11,7 +11,7 @@
         </button>
       </div>
 
-      <HoleMedia :hole="hole" class="mt-3" />
+      <HoleVisual :hole="hole" class="mt-3" />
 
       <HoleMeta :hole="hole" class="mt-3" />
 
@@ -33,7 +33,7 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import AppIcon from '../AppIcon.vue'
 import { trackFeature } from '../../stores/badges'
-import HoleMedia from './HoleMedia.vue'
+import HoleVisual from './HoleVisual.vue'
 import HoleMeta from './HoleMeta.vue'
 import HoleFacts from './HoleFacts.vue'
 
