@@ -111,6 +111,12 @@ const routes = [
     meta: { can: 'holes.edit' },
   },
   {
+    path: '/admin/bahnen/:n(\\d+)/linie',
+    name: 'bahn-linie-bearbeiten',
+    component: () => import('../views/HoleLineEditView.vue'),
+    meta: { can: 'holes.edit' },
+  },
+  {
     path: '/anmelden-erforderlich',
     name: 'gast-hinweis',
     component: () => import('../views/GuestPromptView.vue'),
