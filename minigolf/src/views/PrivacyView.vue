@@ -41,7 +41,7 @@
         <p class="mt-2">
           Dabei werden keine Cookies gesetzt, keine Nutzer- oder Geräte-Kennungen gespeichert und Besuche nicht
           miteinander verknüpft. Gespeichert werden ausschliesslich Tagessummen in unserer Firebase-Datenbank
-          (Google), die sich keiner Person zuordnen lassen. Wir speichern dazu keine IP-Adressen. Dafür ist keine
+          (Google), die sich keiner Person zuordnen lassen. Wir selbst speichern keine IP-Adressen. Dafür ist keine
           Zustimmung nötig. Google Analytics wird nicht verwendet.
         </p>
       </div>
