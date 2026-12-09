@@ -382,7 +382,7 @@ export function lineToDoc(line) {
 }
 export function lineFromDoc(doc) {
   const pt = (p) => [Number(p.x), Number(p.y)]
-  const line = { tee: pt(doc.tee), banks: (doc.banks || []).map(pt), example: !!doc.example, note: doc.example ? EXAMPLE_NOTE : '' }
+  const line = { tee: pt(doc.tee), banks: (doc.banks || []).map(pt), example: !!doc.example, note: doc.example ? doc.note || EXAMPLE_NOTE : '' }
   if (doc.hole) line.hole = pt(doc.hole)
   return line
 }

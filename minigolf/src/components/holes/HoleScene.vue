@@ -135,7 +135,7 @@
           </g>
         </g>
       </svg>
-      <span v-if="line_.example && showLine" class="tag">{{ exampleNote }}</span>
+      <span v-if="line_.example && showLine" class="tag">{{ line_.note || exampleNote }}</span>
       <span v-if="scene.confidence === 'grob'" class="tag warn">Grob nach Video – bitte prüfen</span>
     </div>
 
@@ -279,6 +279,7 @@ const filmSolidD = computed(() => (film.value ? projPoly(film.value.solid) : '')
 const filmDashD = computed(() => (film.value ? projPoly(film.value.dashed) : ''))
 
 const dims = computed(() => {
+  if (props.scene.confidence === 'grob') return null // rough sketches: no measured dimensions
   const o = props.scene.surface.outline
   const xs = o.map((p) => p[0])
   const ys = o.map((p) => p[1])
@@ -502,7 +503,7 @@ watch(mode, () => {
 .arc-in { fill: none; stroke: #7dd3fc; }
 .arc-out { fill: none; stroke: #5dffaa; }
 .handle { cursor: grab; touch-action: none; }
-.tag.warn { left: auto; right: 8px; bottom: 8px; background: rgba(255, 255, 255, 0.92); color: #7a2a00; }
+.tag.warn { left: auto; right: 8px; top: 8px; bottom: auto; background: rgba(255, 255, 255, 0.92); color: #7a2a00; }
 .f-ghost { fill: none; stroke: rgba(124, 196, 255, 0.28); stroke-linecap: round; stroke-linejoin: round; }
 .f-trace { fill: none; stroke: rgba(124, 196, 255, 0.85); stroke-linecap: round; stroke-linejoin: round; }
 .legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.78rem; font-weight: 600; }
@@ -511,7 +512,7 @@ watch(mode, () => {
 .key-note { display: inline-flex; align-items: center; gap: 0.4rem; color: rgba(255, 255, 255, 0.6); font-weight: 500; }
 .outcome { margin: 0.35rem 0 0; font-size: 0.8rem; color: rgba(255, 255, 255, 0.72); }
 .tag {
-  position: absolute; left: 8px; bottom: 8px; padding: 3px 10px; border-radius: 9999px;
+  position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 3px 10px; border-radius: 9999px;
   font-size: 11px; font-weight: 700; color: #1b1300; background: #ffd23f;
 }
 .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }

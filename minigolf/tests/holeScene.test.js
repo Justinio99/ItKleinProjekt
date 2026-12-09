@@ -170,3 +170,18 @@ describe('hole videos', () => {
     expect(videosFor(99)).toEqual([])
   })
 })
+
+describe('all hole scenes', () => {
+  const files = import.meta.glob('../src/data/holeScenes/*.json', { eager: true })
+  const scenes = Object.entries(files).map(([k, m]) => [Number(k.match(/(\d+)\.json$/)[1]), m.default || m])
+  it('covers holes 1-18 with valid data', () => {
+    expect(scenes.map(([n]) => n).sort((a, b) => a - b)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1))
+    for (const [n, s] of scenes) {
+      expect(isValidScene(s), `scene ${n}`).toBe(true)
+      expect(s.hole.at && onSurface(s, s.hole.at), `hole ${n} on surface`).toBe(true)
+      expect(onSurface(s, s.line.tee), `tee ${n} on surface`).toBe(true)
+      expect(['gut', 'grob']).toContain(s.confidence)
+      for (const b of s.line.banks) expect(snapToBorder(s, b).distance, `bank ${n}`).toBeLessThan(1)
+    }
+  })
+})

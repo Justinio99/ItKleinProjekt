@@ -22,6 +22,11 @@
         Banden-Punkte rasten immer am Bahnrand ein. Winkel an der Bande: Einfall (blau) und Ausfall (grün).
       </p>
 
+      <p v-if="scene.confidence === 'grob'" class="glass mt-3 p-3 text-sm text-[#ffb869]">
+        Umriss dieser Bahn ist nur grob nach dem Video skizziert ({{ scene.source?.notes }}).
+        Banden und Loch kannst du hier korrigieren; den Umriss selbst bitte in <code>src/data/holeScenes/{{ number }}.json</code> anpassen.
+      </p>
+
       <div class="mt-4">
         <HoleScene ref="sceneRef" :scene="scene" :line="draft" editable :autoplay="false" @update:line="onLine" />
       </div>
