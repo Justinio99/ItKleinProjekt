@@ -1,4 +1,5 @@
 <template>
+  <div>
   <div v-if="sceneAvailable || videoAvailable">
     <div v-if="sceneAvailable && videoAvailable" class="seg" role="group" aria-label="Ansicht">
       <button type="button" :aria-pressed="mode === 'scene'" @click="mode = 'scene'">Zeichnung</button>
@@ -13,6 +14,12 @@
     <HoleMedia v-else :hole="hole" />
   </div>
   <HoleMedia v-else :hole="hole" />
+  <p v-if="scene && scene.confidence === 'grob' && mode === 'scene'" class="hint-grob">
+    Grobe Skizze aus dem Bahn-Video – Abweichungen möglich.
+    <router-link v-if="can('holes.edit')" :to="`/admin/bahnen/${hole.number}/linie`">Korrigieren</router-link>
+  </p>
+  <HoleVideoEmbed :number="hole.number" />
+  </div>
 </template>
 
 <script setup>
@@ -23,6 +30,7 @@ import { useRole } from '../../composables/useRole'
 import HoleLineVideo from './HoleLineVideo.vue'
 import HoleMedia from './HoleMedia.vue'
 import HoleScene from './HoleScene.vue'
+import HoleVideoEmbed from './HoleVideoEmbed.vue'
 
 // Per hole: animated bank-shot diagram (default), real video with line overlay (toggle), or the photo.
 const props = defineProps({ hole: { type: Object, required: true } })
@@ -50,6 +58,8 @@ onMounted(async () => {
 .seg { display: inline-flex; padding: 3px; margin-bottom: 0.5rem; border-radius: 9999px; background: rgba(255, 255, 255, 0.08); }
 .seg button { padding: 0.3rem 0.85rem; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; color: rgba(255, 255, 255, 0.7); }
 .seg button[aria-pressed='true'] { background: #ffd23f; color: #1b1300; }
+.hint-grob { margin-top: 0.4rem; font-size: 0.78rem; color: #ffb869; }
+.hint-grob a { margin-left: 0.4rem; font-weight: 700; text-decoration: underline; }
 .skeleton { aspect-ratio: 16 / 6; border-radius: 1.25rem; background: rgba(255, 255, 255, 0.06); }
 .edit-link { display: inline-block; margin-top: 0.4rem; font-size: 0.78rem; font-weight: 700; color: #ffd23f; text-decoration: underline; }
 </style>

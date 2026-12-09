@@ -201,7 +201,9 @@
             <AppIcon name="x" :size="20" />
           </button>
         </div>
-        <div class="relative mx-auto w-full max-w-[280px] aspect-[9/16] overflow-hidden rounded-2xl bg-black">
+        <div
+class="relative mx-auto w-full overflow-hidden rounded-2xl bg-black"
+          :style="{ aspectRatio: videoAspect, maxWidth: videoAspect < 1 ? '280px' : '100%' }">
           <iframe
             class="absolute inset-0 h-full w-full"
             :src="`https://www.youtube-nocookie.com/embed/${videoId}`"
@@ -228,6 +230,7 @@ import { useHoleInfo } from '../composables/useHoleInfo'
 import { useGameStore, playerTotal } from '../stores/game'
 import { useLiveStore } from '../stores/live'
 import { HOLE_VIDEOS } from '../lib/constants'
+import { HOLE_VIDEOS_BY_HOLE } from '../data/holeVideos'
 import { colorFor } from '../lib/players'
 import { track } from '../lib/analytics'
 import { confirmDialog } from '../lib/dialog'
@@ -242,6 +245,7 @@ const rankingPath = computed(() => (isLive ? `/live/${game.code}/ranking` : '/ra
 
 const hole = computed(() => game.currentHole)
 const videoId = computed(() => HOLE_VIDEOS[hole.value - 1])
+const videoAspect = computed(() => HOLE_VIDEOS_BY_HOLE[hole.value]?.aspect || 4 / 3)
 const showVideo = ref(false)
 // Live ranking: compared over the holes every player has finished, so players who
 // have not played yet are not ranked "best" with 0 strokes.

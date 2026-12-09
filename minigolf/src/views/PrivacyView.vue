@@ -42,6 +42,14 @@
         </p>
       </div>
       <div>
+        <h2 class="font-display text-lg font-bold text-white">YouTube-Videos</h2>
+        <p class="mt-1">
+          Zu den Bahnen zeigen wir Videos von YouTube. Sie werden erst geladen, wenn du auf «Video laden» tippst;
+          dann wird eine Verbindung zu YouTube (youtube-nocookie.com, Google) hergestellt und deine IP-Adresse
+          und Geräteangaben werden an YouTube übertragen. Vorher werden keine Daten an YouTube gesendet.
+        </p>
+      </div>
+      <div>
         <h2 class="font-display text-lg font-bold text-white">Deine Auswahl</h2>
         <p class="mt-1">
           Aktuell:

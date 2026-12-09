@@ -1,8 +1,9 @@
+import { HOLE_VIDEOS_BY_HOLE, videosFor } from '../src/data/holeVideos'
 import { describe, expect, it } from 'vitest'
 import scene1 from '../src/data/holeScenes/1.json'
 import {
   bankAngles, buildTimeline, hasScene, holeOf, isValidScene, legsOnSurface, lineFromDoc, lineToDoc, loadLineLocal,
-  onSurface, pathLength, pathPoints, saveLineLocal, snapToBorder, stateAt, suggestBanks, withView,
+  filmedAt, filmedSeconds, loopSeconds, onSurface, pathLength, project, pathPoints, saveLineLocal, snapToBorder, stateAt, suggestBanks, withView,
 } from '../src/lib/holeScene'
 
 const memory = () => {
@@ -24,9 +25,10 @@ describe('holeScene geometry', () => {
     expect(hasScene(1)).toBe(true)
     const ys = scene1.surface.outline.map((p) => p[1])
     const xs = scene1.surface.outline.map((p) => p[0])
-    expect(Math.min(...xs)).toBe(0)
-    // lane width = 100 (left edge), circle diameter ~ 2.05 lane widths
-    const left = scene1.surface.outline.filter((p) => p[0] === 0).map((p) => p[1])
+    const x0 = Math.min(...xs)
+    // lane width = 100 (left edge), circle diameter ~ 2.06 lane widths, lane ~ 8.7 widths from the end to the circle centre
+    const left = scene1.surface.outline.filter((p) => p[0] === x0).map((p) => p[1])
+    expect((Math.max(...xs) - 103.2 - x0) / 100).toBeGreaterThan(8.5)
     expect(Math.max(...left) - Math.min(...left)).toBeCloseTo(100, 0)
     expect((Math.max(...ys) - Math.min(...ys)) / 100).toBeGreaterThan(1.95)
     expect((Math.max(...ys) - Math.min(...ys)) / 100).toBeLessThan(2.15)
@@ -118,5 +120,53 @@ describe('holeScene persistence', () => {
     const v = withView(scene1, 16 / 6).view
     expect(v.width / v.height).toBeCloseTo(16 / 6)
     expect(v.minX).toBeLessThan(0)
+  })
+})
+
+describe('bahn 1 filmed shot + video view', () => {
+  const scene = withView(scene1)
+  it('has a camera homography that maps the hole back to its video pixel', () => {
+    expect(isValidScene(scene1)).toBe(true)
+    const [u, v] = project(scene1.camera.H, scene1.hole.at)
+    expect(u).toBeCloseTo(612.8, 0)
+    expect(v).toBeCloseTo(346.5, 0)
+    expect(scene.viewVideo.width / scene.viewVideo.height).toBeGreaterThan(1.2)
+  })
+  it('filmed ball follows the tracked points with their real timing', () => {
+    const f = scene1.filmed
+    expect(filmedSeconds(scene1)).toBeGreaterThan(7)
+    expect(filmedAt(scene1, -1).started).toBe(false)
+    const mid = filmedAt(scene1, 3)
+    expect(mid.pos[0]).toBeGreaterThan(f.points[0][0])
+    expect(mid.solid.length).toBeGreaterThan(5)
+    const end = filmedAt(scene1, 99)
+    expect(end.done).toBe(true)
+    expect(end.drop).toBe(1)
+    expect(end.pos[0]).toBeCloseTo(scene1.hole.at[0], 0)
+    expect(end.dashed.length).toBeGreaterThan(1) // extrapolated end is marked
+  })
+  it('the loop covers the whole filmed shot', () => {
+    const tl = buildTimeline(scene1)
+    expect(loopSeconds(scene1, tl)).toBeGreaterThan(tl.t0 + filmedSeconds(scene1))
+  })
+  it('filmed path passes beside the hole and stays on the surface', () => {
+    const pts = scene1.filmed.points.filter((p) => p[2] <= scene1.filmed.extrapolatedFromMs)
+    expect(pts.every((p) => onSurface(scene1, [p[0], p[1]]))).toBe(true)
+    const near = Math.min(...pts.slice(0, 80).map((p) => Math.hypot(p[0] - scene1.hole.at[0], p[1] - scene1.hole.at[1])))
+    expect(near).toBeGreaterThan(3)
+    expect(near).toBeLessThan(15)
+  })
+})
+
+describe('hole videos', () => {
+  it('maps every hole 1-18 to a primary YouTube id with an aspect ratio', () => {
+    for (let n = 1; n <= 18; n++) {
+      const v = HOLE_VIDEOS_BY_HOLE[n]
+      expect(v.id).toMatch(/^[\w-]{11}$/)
+      expect(v.aspect).toBeGreaterThan(0.4)
+      expect(videosFor(n)[0].id).toBe(v.id)
+    }
+    expect(videosFor(14)).toHaveLength(4)
+    expect(videosFor(99)).toEqual([])
   })
 })

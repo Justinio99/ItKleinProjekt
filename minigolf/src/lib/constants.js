@@ -1,27 +1,10 @@
+import { HOLE_VIDEOS_BY_HOLE } from '../data/holeVideos'
+
 export const HOLE_COUNT = 18
 export const MAX_HITS = 7
 
-// One YouTube "how to play this hole" video per hole (same as the original app, /Traks slider).
-export const HOLE_VIDEOS = [
-  'jiQ5CGZbXfc',
-  'qq7YH0ExIic',
-  '5lgEQwx-_iw',
-  'rKUwYjLk-ls',
-  'lLEzRYh-dVY',
-  'MQ7kxKIRX_8',
-  'tKX8cH3v3nA',
-  'OEifzchsPeM',
-  'Iuv58hIpyw8',
-  '8Y0okLtfP3g',
-  '5uy1asZvu_0',
-  'BE5oxJMiBj8',
-  'DPebiFKciRQ',
-  'mju8AkNplnY',
-  'LtmXHGjNXMM',
-  'RUKkGaUfWoY',
-  '1DlmWa67miE',
-  'CenDfj10tEo',
-]
+// Primary YouTube clip per hole (index = hole - 1); full list incl. alternatives: src/data/holeVideos.js
+export const HOLE_VIDEOS = Array.from({ length: HOLE_COUNT }, (_, i) => HOLE_VIDEOS_BY_HOLE[i + 1].id)
 
 // Additional login providers. Wired in code but OFF until enabled in the Firebase console
 // (see README). Turn on with VITE_ENABLE_GOOGLE_LOGIN=1 / VITE_ENABLE_APPLE_LOGIN=1.

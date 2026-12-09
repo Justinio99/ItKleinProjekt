@@ -1,11 +1,14 @@
 // Hole diagram ("Bahn-Diagramm"): data-driven top-down scene + bank-shot animation. Pure helpers,
 // no Vue / DOM imports (except the optional localStorage override helpers at the bottom).
 //
-// Scene JSON  (src/data/holeScenes/<n>.json, schema 2) – coordinates in 1/100 lane widths, y down:
+// Scene JSON  (src/data/holeScenes/<n>.json, schema 2 or 3) – coordinates in 1/100 lane widths, y down:
 //   surface.outline  [[x,y],…]  closed ring = the playing surface; its edges are the BORDER (Bande)
 //   obstacles        [{ kind, points:[[x,y],…] }]  extra closed rings inside the surface (bankable)
 //   hole             { at:[x,y], r }
 //   line             { tee:[x,y], banks:[[x,y],…], example?, note? }   <- editable part
+//   confidence       'gut' | 'grob'  (optional; 'grob' = rough trace from video, shown with a hint)
+//   filmed           { label, points:[[x,y,tMs],…], extrapolatedFromMs?, dropAtMs?, outcome?, notes? }  (optional, schema 3)
+//   camera           { H:[9 numbers], size:[w,h] }  homography units -> video image px (view «Wie im Video»)
 //   context          { pavingMargin, landmarks:[{ kind:'lamp'|'tree', at:[x,y], r }] }  (decoration)
 // The ball path is tee -> bank 1 -> … -> bank n -> hole, straight segments only.
 // Bank points always sit ON a border edge (snapToBorder).
@@ -264,16 +267,13 @@ export function cameraTarget(scene, st, follow) {
 
 // ---- view box ----------------------------------------------------------------------------------
 
-/** Adds `scene.view` (bounds incl. margin, aspect) without mutating the original. */
-export function withView(scene, aspect = 16 / 6) {
-  const pts = scene.surface.outline
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-  for (const [x, y] of pts) {
-    minX = Math.min(minX, x); maxX = Math.max(maxX, x)
-    minY = Math.min(minY, y); maxY = Math.max(maxY, y)
-  }
-  const m = 70
-  minX -= m; maxX += m; minY -= m; maxY += m
+/** Projects a point with a row-major 3x3 homography H (units -> video image px). */
+export function project(H, p) {
+  const w = H[6] * p[0] + H[7] * p[1] + H[8]
+  return [(H[0] * p[0] + H[1] * p[1] + H[2]) / w, (H[3] * p[0] + H[4] * p[1] + H[5]) / w]
+}
+
+function growTo(minX, minY, maxX, maxY, aspect) {
   let w = maxX - minX
   let h = maxY - minY
   // grow to the container aspect (extra room = lawn / paving context), centred
@@ -284,7 +284,76 @@ export function withView(scene, aspect = 16 / 6) {
     const nw = h * aspect
     minX -= (nw - w) / 2; maxX += (nw - w) / 2; w = nw
   }
-  return { ...scene, view: { minX, minY, maxX, maxY, width: w, height: h, aspect } }
+  return { minX, minY, maxX, maxY, width: w, height: h, aspect }
+}
+
+function boundsOf(pts) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  for (const [x, y] of pts) {
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x)
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y)
+  }
+  return { minX, minY, maxX, maxY }
+}
+
+/**
+ * Adds `scene.view` (top-down bounds incl. margin, aspect) and, when the scene has a camera,
+ * `scene.viewVideo` (bounds of the outline projected into the video image, own aspect).
+ */
+export function withView(scene, aspect = 16 / 6) {
+  const b = boundsOf(scene.surface.outline)
+  const m = 70
+  const view = growTo(b.minX - m, b.minY - m, b.maxX + m, b.maxY + m, aspect)
+  const out = { ...scene, view }
+  if (scene.camera && scene.camera.H) {
+    const v = boundsOf(scene.surface.outline.map((p) => project(scene.camera.H, p)))
+    const mv = 34
+    out.viewVideo = growTo(v.minX - mv, v.minY - mv, v.maxX + mv, v.maxY + mv, Math.min(3, Math.max(1.2, (v.maxX - v.minX + 2 * mv) / (v.maxY - v.minY + 2 * mv))))
+  }
+  return out
+}
+
+// ---- filmed shot (real tracked ball path) ------------------------------------------------------------
+
+/** Duration of the filmed shot in seconds (0 when the scene has none). */
+export const filmedSeconds = (scene) => (scene.filmed ? scene.filmed.points[scene.filmed.points.length - 1][2] / 1000 : 0)
+
+/**
+ * Filmed ball at tau seconds after the shot started: position, the travelled polyline split into the
+ * tracked (solid) part and the extrapolated (dashed) part, and the hole-drop progress (0..1).
+ */
+export function filmedAt(scene, tau) {
+  const f = scene.filmed
+  if (!f) return null
+  const P = f.points
+  const ms = Math.max(0, tau * 1000)
+  const exMs = f.extrapolatedFromMs ?? Infinity
+  const endMs = P[P.length - 1][2]
+  let i = 1
+  while (i < P.length - 1 && P[i][2] < ms) i++
+  const a = P[i - 1]
+  const b = P[i]
+  const k = b[2] === a[2] ? 1 : Math.min(1, Math.max(0, (Math.min(ms, endMs) - a[2]) / (b[2] - a[2])))
+  const pos = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]
+  const cur = Math.min(ms, endMs)
+  const solid = []
+  const dashed = []
+  for (let j = 0; j < P.length && P[j][2] <= cur; j++) (P[j][2] <= exMs ? solid : dashed).push([P[j][0], P[j][1]])
+  if (cur <= exMs) solid.push(pos)
+  else {
+    if (!dashed.length || dashed[dashed.length - 1][0] !== pos[0]) dashed.push(pos)
+    // connect dashed part to the last solid point
+    if (solid.length) dashed.unshift(solid[solid.length - 1])
+  }
+  const dropMs = f.dropAtMs ?? endMs
+  const drop = ms >= dropMs ? Math.min(1, (ms - dropMs) / 350) : 0
+  return { pos, solid, dashed, drop, started: ms > 0, done: ms >= endMs, tau }
+}
+
+/** Whole loop length: ideal roll and filmed shot run in parallel from `timing.idle`. */
+export function loopSeconds(scene, timeline) {
+  const filmedEnd = timeline.t0 + filmedSeconds(scene) + timeline.timing.drop + timeline.timing.hold
+  return Math.max(timeline.total, filmedEnd)
 }
 
 export const EXAMPLE_NOTE = 'Beispiel – bitte im Editor anpassen'
@@ -293,11 +362,13 @@ export const EXAMPLE_NOTE = 'Beispiel – bitte im Editor anpassen'
 
 export function isValidScene(s) {
   const ok = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
-  if (!s || s.schema !== 2 || !s.surface || !Array.isArray(s.surface.outline) || s.surface.outline.length < 3) return false
+  if (!s || ![2, 3].includes(s.schema) || !s.surface || !Array.isArray(s.surface.outline) || s.surface.outline.length < 3) return false
   if (!s.surface.outline.every(ok)) return false
   if (!s.hole || !ok(s.hole.at) || !(s.hole.r > 0)) return false
   if (s.line && s.line.hole && !ok(s.line.hole)) return false
   if (!s.line || !ok(s.line.tee) || !Array.isArray(s.line.banks) || !s.line.banks.every(ok)) return false
+  if (s.filmed && (!Array.isArray(s.filmed.points) || s.filmed.points.length < 2 || !s.filmed.points.every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)))) return false
+  if (s.camera && !(Array.isArray(s.camera.H) && s.camera.H.length === 9 && s.camera.H.every(Number.isFinite))) return false
   if ((s.obstacles || []).some((o) => !Array.isArray(o.points) || o.points.length < 3 || !o.points.every(ok))) return false
   return true
 }
