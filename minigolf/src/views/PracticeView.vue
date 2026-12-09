@@ -114,7 +114,7 @@
               <p class="mt-2 text-sm" :class="`t-${s.trend.direction}`">{{ trendText(s.trend) }}</p>
               <p class="mt-1 text-xs text-white/50">
                 Bester Versuch: {{ s.best }} · {{ s.sessions }} {{ s.sessions === 1 ? 'Training' : 'Trainings' }} ·
-                Erfolg = höchstens Ziel der jeweiligen Session
+                Erfolg = höchstens das Ziel des jeweiligen Trainings
               </p>
               <div class="tipbox mt-3">
             <p class="text-[11px] font-bold uppercase tracking-wider text-sun">Tipp zu Bahn {{ s.hole }}</p>
