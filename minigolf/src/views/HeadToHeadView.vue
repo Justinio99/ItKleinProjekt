@@ -238,7 +238,9 @@ const filtered = computed(() => {
 })
 
 const myPublicDoc = computed(() => statsStore.club.find((m) => m.uid === uid.value && m.displayName && Number(m.rounds) > 0) || null)
-const myPublic = computed(() => Boolean(myPublicDoc.value))
+// My club entry is only published while I am opted in (an opt-out deletes it; a cached old copy
+// must not count). Otherwise my side comes from my own saved rounds.
+const myPublic = computed(() => Boolean(myPublicDoc.value) && statsStore.profile.clubOptIn)
 const mySource = computed(() => mySourceOf(statsStore.club, uid.value, statsStore.stats.rounds))
 
 const opponentDoc = computed(() =>
@@ -250,7 +252,7 @@ const opponent = computed(() => (opponentDoc.value ? sideFromPublic(opponentDoc.
 
 const me = computed(() => {
   const hcp = handicap.value?.value ?? null
-  if (myPublicDoc.value) return sideFromPublic(myPublicDoc.value, { name: 'Du', handicap: hcp })
+  if (myPublic.value) return sideFromPublic(myPublicDoc.value, { name: 'Du', handicap: hcp })
   return sideFromOwnStats(statsStore.stats, { name: 'Du', handicap: hcp })
 })
 const them = computed(() => opponent.value || sideFromPublic(null))
