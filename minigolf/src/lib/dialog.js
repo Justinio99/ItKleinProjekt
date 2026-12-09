@@ -27,8 +27,16 @@ function loadSwal() {
 
 const ICONS = ['success', 'error', 'warning', 'info', 'question']
 
+// While an element is in (native) fullscreen, dialogs appended to <body> are not visible: they are
+// appended to the fullscreen element instead.
+function dialogTarget() {
+  if (typeof document === 'undefined') return undefined
+  return document.fullscreenElement || undefined
+}
+
 function baseOptions() {
   return {
+    ...(dialogTarget() ? { target: dialogTarget() } : {}),
     buttonsStyling: false,
     heightAuto: false, // don't touch <html>/<body> height (breaks dvh layouts)
     scrollbarPadding: false,

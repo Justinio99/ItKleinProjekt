@@ -1,17 +1,27 @@
 <template>
-  <figure class="hs">
-    <div ref="stageEl" class="stage" :style="{ aspectRatio: b.aspect }">
+  <figure class="hs" :class="{ 'hs-fill': fill }">
+    <div
+      ref="stageEl"
+      class="stage"
+      :class="{ 'stage-zoom': zoomable }"
+      :style="fill ? null : { aspectRatio: b.aspect }"
+      @wheel="onWheel"
+      @pointerdown="onStageDown"
+      @pointermove="onStageMove"
+      @pointerup="onStageUp"
+      @pointercancel="onStageUp"
+    >
       <svg
         ref="svgEl"
         class="svg"
-        :viewBox="viewBox"
-        preserveAspectRatio="xMidYMid slice"
+:viewBox="svgViewBox"
+        :preserveAspectRatio="fill ? 'xMidYMid meet' : 'xMidYMid slice'"
         role="img"
         :aria-label="`${scene.title}: Bahn-Diagramm`"
         @pointermove="onMove"
         @pointerup="endDrag"
         @pointercancel="endDrag"
-      >
+              >
         <defs>
           <pattern id="hs-pavers" width="28" height="14" patternUnits="userSpaceOnUse">
             <rect width="28" height="14" fill="#b4b1a8" />
@@ -169,24 +179,24 @@
         <!-- edit handles -->
         <g v-if="editable">
           <g class="handle" @pointerdown.prevent="startDrag($event, 'tee', 0)">
-            <circle :cx="line_.tee[0]" :cy="line_.tee[1]" :r="px * 15" fill="transparent" />
+            <circle :cx="line_.tee[0]" :cy="line_.tee[1]" :r="hitR" fill="transparent" />
           </g>
           <g v-for="(bk, i) in line_.banks" :key="`hb${i}`" class="handle" @pointerdown.prevent="startDrag($event, 'bank', i)">
-            <circle :cx="bk[0]" :cy="bk[1]" :r="px * 16" fill="rgba(255,159,67,0.18)" stroke="#ff9f43" :stroke-width="px * 1.4" />
+            <circle :cx="bk[0]" :cy="bk[1]" :r="hitR" fill="rgba(255,159,67,0.18)" stroke="#ff9f43" :stroke-width="px * 1.4" />
           </g>
           <template v-if="usedPortal">
             <g v-for="(bk, i) in line_.banksAfter || []" :key="`ha${i}`" class="handle" @pointerdown.prevent="startDrag($event, 'bankAfter', i)">
-              <circle :cx="bk[0]" :cy="bk[1]" :r="px * 16" fill="rgba(255,159,67,0.18)" stroke="#ff9f43" :stroke-width="px * 1.4" />
+              <circle :cx="bk[0]" :cy="bk[1]" :r="hitR" fill="rgba(255,159,67,0.18)" stroke="#ff9f43" :stroke-width="px * 1.4" />
             </g>
             <g class="handle" @pointerdown.prevent="startDrag($event, 'entry', 0)">
-              <circle :cx="usedPortal.entry[0]" :cy="usedPortal.entry[1]" :r="px * 16" fill="rgba(201,167,255,0.15)" stroke="#c9a7ff" :stroke-width="px * 1.4" />
+              <circle :cx="usedPortal.entry[0]" :cy="usedPortal.entry[1]" :r="hitR" fill="rgba(201,167,255,0.15)" stroke="#c9a7ff" :stroke-width="px * 1.4" />
             </g>
             <g class="handle" @pointerdown.prevent="startDrag($event, 'exit', 0)">
-              <circle :cx="usedPortal.exit[0]" :cy="usedPortal.exit[1]" :r="px * 16" fill="rgba(201,167,255,0.15)" stroke="#c9a7ff" :stroke-width="px * 1.4" stroke-dasharray="4 3" />
+              <circle :cx="usedPortal.exit[0]" :cy="usedPortal.exit[1]" :r="hitR" fill="rgba(201,167,255,0.15)" stroke="#c9a7ff" :stroke-width="px * 1.4" stroke-dasharray="4 3" />
             </g>
           </template>
           <g class="handle" @pointerdown.prevent="startDrag($event, 'hole', 0)">
-            <circle :cx="hole[0]" :cy="hole[1]" :r="px * 16" fill="rgba(255,210,63,0.12)" stroke="#ffd23f" :stroke-width="px * 1.4" stroke-dasharray="4 3" />
+            <circle :cx="hole[0]" :cy="hole[1]" :r="hitR" fill="rgba(255,210,63,0.12)" stroke="#ffd23f" :stroke-width="px * 1.4" stroke-dasharray="4 3" />
           </g>
         </g>
       </svg>
@@ -238,6 +248,7 @@ import {
   EXAMPLE_NOTE, buildTimeline, cameraTarget, filmedAt, holeOf, isUnder, loopSeconds, onSurface, pathNodes, portalOf, project,
   snapToBorder, stateAt,
 } from '../../lib/holeScene'
+import { fitView, panBy, viewBoxOf, zoomAt, zoomFactor } from '../../lib/sceneZoom'
 import { LEGEND, obstacleKinds } from './holeLegend'
 
 // Diagram of one hole, fully driven by scene data (lib/holeScene.js): playing surface + border, tee,
@@ -248,11 +259,14 @@ const props = defineProps({
   scene: { type: Object, required: true }, // with .view (lib withView)
   line: { type: Object, default: null }, // optional override of scene.line (editor / local edit)
   editable: { type: Boolean, default: false },
+  /** stage fills its container (fullscreen editor) instead of keeping the diagram's aspect ratio */
+  fill: { type: Boolean, default: false },
+  /** wheel / pinch zoom and drag-to-pan of the diagram (handles keep working) */
+  zoomable: { type: Boolean, default: false },
   autoplay: { type: Boolean, default: true },
   showControls: { type: Boolean, default: true },
 })
 const emit = defineEmits(['update:line'])
-defineExpose({ restart: () => restart() })
 
 const exampleNote = EXAMPLE_NOTE
 const stageEl = ref(null)
@@ -296,19 +310,42 @@ const frozen = (() => {
   return v != null && Number.isFinite(Number(v)) ? Number(v) : null
 })()
 
-const camW = computed(() => b.value.width / cam.value.zoom)
-const camH = computed(() => b.value.height / cam.value.zoom)
+// ---- container size (width + height) and user zoom / pan ------------------------------------------
+const ch = ref(0)
+const userView = ref(null) // { cx, cy, w, h } when the user zoomed / panned; null = automatic camera
+const stageAspect = computed(() => (ch.value > 0 ? cw.value / ch.value : b.value.aspect))
+/** «100 %»: the whole diagram, fitted into the container (fill mode) */
+const fit = computed(() => fitView(b.value, props.fill ? stageAspect.value : b.value.aspect))
+const zoomLevel = computed(() => zoomFactor(userView.value, fit.value))
+const autoCamW = computed(() => b.value.width / cam.value.zoom)
+const autoCamH = computed(() => b.value.height / cam.value.zoom)
+const camW = computed(() => (userView.value ? userView.value.w : autoCamW.value))
+const camH = computed(() => (userView.value ? userView.value.h : autoCamH.value))
 /** drawing units per CSS pixel: markers, labels and line widths keep a constant on-screen size */
-const px = computed(() => camW.value / (cw.value || 400))
+const px = computed(() => {
+  const byW = camW.value / (cw.value || 400)
+  // "meet": the limiting side decides the scale
+  return props.fill && ch.value > 0 ? Math.max(byW, camH.value / ch.value) : byW
+})
+const coarsePointer = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+/** touch target radius of the edit handles (larger on touch screens: ~44 px diameter) */
+const hitR = computed(() => px.value * (coarsePointer ? 22 : 16))
 const ballR = computed(() => Math.max(isVideo.value ? 0 : props.scene.ball?.r || 2.8, px.value * (isVideo.value ? 4.6 : 5.2)))
-const viewBox = computed(() => {
+const autoViewBox = computed(() => {
   const c = cam.value
-  const w = camW.value
-  const h = camH.value
+  const w = autoCamW.value
+  const h = autoCamH.value
   const x = Math.min(Math.max(c.cx - w / 2, b.value.minX), b.value.maxX - w)
   const y = Math.min(Math.max(c.cy - h / 2, b.value.minY), b.value.maxY - h)
   return `${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`
 })
+/** automatic camera (follow) as a view rect */
+const svgViewBox = computed(() => (userView.value ? viewBoxOf(userView.value) : props.fill ? viewBoxOf(fit.value) : autoViewBox.value))
+const autoView = computed(() => {
+  const vb = autoViewBox.value.split(' ').map(Number)
+  return { cx: vb[0] + vb[2] / 2, cy: vb[1] + vb[3] / 2, w: vb[2], h: vb[3] }
+})
+
 
 const f1 = (n) => n.toFixed(1)
 const ringD = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${f1(x)} ${f1(y)}`).join(' ') + 'Z'
@@ -588,6 +625,72 @@ function restart() {
   schedule()
 }
 
+// ---- zoom / pan ------------------------------------------------------------------------------------
+const pointers = new Map() // active pointers on the stage that did not start on a handle
+let panLast = null
+let pinch = null
+const currentView = () => userView.value || (props.fill ? fit.value : autoView.value)
+function onWheel(e) {
+  if (!props.zoomable) return
+  e.preventDefault()
+  userView.value = zoomAt(currentView(), fit.value, Math.exp(-e.deltaY * 0.0018), svgPoint(e), b.value)
+}
+function onStageDown(e) {
+  if (!props.zoomable || drag) return
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  stageEl.value?.setPointerCapture?.(e.pointerId)
+  if (pointers.size === 1) panLast = { x: e.clientX, y: e.clientY }
+  if (pointers.size === 2) pinch = pinchState()
+}
+function pinchState() {
+  const [a, c] = [...pointers.values()]
+  const mid = { clientX: (a.x + c.x) / 2, clientY: (a.y + c.y) / 2 }
+  return { d: Math.hypot(a.x - c.x, a.y - c.y) || 1, anchor: svgPoint(mid), mid }
+}
+function onStageMove(e) {
+  if (!props.zoomable || !pointers.has(e.pointerId) || drag) return
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  if (pointers.size >= 2 && pinch) {
+    const now = pinchState()
+    let v = zoomAt(currentView(), fit.value, now.d / pinch.d, pinch.anchor, b.value)
+    v = panScreen(v, now.mid.clientX - pinch.mid.clientX, now.mid.clientY - pinch.mid.clientY) // two-finger drag = pan
+    userView.value = v
+    pinch = now
+    return
+  }
+  if (pointers.size === 1 && panLast) {
+    const dx = e.clientX - panLast.x
+    const dy = e.clientY - panLast.y
+    if (!userView.value && Math.hypot(dx, dy) < 4) return
+    panLast = { x: e.clientX, y: e.clientY }
+    if (userView.value) userView.value = panScreen(userView.value, dx, dy)
+  }
+}
+/** screen px delta -> scene units delta, via the full inverse screen CTM (also covers CSS rotations) */
+function screenDeltaToScene(dxPx, dyPx) {
+  const m = svgEl.value?.getScreenCTM()
+  if (!m) return [0, 0]
+  const inv = m.inverse()
+  return [inv.a * dxPx + inv.c * dyPx, inv.b * dxPx + inv.d * dyPx]
+}
+function panScreen(view, dxPx, dyPx) {
+  const [dx, dy] = screenDeltaToScene(dxPx, dyPx)
+  return panBy(view, fit.value, -dx, -dy, b.value)
+}
+function onStageUp(e) {
+  pointers.delete(e.pointerId)
+  if (pointers.size < 2) pinch = null
+  if (pointers.size === 0) panLast = null
+}
+function zoomStep(factor) {
+  if (!props.zoomable) return
+  userView.value = zoomAt(currentView(), fit.value, factor, null, b.value)
+}
+function resetZoom() {
+  userView.value = null
+}
+defineExpose({ restart: () => restart(), zoomIn: () => zoomStep(1.4), zoomOut: () => zoomStep(1 / 1.4), resetZoom, zoomLevel })
+
 // ---- editing --------------------------------------------------------------------------------------
 function svgPoint(e) {
   const svg = svgEl.value
@@ -601,13 +704,15 @@ function svgPoint(e) {
 }
 function startDrag(e, type, index) {
   if (!props.editable) return
-  drag = { type, index }
+  e.stopPropagation()
+  drag = { type, index, id: e.pointerId }
   playing.value = false
   t = 0
-  e.target.setPointerCapture?.(e.pointerId)
+  svgEl.value?.setPointerCapture?.(e.pointerId)
 }
 function onMove(e) {
   if (!drag) return
+  if (e.pointerId != null && drag.id != null && e.pointerId !== drag.id) return
   const p = svgPoint(e)
   if (!p) return
   const l = { ...line_.value, banks: [...(line_.value.banks || [])] }
@@ -632,7 +737,8 @@ function onMove(e) {
   l.example = false
   emit('update:line', l)
 }
-function endDrag() {
+function endDrag(e) {
+  if (drag && e?.pointerId != null && drag.id != null && e.pointerId !== drag.id) return
   drag = null
 }
 
@@ -644,6 +750,7 @@ onMounted(() => {
   if (typeof ResizeObserver === 'function') {
     ro = new ResizeObserver((es) => {
       cw.value = es[0].contentRect.width || 400
+      ch.value = es[0].contentRect.height || 0
     })
     ro.observe(stageEl.value)
   }
@@ -688,7 +795,10 @@ watch(mode, () => {
 
 <style scoped>
 .hs { margin: 0; }
+.hs-fill { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.hs-fill .stage { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; border-radius: 0.75rem; }
 .stage { position: relative; overflow: hidden; border-radius: 1.25rem; background: #3c7a45; touch-action: pan-y; }
+.stage.stage-zoom { touch-action: none; overscroll-behavior: contain; }
 .svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
 .dim { stroke: rgba(255, 255, 255, 0.6); }
 .txt text, .lbl { fill: #fff; font-weight: 700; paint-order: stroke; stroke: rgba(10, 20, 14, 0.7); stroke-width: 3px; stroke-linejoin: round; font-family: inherit; }

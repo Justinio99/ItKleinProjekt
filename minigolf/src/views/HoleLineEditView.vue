@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="page editor-page">
     <header class="flex items-center gap-3">
       <button type="button" class="icon-btn" aria-label="Zurück" @click="router.push('/bahnen')">
         <AppIcon name="left" :size="22" />
@@ -36,19 +36,45 @@
         bitte in <code>src/data/holeScenes/{{ number }}.json</code> anpassen.
       </p>
 
-      <div class="mt-4">
-        <HoleScene ref="sceneRef" :scene="scene" :line="draft" editable :autoplay="false" @update:line="onLine" />
+      <div ref="fsEl" class="editor-box" :class="{ fs, 'fs-fallback': fs && fallback }">
+        <div class="scene-wrap">
+          <HoleScene
+            v-if="!fs"
+            ref="sceneRef" :scene="scene" :line="draft" editable :autoplay="false" :fill="false" :zoomable="true"
+            :show-controls="false" @update:line="onLine"
+          />
+          <div v-else class="rot" :class="{ on: portraitRotate }" :style="rotStyle">
+            <HoleScene
+              ref="sceneRef" :scene="scene" :line="draft" editable :autoplay="false" :fill="true" :zoomable="true"
+              :show-controls="false" @update:line="onLine"
+            />
+          </div>
+        </div>
+
+        <div class="toolbar" :class="{ floating: fs }" role="toolbar" aria-label="Werkzeuge">
+          <button v-if="!fs" type="button" class="tb primary" @click="enterFs">⛶ Vollbild</button>
+          <button v-else type="button" class="tb" @click="exitFs">✕ Schliessen</button>
+          <button type="button" class="tb save" @click="saveLocal">Lokal speichern</button>
+          <button v-if="isAdmin" type="button" class="tb save" :disabled="busy" @click="saveShared">Für alle speichern (Admin)</button>
+          <span class="tb-sep" />
+          <span class="tb-title">Bahn {{ number }}</span>
+          <button type="button" class="tb" aria-label="Verkleinern" @click="sceneRef?.zoomOut()">−</button>
+          <button type="button" class="tb zoom" :title="'Zoom zurücksetzen'" @click="sceneRef?.resetZoom()">{{ zoomPct }} %</button>
+          <button type="button" class="tb" aria-label="Vergrössern" @click="sceneRef?.zoomIn()">+</button>
+          <span class="tb-sep" />
+          <button type="button" class="tb" @click="addBank(false)">+ Bande{{ portal ? ' (vor Einlauf)' : '' }}</button>
+          <button v-if="portal" type="button" class="tb" @click="addBank(true)">+ Bande (nach Auslauf)</button>
+          <button type="button" class="tb" :disabled="!allBanks.length" @click="removeBank">− Bande</button>
+          <button type="button" class="tb" @click="suggest">Vorschlag</button>
+          <button v-if="portal && portal.exits.length > 1" type="button" class="tb" @click="nextExit">Anderer Auslauf ({{ (draft.portal.exit || 0) + 1 }}/{{ portal.exits.length }})</button>
+          <button type="button" class="tb" @click="sceneRef?.restart()">▶ Vorschau</button>
+          <button v-if="isAdmin" type="button" class="tb" :disabled="busy || !hasShared" @click="resetShared">Auf Standard zurücksetzen</button>
+        </div>
+        <p v-if="fs && msg" class="fs-msg" :class="msgError ? 'err' : 'ok'" role="status">{{ msg }}</p>
       </div>
+      <p class="mt-2 text-xs text-white/50">Zoomen: Mausrad oder zwei Finger; Verschieben: ziehen (ausserhalb der Punkte).</p>
 
       <section class="glass mt-4 p-3">
-        <div class="flex flex-wrap gap-2">
-          <button type="button" class="btn-sm" @click="addBank(false)">+ Bande{{ portal ? ' (vor Einlauf)' : '' }}</button>
-          <button v-if="portal" type="button" class="btn-sm" @click="addBank(true)">+ Bande (nach Auslauf)</button>
-          <button type="button" class="btn-sm" :disabled="!allBanks.length" @click="removeBank">Letzte Bande entfernen</button>
-          <button type="button" class="btn-sm" @click="suggest">Vorschlag (Spiegelmethode)</button>
-          <button v-if="portal && portal.exits.length > 1" type="button" class="btn-sm" @click="nextExit">Anderer Auslauf ({{ (draft.portal.exit || 0) + 1 }}/{{ portal.exits.length }})</button>
-          <button type="button" class="btn-sm" @click="sceneRef?.restart()">Vorschau abspielen</button>
-        </div>
 
         <ul class="mt-3 space-y-1 text-sm">
           <li v-if="!allBanks.length" class="text-white/60">Direkter Schlag ohne Bande{{ portal ? ' (Abschlag → Einlauf, Auslauf → Loch)' : ': Abschlag → Loch' }}.</li>
@@ -61,9 +87,6 @@
         </ul>
 
         <div class="mt-3 flex flex-wrap gap-2">
-          <button type="button" class="btn-sm primary" @click="saveLocal">Lokal speichern</button>
-          <button v-if="isAdmin" type="button" class="btn-sm primary" :disabled="busy" @click="saveShared">Für alle speichern (Admin)</button>
-          <button v-if="isAdmin" type="button" class="btn-sm" :disabled="busy || !hasShared" @click="resetShared">Auf Standard zurücksetzen</button>
           <button type="button" class="btn-sm" @click="copyJson">JSON kopieren</button>
           <button type="button" class="btn-sm" @click="reset">Entwurf verwerfen</button>
         </div>
@@ -79,7 +102,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import HoleScene from '../components/holes/HoleScene.vue'
@@ -107,6 +130,76 @@ const busy = ref(false)
 const hasShared = ref(false)
 let suggestIdx = 0
 
+// ---- fullscreen ------------------------------------------------------------------------------------
+// Native Fullscreen API on the editor box; where element fullscreen is missing (iPhone Safari) a fixed
+// overlay covers the whole screen instead (CSS fallback).
+const fsEl = ref(null)
+const fs = ref(false)
+const fallback = ref(false)
+// Portrait phones in fullscreen: turn the (wide) diagram by 90° so it fills the tall screen.
+// Pointer positions are mapped through the SVG's screen CTM, which includes this CSS rotation.
+const boxW = ref(0)
+const boxH = ref(0)
+const portraitRotate = computed(() => fs.value && boxH.value > boxW.value * 1.15)
+const rotStyle = computed(() => (portraitRotate.value ? { width: `${boxH.value}px`, height: `${boxW.value}px` } : null))
+let bro = null
+function measureBox() {
+  const el = fsEl.value?.querySelector('.scene-wrap')
+  if (el) {
+    boxW.value = el.clientWidth
+    boxH.value = el.clientHeight
+  }
+}
+const zoomPct = computed(() => Math.round((sceneRef.value?.zoomLevel ?? 1) * 100))
+async function enterFs() {
+  const el = fsEl.value
+  if (!el) return
+  fs.value = true
+  fallback.value = true
+  if (typeof el.requestFullscreen === 'function' && document.fullscreenEnabled !== false) {
+    try {
+      await el.requestFullscreen({ navigationUI: 'hide' })
+      fallback.value = false
+    } catch {
+      fallback.value = true
+    }
+  }
+  try {
+    await screen.orientation?.lock?.('landscape')
+  } catch {
+    /* not allowed / not supported: both orientations work */
+  }
+}
+async function exitFs() {
+  fs.value = false
+  fallback.value = false
+  if (document.fullscreenElement) {
+    try {
+      await document.exitFullscreen()
+    } catch {
+      /* ignore */
+    }
+  }
+  try {
+    screen.orientation?.unlock?.()
+  } catch {
+    /* ignore */
+  }
+}
+function onFsChange() {
+  if (!document.fullscreenElement && fs.value && !fallback.value) {
+    fs.value = false // left native fullscreen (Esc, system gesture)
+    try {
+      screen.orientation?.unlock?.()
+    } catch {
+      /* ignore */
+    }
+  }
+}
+function onKey(e) {
+  if (e.key === 'Escape' && fs.value) exitFs()
+}
+
 const portal = computed(() => (scene.value && draft.value ? portalOf(scene.value, draft.value) : null))
 const allBanks = computed(() => (draft.value ? [...draft.value.banks, ...(draft.value.portal ? draft.value.banksAfter || [] : [])] : []))
 const angles = computed(() => (scene.value && draft.value && allBanks.value.length ? bankAngles(scene.value, draft.value) : []))
@@ -125,6 +218,21 @@ async function load() {
 }
 onMounted(() => {
   if (!missing) load()
+  document.addEventListener('fullscreenchange', onFsChange)
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('resize', measureBox)
+  if (typeof ResizeObserver === 'function' && fsEl.value) {
+    bro = new ResizeObserver(measureBox)
+    bro.observe(fsEl.value)
+  }
+})
+watch([fs, scene], () => setTimeout(measureBox, 50))
+onBeforeUnmount(() => {
+  document.removeEventListener('fullscreenchange', onFsChange)
+  window.removeEventListener('keydown', onKey)
+  if (fs.value) exitFs()
+  window.removeEventListener('resize', measureBox)
+  bro?.disconnect()
 })
 
 function say(text, error = false) {
@@ -251,5 +359,55 @@ async function reset() {
 }
 .btn-sm:disabled { opacity: 0.4; }
 .btn-sm.primary { background: #ffd23f; color: #1b1300; box-shadow: none; }
+
+/* larger diagram in normal mode: the whole content width (the page is otherwise 36rem) */
+.editor-page { max-width: 80rem; }
+.editor-box { position: relative; margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.scene-wrap { min-height: 0; position: relative; }
+.rot { width: 100%; height: 100%; }
+.rot.on { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); transform-origin: center; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.tb-title { display: none; font-weight: 800; margin-right: 0.3rem; }
+.tb {
+  padding: 0.45rem 0.85rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 700; color: #fff;
+  background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.tb:disabled { opacity: 0.4; }
+.tb.primary, .tb.save { background: #ffd23f; color: #1b1300; box-shadow: none; }
+.tb.zoom { min-width: 3.6rem; font-variant-numeric: tabular-nums; }
+.tb-sep { width: 1px; height: 1.4rem; background: rgba(255, 255, 255, 0.18); margin: 0 0.15rem; }
+
+/* fullscreen (native or CSS fallback overlay) */
+.editor-box.fs { margin: 0; background: #0f1713; padding: max(0.4rem, env(safe-area-inset-top, 0px)) max(0.4rem, env(safe-area-inset-right, 0px)) max(0.4rem, env(safe-area-inset-bottom, 0px)) max(0.4rem, env(safe-area-inset-left, 0px)); }
+.editor-box.fs-fallback { position: fixed; inset: 0; z-index: 1200; }
+.editor-box.fs:fullscreen { width: 100vw; height: 100vh; }
+.editor-box.fs .scene-wrap { flex: 1 1 auto; min-height: 0; }
+.editor-box.fs .tb-title { display: inline; }
+.toolbar.floating {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: max(0.6rem, env(safe-area-inset-bottom, 0px));
+  width: max-content; max-width: calc(100% - 1.2rem); padding: 0.35rem 0.5rem; border-radius: 1rem; flex-wrap: wrap; justify-content: center;
+  background: rgba(12, 20, 16, 0.82); backdrop-filter: blur(8px); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  scrollbar-width: none; z-index: 2;
+}
+.toolbar.floating .tb { white-space: nowrap; }
+.fs-msg {
+  position: absolute; top: max(0.6rem, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  padding: 0.35rem 0.9rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 700; z-index: 2;
+  background: rgba(12, 20, 16, 0.85);
+}
+.fs-msg.ok { color: #5dffaa; }
+.fs-msg.err { color: #ff8a8a; }
+/* landscape phones: toolbar on the right side so the (wide) diagram keeps the full height */
+@media (orientation: landscape) and (max-height: 520px) {
+  .editor-box.fs { flex-direction: row; }
+  .toolbar.floating {
+    position: static; transform: none; flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap;
+    width: 9.5rem; max-width: 9.5rem; overflow-y: auto;
+  }
+  .toolbar.floating .tb { padding: 0.3rem 0.5rem; font-size: 0.74rem; white-space: normal; }
+  .toolbar.floating .tb-sep { display: none; }
+  .toolbar.floating .tb-title { display: none; }
+  .toolbar.floating { gap: 0.3rem; }
+}
 code { font-size: 0.85em; color: #ffd23f; }
 </style>
