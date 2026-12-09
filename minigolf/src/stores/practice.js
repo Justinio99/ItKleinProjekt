@@ -11,10 +11,12 @@ import {
 // Firestore. The «Trainingsfleiss» badge derives its session count from the `practice` feature
 // keys in featureUse (see ../lib/practiceBadges.js), so the badge grid needs no extra wiring.
 
+const CURRENT_KEY = 'mcbern.practice.currentHole'
+
 export const usePracticeStore = defineStore('practice', {
   state: () => ({
     data: readPractice(),
-    currentHole: null, // hole shown on the practice screen
+    currentHole: null, // hole shown on the practice screen (kept in sessionStorage across reloads)
   }),
   getters: {
     active: (s) => s.data.active,
@@ -63,20 +65,35 @@ export const usePracticeStore = defineStore('practice', {
 
     setCurrentHole(h) {
       const a = this.data.active
-      if (a && a.holes.includes(h)) this.currentHole = h
+      if (a && a.holes.includes(h)) {
+        this.currentHole = h
+        try {
+          sessionStorage.setItem(CURRENT_KEY, String(h))
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+    restoreCurrentHole() {
+      try {
+        const h = Number(sessionStorage.getItem(CURRENT_KEY))
+        if (this.data.active?.holes.includes(h)) this.currentHole = h
+      } catch {
+        /* ignore */
+      }
     },
     /** Next selected hole (wraps around). */
     nextHole() {
       const a = this.data.active
       if (!a) return
       const i = a.holes.indexOf(this.currentHole)
-      this.currentHole = a.holes[(i + 1) % a.holes.length]
+      this.setCurrentHole(a.holes[(i + 1) % a.holes.length])
     },
     prevHole() {
       const a = this.data.active
       if (!a) return
       const i = a.holes.indexOf(this.currentHole)
-      this.currentHole = a.holes[(i - 1 + a.holes.length) % a.holes.length]
+      this.setCurrentHole(a.holes[(i - 1 + a.holes.length) % a.holes.length])
     },
 
     /** Adds a selected hole to the running session. */
@@ -84,7 +101,7 @@ export const usePracticeStore = defineStore('practice', {
       const a = this.data.active
       if (!a) return
       a.holes = normalizeHoles([...a.holes, h])
-      this.currentHole = h
+      this.setCurrentHole(h)
       this._persist()
     },
 

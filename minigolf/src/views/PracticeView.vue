@@ -87,7 +87,7 @@
       <!-- overview per hole -->
       <section v-if="tab === 'bahnen'" class="mt-3" aria-label="Auswertung pro Bahn">
         <div v-if="totals.attempts" class="glass p-3 grid grid-cols-4 gap-2 text-center">
-          <div><p class="kpi">{{ totals.sessions }}</p><p class="lbl">Trainings</p></div>
+          <div><p class="kpi">{{ totals.sessions }}</p><p class="lbl">{{ totals.sessions === 1 ? 'Training' : 'Trainings' }}</p></div>
           <div><p class="kpi">{{ totals.attempts }}</p><p class="lbl">Versuche</p></div>
           <div><p class="kpi">{{ pct(totals.aceRate) }}</p><p class="lbl">Ass-Quote</p></div>
           <div><p class="kpi">{{ pct(totals.successRate) }}</p><p class="lbl">Erfolg</p></div>
@@ -389,7 +389,7 @@ function startNew() {
   track('practice_start', { holes: selected.value.length, target: target.value })
 }
 function resume() {
-  if (!practice.active.holes.includes(practice.currentHole)) practice.currentHole = practice.active.holes[0]
+  if (!practice.active.holes.includes(practice.currentHole)) practice.setCurrentHole(practice.active.holes[0])
   screen.value = 'play'
 }
 function addHole(n) {
@@ -439,6 +439,7 @@ async function clearAll() {
 
 onMounted(() => {
   practice.reload()
+  practice.restoreCurrentHole()
   holesStore.load()
   trackFeature('practice')
   track('practice_view')
@@ -450,7 +451,7 @@ onMounted(() => {
 watch(
   () => practice.active,
   (a) => {
-    if (a && !a.holes.includes(practice.currentHole)) practice.currentHole = a.holes[0]
+    if (a && !a.holes.includes(practice.currentHole)) practice.setCurrentHole(a.holes[0])
     if (!a && screen.value === 'play') screen.value = 'setup'
   },
 )
