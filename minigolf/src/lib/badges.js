@@ -321,6 +321,8 @@ export const BADGES = [
     'Öffne beim Zählen oder in der Statistik die Infos zu einer Bahn.'),
   featureBadge('pwa_installed', '📱', 'App-Fan', 'Die App auf dem Handy installiert',
     'Installiere die App auf deinem Homescreen (Browser-Menü → «Zum Startbildschirm»).'),
+  featureBadge('head_to_head', '🥊', 'Kopf an Kopf', 'Einen Direktvergleich mit einem Klubmitglied geöffnet',
+    'Tippe unter Statistik → Klub bei einem Mitglied auf «Vergleichen» und miss dich Bahn für Bahn.'),
   {
     id: 'explorer', category: 'entdecker', icon: '🧭', title: 'Entdecker',
     desc: 'Funktionen der App ausprobiert',

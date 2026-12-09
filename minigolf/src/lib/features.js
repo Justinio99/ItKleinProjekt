@@ -32,6 +32,7 @@ export const FEATURES = Object.freeze({
   season_view: { label: 'Jahreswertung angeschaut', explore: true, available: true }, // feature/season (merged, wired in SeasonPanel)
   hole_info: { label: 'Bahn-Infos geöffnet', explore: true, available: true }, // feature/hole-info (merged, wired in HoleInfoSheet + HolesView)
   pwa_installed: { label: 'App installiert', explore: true, available: true }, // feature/pwa (merged, wired in lib/pwa.js)
+  head_to_head: { label: 'Direktvergleich geöffnet', explore: true, available: true }, // feature/head-to-head (wired in HeadToHeadView)
 })
 
 export const FEATURE_KEYS = Object.keys(FEATURES)

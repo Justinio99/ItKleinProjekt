@@ -55,6 +55,7 @@ export const useStatsStore = defineStore('stats', {
     club: [], // publicStats docs: { uid, displayName, rounds, avg, best, holeAvg, aces, updatedAt }
     clubLoaded: false,
     clubError: '',
+    clubFromCache: false, // club list shown from the local cache (offline)
     clubLocked: false, // publicStats not readable yet (rules for it not deployed)
     noHoleCounts: false, // live rules do not know holeN/holeAces yet (Bahn-Infos)
     clubPending: false, // preference saved, but publicStats write was denied
@@ -250,12 +251,16 @@ export const useStatsStore = defineStore('stats', {
       }
     },
     async loadClub(force = false) {
-      if (this.clubLoaded && !force) return
-      if (!isOnline()) return // needs the server; the view shows an offline hint
+      if (this.clubLoaded && !force && !(this.clubFromCache && isOnline())) return
       this.clubError = ''
       try {
-        const { db, collection, getDocs } = await fs()
-        const snap = await getDocs(collection(db, 'publicStats'))
+        const { db, collection } = await fs()
+        // Online: server (cached copy if it does not answer). Offline: local cache at once.
+        const snap = await readDocs(collection(db, 'publicStats'))
+        if (snap.metadata?.fromCache && snap.empty && !isOnline() && !this.clubLoaded) {
+          return // nothing cached on this device yet: the view shows the offline hint
+        }
+        this.clubFromCache = Boolean(snap.metadata?.fromCache)
         this.club = snap.docs
           .map((d) => ({ uid: d.id, ...d.data() }))
           .filter((x) => x.displayName && Number(x.rounds) > 0)
@@ -267,6 +272,8 @@ export const useStatsStore = defineStore('stats', {
         const mine = this.club.find((x) => x.uid === this.uid)
         // ... or it predates the per-hole counters (Bahn-Infos): refresh it once.
         if (
+          isOnline() &&
+          !this.clubFromCache &&
           this.profile.clubOptIn &&
           (!mine || (this.loaded && !mine.holeN && !this.noHoleCounts))
         ) {

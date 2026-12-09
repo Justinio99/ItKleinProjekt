@@ -48,12 +48,12 @@ const lv = (games, id, ctx) => badgeLevels(games, ctx)[id]
 const on = (games, id, ctx) => lv(games, id, ctx) > 0
 
 describe('catalogue', () => {
-  it('has 13 legacy + 31 new badges with unique ids, categories, icons, German texts and hints', () => {
+  it('has 13 legacy + 32 new badges with unique ids, categories, icons, German texts and hints', () => {
     const features = { ...FEATURES }
     Object.keys(features).forEach((k) => (features[k] = { ...features[k], available: true }))
     const states = badgeStates([], { uses: {}, features })
-    expect(states).toHaveLength(44)
-    expect(new Set(states.map((b) => b.id)).size).toBe(44)
+    expect(states).toHaveLength(45)
+    expect(new Set(states.map((b) => b.id)).size).toBe(45)
     const cats = new Set(CATEGORIES.map((c) => c.id))
     for (const b of states) {
       expect(cats.has(b.category), b.id).toBe(true)
@@ -61,7 +61,7 @@ describe('catalogue', () => {
       expect(b.hint, `${b.id} needs a hint for locked state`).toBeTruthy()
       expect(b.unlocked).toBe(false)
     }
-    expect(states.filter((b) => !LEGACY_IDS.includes(b.id))).toHaveLength(31)
+    expect(states.filter((b) => !LEGACY_IDS.includes(b.id))).toHaveLength(32)
   })
 
   it('shows the badges of all merged + wired features (live, season, hole info, PWA)', () => {
@@ -206,16 +206,16 @@ describe('Entdecker (feature use)', () => {
 
   it('explorer (Entdecker): tiers scale with the available features', () => {
     const keys = exploreKeys()
-    expect(keys.length).toBe(13) // all features, incl. PWA, are merged
+    expect(keys.length).toBe(14) // all features, incl. PWA and Direktvergleich, are merged
     expect(lv([], 'explorer', { uses: {} })).toBe(0)
     expect(lv([], 'explorer', ctxWith(...keys.slice(0, 4)))).toBe(0)
-    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 5)))).toBe(1) // ceil(13*0.35) = 5
-    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 10)))).toBe(2) // ceil(13*0.7) = 10
+    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 5)))).toBe(1) // ceil(14*0.35) = 5
+    expect(lv([], 'explorer', ctxWith(...keys.slice(0, 10)))).toBe(2) // ceil(14*0.7) = 10
     expect(lv([], 'explorer', ctxWith(...keys))).toBe(3)
     // switched-off features do not count (and do not raise the bar)
     const features = { ...FEATURES, pwa_installed: { ...FEATURES.pwa_installed, available: false } }
     const some = exploreKeys(features)
-    expect(some.length).toBe(12)
+    expect(some.length).toBe(13)
     expect(lv([], 'explorer', { uses: ctxWith(...some).uses, features })).toBe(3)
   })
 })

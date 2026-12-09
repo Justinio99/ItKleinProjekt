@@ -33,13 +33,24 @@
       <p v-else-if="!board.length" class="mt-6 mb-2 text-center text-white/50">
         Noch niemand in der Rangliste. Sei die/der Erste!
       </p>
-      <ol v-else class="mt-3 space-y-1.5">
+      <template v-else-if="board.length">
+      <router-link v-if="hasOthers" to="/vergleich" class="btn btn-ghost w-full mt-3 !py-2.5 text-sm">
+        <AppIcon name="users" :size="18" /> Vergleichen: Kopf an Kopf mit einem Mitglied
+      </router-link>
+      <p v-if="hasOthers" class="mt-2 text-center text-[11px] text-white/45">Tippe auf ein Mitglied, um dich direkt mit ihm zu vergleichen.</p>
+      <ol class="mt-3 space-y-1.5">
         <li
           v-for="r in board"
           :key="r.uid"
-          class="flex items-center gap-3 rounded-2xl px-3 py-2.5"
+          class="relative flex items-center gap-3 rounded-2xl px-3 py-2.5"
           :class="r.uid === uid ? 'bg-sun/15 ring-1 ring-sun/40' : 'bg-white/5'"
         >
+          <router-link
+            v-if="r.uid !== uid"
+            :to="`/vergleich/${encodeURIComponent(r.uid)}`"
+            class="row-link"
+            :aria-label="`Mit ${r.displayName} vergleichen`"
+          ></router-link>
           <span class="rank" :class="`rank-${Math.min(r.rank, 4)}`">{{ r.rank }}</span>
           <span class="flex-1 min-w-0 truncate font-bold">
             {{ r.displayName }}<span v-if="r.uid === uid" class="text-sun text-xs"> (du)</span>
@@ -47,8 +58,11 @@
           <span class="num" :class="{ hi: sortBy === 'avg' }">{{ r.avg ?? '–' }}<small>Ø</small></span>
           <span class="num" :class="{ hi: sortBy === 'best' }">{{ r.best ?? '–' }}<small>Best</small></span>
           <span class="num" :class="{ hi: sortBy === 'rounds' }">{{ r.rounds }}<small>Rd.</small></span>
+          <AppIcon v-if="r.uid !== uid" name="right" :size="16" class="shrink-0 text-white/35" />
+          <span v-else class="w-4 shrink-0" aria-hidden="true"></span>
         </li>
       </ol>
+      </template>
     </section>
 
     <!-- Me vs club -->
@@ -98,6 +112,8 @@ watch(online, async (v) => {
   await statsStore.loadClub()
   if (statsStore.club.length) trackFeature('club_compare')
 })
+
+const hasOthers = computed(() => board.value.some((r) => r.uid !== uid.value))
 
 const sorts = [
   { value: 'avg', label: 'Ø Schläge' },
@@ -171,5 +187,7 @@ const diffClass = (me, club) => {
 .vs .bars i { @apply block h-[7px] rounded-full; }
 .vs .bars .me { @apply bg-sun; }
 .vs .bars .club { @apply bg-white/35; }
+.row-link { @apply absolute inset-0 rounded-2xl; }
+li:has(.row-link):active { @apply bg-white/10; }
 .vs .d { @apply w-10 text-right text-xs font-bold tabular-nums; }
 </style>

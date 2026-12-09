@@ -74,6 +74,13 @@ const routes = [
     component: () => import('../views/TournamentEditView.vue'),
     meta: { can: 'tournament.manage' },
   },
+  // Head-to-head («Direktvergleich»): me vs. one opted-in club member (publicStats only)
+  {
+    path: '/vergleich/:uid?',
+    name: 'vergleich',
+    component: () => import('../views/HeadToHeadView.vue'),
+    meta: { can: 'compare' },
+  },
   // Seasons / Jahreswertung: the ranking itself lives on /turniere (tab "Jahreswertung")
   {
     path: '/saisons/neu',
