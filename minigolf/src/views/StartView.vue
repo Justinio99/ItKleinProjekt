@@ -116,6 +116,16 @@
       </router-link>
     </div>
 
+    <router-link to="/training" class="holes-link mt-2" data-testid="start-practice">
+      <span class="grid h-6 w-6 place-items-center text-xl leading-none" aria-hidden="true">🏋️</span>
+      <span class="flex-1 min-w-0 text-left">
+        <b class="block text-sm">Training</b>
+        <small class="block text-xs text-white/50">Einzelne Bahnen üben – ohne Wertung</small>
+      </span>
+      <span v-if="practiceActive" class="run-chip">läuft</span>
+      <AppIcon name="right" :size="18" />
+    </router-link>
+
     <router-link to="/bahnen" class="holes-link mt-2">
       <AppIcon name="flag" :size="20" />
       <span class="flex-1 min-w-0 text-left">
@@ -141,11 +151,14 @@ import { track } from '../lib/analytics'
 import { useAuthStore } from '../stores/auth'
 import logo from '../assets/logo-mcbern.png'
 import { confirmDialog } from '../lib/dialog'
+import { usePracticeStore } from '../stores/practice'
 
 const router = useRouter()
 const game = useGameStore()
 const auth = useAuthStore()
 const live = useLiveStore()
+const practice = usePracticeStore()
+const practiceActive = computed(() => practice.hasActive)
 const liveCode = computed(() => live.code)
 
 async function leaveLive() {
@@ -242,6 +255,14 @@ function resume() {
   background: rgba(255, 255, 255, 0.06);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
   color: rgba(255, 255, 255, 0.85);
+}
+.run-chip {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(255, 210, 63, 0.2);
+  color: #ffd23f;
 }
 .holes-link:active { background: rgba(255, 255, 255, 0.1); }
 .quick:active {

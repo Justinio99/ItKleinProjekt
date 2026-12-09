@@ -4,6 +4,7 @@ import { HOLE_COUNT, MAX_HITS } from './constants'
 import { computeStats } from './stats'
 import { handicapHistory, HANDICAP_CONFIG } from './handicap'
 import { FEATURES, exploreKeys } from './features'
+import { practiceSessionsFromUses } from './practiceBadges'
 
 export const CATEGORIES = [
   { id: 'leistung', label: 'Leistung', icon: '🎯' },
@@ -17,7 +18,7 @@ export const TIER_NAMES = ['Bronze', 'Silber', 'Gold']
 
 /** Context handed to every badge: first-use map of features (+ optional features override for tests). */
 export const EMPTY_CTX = Object.freeze({ uses: {}, features: FEATURES })
-const ctxOf = (ctx) => ({ uses: ctx?.uses || {}, features: ctx?.features || FEATURES })
+const ctxOf = (ctx) => ({ uses: ctx?.uses || {}, features: ctx?.features || FEATURES, practiceSessions: ctx?.practiceSessions || 0 })
 const used = (ctx, key) => ctx.uses[key] != null
 
 // ---------------------------------------------------------------- helpers (games)
@@ -323,6 +324,8 @@ export const BADGES = [
     'Installiere die App auf deinem Homescreen (Browser-Menü → «Zum Startbildschirm»).'),
   featureBadge('head_to_head', '🥊', 'Kopf an Kopf', 'Einen Direktvergleich mit einem Klubmitglied geöffnet',
     'Tippe unter Statistik → Klub bei einem Mitglied auf «Vergleichen» und miss dich Bahn für Bahn.'),
+  featureBadge('practice', '🏋️', 'Trainings-Fan', 'Den Trainingsmodus genutzt',
+    'Öffne den Trainingsmodus auf der Startseite und übe einzelne Bahnen.'),
   {
     id: 'explorer', category: 'entdecker', icon: '🧭', title: 'Entdecker',
     desc: 'Funktionen der App ausprobiert',
@@ -335,6 +338,19 @@ export const BADGES = [
       value: (g, ctx) => exploreKeys(ctx.features).filter((k) => used(ctx, k)).length,
       unit: 'Funktionen',
       labels: ['Neugierig', 'Erfahren', 'Alles ausprobiert'],
+    },
+  },
+
+  // ---- Trainingsmodus (feature/practice): local practice sessions, milestones in featureUse ----
+  {
+    id: 'practice_sessions', category: 'ausdauer', icon: '🏋️', title: 'Trainingsfleiss',
+    desc: 'Trainings im Trainingsmodus abgeschlossen',
+    hint: 'Übe im Trainingsmodus (Startseite → Training): Bronze ab 1 Training, Silber ab 10, Gold ab 50.',
+    requires: ['practice'],
+    tiers: {
+      thresholds: [1, 10, 50],
+      value: (g, ctx) => Math.max(practiceSessionsFromUses(ctx.uses), Number(ctx.practiceSessions) || 0),
+      unit: 'Trainings',
     },
   },
 

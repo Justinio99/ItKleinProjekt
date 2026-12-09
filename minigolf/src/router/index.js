@@ -101,6 +101,8 @@ const routes = [
     meta: { can: 'roles.manage' },
   },
   // Hole info (Bahn-Infos): the overview is public (course info), editing is admin only.
+  // Practice mode (Trainingsmodus): local-only, available for guests too
+  { path: '/training', name: 'training', component: () => import('../views/PracticeView.vue') },
   { path: '/bahnen', name: 'bahnen', component: () => import('../views/HolesView.vue') },
   {
     path: '/admin/bahnen',

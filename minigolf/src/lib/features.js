@@ -33,6 +33,11 @@ export const FEATURES = Object.freeze({
   hole_info: { label: 'Bahn-Infos geöffnet', explore: true, available: true }, // feature/hole-info (merged, wired in HoleInfoSheet + HolesView)
   pwa_installed: { label: 'App installiert', explore: true, available: true }, // feature/pwa (merged, wired in lib/pwa.js)
   head_to_head: { label: 'Direktvergleich geöffnet', explore: true, available: true }, // feature/head-to-head (wired in HeadToHeadView)
+  practice: { label: 'Trainingsmodus genutzt', explore: true, available: true }, // feature/practice (wired in PracticeView)
+  // hidden milestones for «Trainingsfleiss» (not explorer features), see ./practiceBadges.js
+  practice_1: { label: '1 Training', explore: false, available: true },
+  practice_10: { label: '10 Trainings', explore: false, available: true },
+  practice_50: { label: '50 Trainings', explore: false, available: true },
 })
 
 export const FEATURE_KEYS = Object.keys(FEATURES)
