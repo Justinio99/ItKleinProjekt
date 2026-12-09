@@ -156,6 +156,10 @@
       <AppIcon name="logout" :size="18" /> Logout
     </button>
 
+    <button type="button" class="btn btn-ghost w-full mt-3" data-testid="replay-onboarding" @click="onboarding.openManual()">
+      <AppIcon name="sparkle" :size="18" /> Einführung erneut ansehen
+    </button>
+
     <!-- Danger zone -->
     <section class="glass mt-4 p-4 ring-brand/40">
       <h2 class="sec-title !text-[#ff8b84]">Konto löschen</h2>
@@ -210,9 +214,11 @@ import { useBadgesStore } from '../stores/badges'
 import { useRole } from '../composables/useRole'
 import { track } from '../lib/analytics'
 import { LAST_ADMIN_MESSAGE, checkLastAdmin } from '../lib/lastAdmin'
+import { useOnboardingStore } from '../stores/onboarding'
 
 const router = useRouter()
 const auth = useAuthStore()
+const onboarding = useOnboardingStore()
 const badgeStore = useBadgesStore()
 const account = useAccountStore()
 const { role, label: roleLabel, isAdmin, can } = useRole()

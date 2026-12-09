@@ -18,7 +18,12 @@
 
     <button type="button" class="btn btn-ghost w-full mt-6" @click="close">Schliessen</button>
 
-    <footer class="mt-6 text-center text-sm text-white/55 space-x-2">
+    <div class="mt-6 text-center">
+      <button type="button" class="text-sm font-bold text-sun underline underline-offset-4" data-testid="replay-onboarding" @click="onboarding.openManual()">
+        Einführung erneut ansehen
+      </button>
+    </div>
+    <footer class="mt-3 text-center text-sm text-white/55 space-x-2">
       <router-link to="/datenschutz" class="underline underline-offset-4 hover:text-sun">Datenschutz</router-link>
       <span aria-hidden="true">·</span>
       <button type="button" class="underline underline-offset-4 hover:text-sun" @click="consent.openBanner()">
@@ -32,11 +37,13 @@
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useConsentStore } from '../stores/consent'
+import { useOnboardingStore } from '../stores/onboarding'
 import { track } from '../lib/analytics'
 import logo from '../assets/logo-mcbern.png'
 
 const router = useRouter()
 const consent = useConsentStore()
+const onboarding = useOnboardingStore()
 
 onMounted(() => track('rules_view'))
 

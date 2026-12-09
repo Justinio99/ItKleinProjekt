@@ -27,6 +27,7 @@
     <TabBar />
     <ConsentBanner />
     <BadgeToast />
+    <OnboardingGuide />
   </div>
 </template>
 
@@ -39,12 +40,17 @@ import VerifyBanner from './components/VerifyBanner.vue'
 import BadgeToast from './components/BadgeToast.vue'
 import PwaStatus from './components/PwaStatus.vue'
 import TournamentModeBanner from './components/TournamentModeBanner.vue'
+import OnboardingGuide from './components/OnboardingGuide.vue'
 import { useConsentStore } from './stores/consent'
 import { useAuthStore } from './stores/auth'
 import { useBadgesStore, trackFeature } from './stores/badges'
 import { useRoleStore } from './stores/role'
 import { useRole } from './composables/useRole'
 import { setAnalyticsUser } from './lib/analytics'
+import { useOnboardingStore } from './stores/onboarding'
+import { useGameStore } from './stores/game'
+import { useLiveStore } from './stores/live'
+import { DEFERRED_ROUTES, readSeen, shouldAutoOpen } from './lib/onboarding'
 
 const route = useRoute()
 const router = useRouter()
@@ -83,6 +89,23 @@ watch(
   ([user]) => setAnalyticsUser(user),
   { immediate: true },
 )
+
+// First-run guide: once per device, only on a normal start. Deep links (QR join, shared game,
+// live leaderboard) and running games defer it to the next normal start without marking it seen.
+const onboarding = useOnboardingStore()
+router.isReady().then(() => {
+  const game = useGameStore()
+  const live = useLiveStore()
+  // A guest opening the live leaderboard is redirected to the guest hint: judge the original target.
+  const redirectedFrom = typeof route.redirectedFrom?.name === 'string' ? route.redirectedFrom.name : null
+  const show = shouldAutoOpen({
+    routeName: redirectedFrom && DEFERRED_ROUTES.has(redirectedFrom) ? redirectedFrom : route.name,
+    seen: readSeen(),
+    gameActive: game.hasGame && !game.isGameComplete,
+    liveActive: Boolean(live.code),
+  })
+  if (show) onboarding.openAuto()
+})
 </script>
 
 <style>
