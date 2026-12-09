@@ -494,6 +494,7 @@ export function isValidScene(s) {
   if (s.portals && (!Array.isArray(s.portals) || !s.portals.every((p) => p && p.id && ok(p.entry) && Array.isArray(p.exits) && p.exits.every(ok)))) return false
   if (s.teeShot && (typeof s.teeShot.text !== 'string' || (s.teeShot.at && !ok(s.teeShot.at)))) return false
   if (!validLinePortal(s, s.line, ok)) return false
+  if (s.line.speed !== undefined && !isSpeed(s.line.speed)) return false
   return true
 }
 function validFeature(f, ok) {
@@ -525,6 +526,7 @@ export function lineToDoc(line) {
     if (line.portal.exitAt) doc.portal.exitAt = xy(line.portal.exitAt)
     doc.banksAfter = (line.banksAfter || []).map(xy)
   }
+  if (isSpeed(line.speed)) doc.speed = line.speed
   return doc
 }
 export function lineFromDoc(doc) {
@@ -537,7 +539,38 @@ export function lineFromDoc(doc) {
     if (doc.portal.exitAt) line.portal.exitAt = pt(doc.portal.exitAt)
     line.banksAfter = (doc.banksAfter || []).map(pt)
   }
+  if (isSpeed(doc.speed)) line.speed = doc.speed
   return line
+}
+
+// ---- strength («Stärke» 1–10) ----------------------------------------------------------------------
+export const isSpeed = (v) => Number.isInteger(v) && v >= 1 && v <= 10
+/** Derived word: 1–3 sanft, 4–7 mittel, 8–10 kräftig. */
+export function speedWord(v) {
+  if (!isSpeed(v)) return ''
+  return v <= 3 ? 'sanft' : v <= 7 ? 'mittel' : 'kräftig'
+}
+/** «Stärke 6/10 · mittel» */
+export const speedLabel = (v) => (isSpeed(v) ? `Stärke ${v}/10 · ${speedWord(v)}` : '')
+
+/**
+ * Simple strength recommendation: grows with the rolling length of the line and the number of banks
+ * (each bank costs speed), plus a bit for ramps (uphill) and tunnels / pipes.
+ */
+export function suggestSpeed(scene, line = scene.line) {
+  const nodes = pathNodes(scene, line)
+  let len = 0
+  const banks = nodes.filter((n) => n.type === 'bank').length
+  for (let i = 1; i < nodes.length; i++) {
+    if (!isUnder(nodes, i)) len += dist(nodes[i - 1].p, nodes[i].p)
+  }
+  const feats = (scene.features || []).map((f) => f.kind)
+  const portals = scene.portals || []
+  let v = 2 + len / 170 + 0.7 * banks
+  if (feats.includes('ramp')) v += 1.5
+  const used = line.portal && portals.find((p) => p.id === line.portal.id)
+  if (used) v += used.kind === 'pipe' ? 2 : 1
+  return Math.max(1, Math.min(10, Math.round(v)))
 }
 
 /** Limits for a line saved for everybody (holeLines/{n}.line); mirrored in firestore.rules. */
@@ -552,6 +585,7 @@ export function sharedLineError(scene, doc) {
   const line = lineFromDoc(doc)
   if (scene && !validLinePortal(scene, line, (p) => Array.isArray(p) && p.every(Number.isFinite))) return 'Unbekannter Tunnel/Einlauf.'
   if (scene && !onSurface(scene, line.tee)) return 'Abschlag liegt nicht auf der Bahn.'
+  if (doc.speed !== undefined && !isSpeed(doc.speed)) return 'Stärke muss eine ganze Zahl von 1 bis 10 sein.'
   return ''
 }
 
@@ -567,6 +601,22 @@ export function loadLineLocal(n, storage = globalThis.localStorage) {
   } catch {
     return null
   }
+}
+const SPEED_KEY = (n) => `holeSpeed:v1:${n}`
+/** Strength kept on this device only (used when the shared save cannot carry it yet: rules not live). */
+export function saveSpeedLocal(n, speed, storage = globalThis.localStorage) {
+  if (isSpeed(speed)) storage.setItem(SPEED_KEY(n), String(speed))
+}
+export function loadSpeedLocal(n, storage = globalThis.localStorage) {
+  try {
+    const v = Number(storage.getItem(SPEED_KEY(n)))
+    return isSpeed(v) ? { speed: v } : null
+  } catch {
+    return null
+  }
+}
+export function clearSpeedLocal(n, storage = globalThis.localStorage) {
+  storage.removeItem(SPEED_KEY(n))
 }
 export function clearLineLocal(n, storage = globalThis.localStorage) {
   storage.removeItem(LS_KEY(n))
@@ -597,6 +647,16 @@ export async function loadScene(n, aspect, opts = {}) {
     }
   }
   const scene = local ? { ...base, line: local, lineSource: 'local' } : shared ? { ...base, line: shared, lineSource: 'shared' } : { ...base, lineSource: 'default' }
+  // strength: same order, but a saved line without its own strength keeps the bundled default
+  const pick = (l, source) => (l && isSpeed(l.speed) ? { speed: l.speed, speedSource: source } : null)
+  const sp =
+    pick(local, 'local') ||
+    (opts.ignoreLocal ? null : pick(loadSpeedLocal(n), 'local')) ||
+    pick(shared, 'shared') ||
+    pick(base.line, 'default')
+  scene.speed = sp ? sp.speed : null
+  scene.speedSource = sp ? sp.speedSource : null
+  scene.speedRough = !!sp && sp.speedSource === 'default' && !!base.line.speedRough
   return withView(scene, aspect)
 }
 

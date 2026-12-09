@@ -41,12 +41,12 @@
           <HoleScene
             v-if="!fs"
             ref="sceneRef" :scene="scene" :line="draft" editable :autoplay="false" :fill="false" :zoomable="true"
-            :show-controls="false" @update:line="onLine"
+            :show-controls="false" :speed="speed" :speed-rough="speedRough" @update:line="onLine"
           />
           <div v-else class="rot" :class="{ on: portraitRotate }" :style="rotStyle">
             <HoleScene
               ref="sceneRef" :scene="scene" :line="draft" editable :autoplay="false" :fill="true" :zoomable="true"
-              :show-controls="false" @update:line="onLine"
+              :show-controls="false" :speed="speed" :speed-rough="speedRough" @update:line="onLine"
             />
           </div>
         </div>
@@ -66,6 +66,16 @@
           <button v-if="portal" type="button" class="tb" @click="addBank(true)">+ Bande (nach Auslauf)</button>
           <button type="button" class="tb" :disabled="!allBanks.length" @click="removeBank">− Bande</button>
           <button type="button" class="tb" @click="suggest">Vorschlag</button>
+          <span class="tb-sep" />
+          <div class="speed" role="group" aria-label="Stärke 1 bis 10">
+            <button type="button" class="tb" aria-label="Stärke verringern" :disabled="speed <= 1" @click="setSpeed(speed - 1)">−</button>
+            <input
+              class="speed-range" type="range" min="1" max="10" step="1" :value="speed" aria-label="Stärke"
+              :style="{ '--p': ((speed - 1) / 9) * 100 + '%' }" @input="setSpeed(Number($event.target.value))"
+            >
+            <button type="button" class="tb" aria-label="Stärke erhöhen" :disabled="speed >= 10" @click="setSpeed(speed + 1)">+</button>
+            <span class="speed-lbl" :class="`sp-${speedWord(speed)}`">{{ speedLabel(speed) }}<small v-if="speedRough"> (grob)</small></span>
+          </div>
           <button v-if="portal && portal.exits.length > 1" type="button" class="tb" @click="nextExit">Anderer Auslauf ({{ (draft.portal.exit || 0) + 1 }}/{{ portal.exits.length }})</button>
           <button type="button" class="tb" @click="sceneRef?.restart()">▶ Vorschau</button>
           <button v-if="isAdmin" type="button" class="tb" :disabled="busy || !hasShared" @click="resetShared">Auf Standard zurücksetzen</button>
@@ -112,7 +122,7 @@ import { alertDialog, confirmDialog } from '../lib/dialog'
 import { deleteSharedLine, fetchSharedLine, saveSharedLine } from '../lib/holeLinesDb'
 import {
   bankAngles, clearLineLocal, hasScene, holeOf, legsOnSurface, lineToDoc, loadScene, portalOf, saveLineLocal, sharedLineError,
-  snapToBorder, suggestBanks, suggestBanksAfter,
+  clearSpeedLocal, isSpeed, saveSpeedLocal, snapToBorder, speedLabel, speedWord, suggestBanks, suggestBanksAfter, suggestSpeed,
 } from '../lib/holeScene'
 
 const route = useRoute()
@@ -129,6 +139,15 @@ const msgError = ref(false)
 const busy = ref(false)
 const hasShared = ref(false)
 let suggestIdx = 0
+// ---- strength («Stärke» 1–10) ----------------------------------------------------------------------
+const speed = ref(5)
+const speedRough = ref(false)
+function setSpeed(v) {
+  const k = Math.max(1, Math.min(10, Math.round(v)))
+  speed.value = k
+  speedRough.value = false
+  msg.value = ''
+}
 
 // ---- fullscreen ------------------------------------------------------------------------------------
 // Native Fullscreen API on the editor box; where element fullscreen is missing (iPhone Safari) a fixed
@@ -214,7 +233,11 @@ async function load() {
   const shared = await fetchSharedLine(number)
   hasShared.value = !!shared
   scene.value = await loadScene(number, undefined, { shared })
-  if (scene.value) draft.value = copyLine(scene.value.line)
+  if (scene.value) {
+    draft.value = copyLine(scene.value.line)
+    speed.value = isSpeed(scene.value.speed) ? scene.value.speed : suggestSpeed(scene.value, draft.value)
+    speedRough.value = !!scene.value.speedRough
+  }
 }
 onMounted(() => {
   if (!missing) load()
@@ -271,7 +294,8 @@ function suggest() {
     // a straight part needs no bank: check whether the whole line is fine without
     if (legsOnSurface(scene.value, d)) {
       onLine({ ...d, example: false })
-      say('Direkte Linie ohne Bande ist möglich.')
+      applySpeedSuggestion({ ...d })
+      say(`Direkte Linie ohne Bande ist möglich. Empfehlung: ${speedLabel(speed.value)}.`)
     } else say('Kein gültiger Banden-Punkt für diese Lage gefunden.', true)
     return
   }
@@ -283,6 +307,12 @@ function suggest() {
   const l = { ...d, banks: pick(before, directBefore && k % 2 === 0), example: false }
   if (d.portal) l.banksAfter = pick(after, false)
   onLine(l)
+  applySpeedSuggestion(l)
+}
+/** The mirror suggestion also recommends a strength (length + banks + ramps / tunnels). */
+function applySpeedSuggestion(l) {
+  speed.value = suggestSpeed(scene.value, l)
+  speedRough.value = true
 }
 function nextExit() {
   const d = draft.value
@@ -290,29 +320,49 @@ function nextExit() {
   onLine({ ...d, portal: { id: d.portal.id, exit: ((d.portal.exit || 0) + 1) % n, ...(d.portal.entry ? { entry: d.portal.entry } : {}) }, banksAfter: [], example: false })
 }
 function saveLocal() {
-  saveLineLocal(number, draft.value)
+  saveLineLocal(number, { ...draft.value, speed: speed.value })
+  saveSpeedLocal(number, speed.value)
   scene.value = { ...scene.value, line: draft.value, lineSource: 'local' }
   say('Lokal gespeichert – die Bahn zeigt jetzt diese Linie (nur auf diesem Gerät).')
 }
+const isDenied = (e) => !!e && (e.code === 'permission-denied' || /permission/i.test(e.message || ''))
 async function saveShared() {
-  const doc = lineToDoc({ ...draft.value, example: false })
+  const doc = lineToDoc({ ...draft.value, example: false, speed: speed.value })
   const err = sharedLineError(scene.value, doc)
   if (err) return say(err, true)
   if (!inside.value) return say('Die Linie verläuft ausserhalb der Bahn oder durch ein Hindernis – bitte zuerst korrigieren.', true)
-  const ok = await confirmDialog({ title: `Linie für alle speichern?`, text: `Alle sehen bei Bahn ${number} danach diese Linie.`, confirmText: 'Für alle speichern' })
+  const ok = await confirmDialog({ title: `Linie für alle speichern?`, text: `Alle sehen bei Bahn ${number} danach diese Linie und ${speedLabel(speed.value)}.`, confirmText: 'Für alle speichern' })
   if (!ok) return
   busy.value = true
   try {
-    await saveSharedLine(number, doc, auth.user?.uid)
+    let speedShared = true
+    try {
+      await saveSharedLine(number, doc, auth.user?.uid)
+    } catch (e) {
+      // The deployed rules may not allow `line.speed` yet: save the line without it, keep the strength on this device.
+      if (!isDenied(e) || doc.speed === undefined) throw e
+      const withoutSpeed = { ...doc }
+      delete withoutSpeed.speed
+      await saveSharedLine(number, withoutSpeed, auth.user?.uid)
+      speedShared = false
+    }
     clearLineLocal(number)
+    if (speedShared) clearSpeedLocal(number)
+    else saveSpeedLocal(number, speed.value)
+    const keepSpeed = speed.value
+    const keepRough = speedRough.value
     await load()
-    say('Für alle gespeichert.')
+    if (!speedShared) {
+      speed.value = keepSpeed
+      speedRough.value = keepRough
+      say('Linie für alle gespeichert. Die Stärke konnte noch nicht für alle gespeichert werden (Firestore-Regeln erlauben das Feld noch nicht) – sie bleibt auf diesem Gerät gespeichert.')
+    } else say('Für alle gespeichert (Linie und Stärke).')
   } catch (e) {
-    const denied = e && (e.code === 'permission-denied' || /permission/i.test(e.message || ''))
-    const text = denied
+    const text = isDenied(e)
       ? 'Speichern für alle ist noch nicht freigeschaltet (Firestore-Regeln). Die Linie bleibt lokal auf diesem Gerät.'
       : e?.message || 'Speichern fehlgeschlagen.'
-    saveLineLocal(number, draft.value)
+    saveLineLocal(number, { ...draft.value, speed: speed.value })
+    saveSpeedLocal(number, speed.value)
     say(text, true)
     alertDialog({ text, icon: 'error' })
   } finally {
@@ -326,6 +376,7 @@ async function resetShared() {
   try {
     await deleteSharedLine(number)
     clearLineLocal(number)
+    clearSpeedLocal(number)
     await load()
     say('Auf die Standard-Linie zurückgesetzt (für alle).')
   } catch (e) {
@@ -347,6 +398,7 @@ async function copyJson() {
 }
 async function reset() {
   clearLineLocal(number)
+  clearSpeedLocal(number)
   await load()
   say('Entwurf verworfen.')
 }
@@ -410,4 +462,15 @@ async function reset() {
   .toolbar.floating { gap: 0.3rem; }
 }
 code { font-size: 0.85em; color: #ffd23f; }
+.speed { display: inline-flex; align-items: center; gap: 0.35rem; }
+.speed-range { width: 7.5rem; accent-color: #ffd23f; height: 1.6rem; }
+.speed-lbl { font-size: 0.8rem; font-weight: 800; white-space: nowrap; color: #fff; }
+.speed-lbl small { font-weight: 600; color: #ffb869; }
+.sp-sanft { color: #9be7ff; }
+.sp-mittel { color: #ffd23f; }
+.sp-kräftig { color: #ff9d6e; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .editor-box.fs .speed { flex-wrap: wrap; justify-content: center; }
+  .editor-box.fs .speed-range { width: 5rem; }
+}
 </style>

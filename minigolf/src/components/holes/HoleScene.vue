@@ -202,6 +202,7 @@
       </svg>
       <span v-if="line_.example && showLine" class="tag">{{ line_.note || exampleNote }}</span>
       <span v-if="scene.confidence === 'grob'" class="tag warn">Grob nach Video – bitte prüfen</span>
+      <span v-if="speedText" class="tag speed-tag" :class="`sp-${speedWord(shownSpeed)}`">{{ speedText }}</span>
     </div>
 
     <ul v-if="showControls" class="legend" aria-label="Legende">
@@ -248,6 +249,7 @@ import {
   EXAMPLE_NOTE, buildTimeline, cameraTarget, filmedAt, holeOf, isUnder, loopSeconds, onSurface, pathNodes, portalOf, project,
   snapToBorder, stateAt,
 } from '../../lib/holeScene'
+import { isSpeed, speedLabel, speedWord } from '../../lib/holeScene'
 import { fitView, panBy, viewBoxOf, zoomAt, zoomFactor } from '../../lib/sceneZoom'
 import { LEGEND, obstacleKinds } from './holeLegend'
 
@@ -263,11 +265,20 @@ const props = defineProps({
   fill: { type: Boolean, default: false },
   /** wheel / pinch zoom and drag-to-pan of the diagram (handles keep working) */
   zoomable: { type: Boolean, default: false },
+  /** strength 1–10 to show («Stärke 6/10 · mittel»); null/undefined = scene.speed */
+  speed: { type: Number, default: undefined },
+  speedRough: { type: Boolean, default: undefined },
   autoplay: { type: Boolean, default: true },
   showControls: { type: Boolean, default: true },
 })
 const emit = defineEmits(['update:line'])
 
+const shownSpeed = computed(() => (isSpeed(props.speed) ? props.speed : props.scene.speed))
+const speedText = computed(() => {
+  if (!isSpeed(shownSpeed.value)) return ''
+  const rough = props.speedRough ?? props.scene.speedRough
+  return speedLabel(shownSpeed.value) + (rough ? ' (grob)' : '')
+})
 const exampleNote = EXAMPLE_NOTE
 const stageEl = ref(null)
 const svgEl = ref(null)
@@ -812,6 +823,10 @@ watch(mode, () => {
 .arc-in { fill: none; stroke: #7dd3fc; }
 .arc-out { fill: none; stroke: #5dffaa; }
 .handle { cursor: grab; touch-action: none; }
+.speed-tag { left: auto; right: 8px; bottom: 8px; background: rgba(12, 20, 16, 0.82); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.speed-tag.sp-sanft { color: #9be7ff; }
+.speed-tag.sp-mittel { color: #ffd23f; }
+.speed-tag.sp-kräftig { color: #ff9d6e; }
 .tag.warn { left: auto; right: 8px; top: 8px; bottom: auto; background: rgba(255, 255, 255, 0.92); color: #7a2a00; }
 .trace-under { fill: none; stroke: #c9a7ff; stroke-linecap: round; }
 .ft .fill { fill: rgba(255, 255, 255, 0.08); stroke: rgba(255, 255, 255, 0.55); }
