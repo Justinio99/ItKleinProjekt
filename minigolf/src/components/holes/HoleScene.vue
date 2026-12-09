@@ -807,6 +807,7 @@ watch(mode, () => {
 <style scoped>
 .hs { margin: 0; }
 .hs-fill { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.hs { container-type: inline-size; }
 .hs-fill .stage { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; border-radius: 0.75rem; }
 .stage { position: relative; overflow: hidden; border-radius: 1.25rem; background: #3c7a45; touch-action: pan-y; }
 .stage.stage-zoom { touch-action: none; overscroll-behavior: contain; }
@@ -870,6 +871,10 @@ watch(mode, () => {
 .tag.speed-tag.sp-sanft { color: #9be7ff; }
 .tag.speed-tag.sp-mittel { color: #ffd23f; }
 .tag.speed-tag.sp-kräftig { color: #ff9d6e; }
+/* narrow diagrams (phones): the two top tags would overlap -> strength tag one row lower */
+@container (max-width: 560px) {
+  .tag.speed-tag { top: 36px; }
+}
 .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
 .chip {
   padding: 0.4rem 0.85rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 700;
