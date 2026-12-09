@@ -823,10 +823,6 @@ watch(mode, () => {
 .arc-in { fill: none; stroke: #7dd3fc; }
 .arc-out { fill: none; stroke: #5dffaa; }
 .handle { cursor: grab; touch-action: none; }
-.speed-tag { left: auto; right: 8px; bottom: 8px; background: rgba(12, 20, 16, 0.82); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
-.speed-tag.sp-sanft { color: #9be7ff; }
-.speed-tag.sp-mittel { color: #ffd23f; }
-.speed-tag.sp-kräftig { color: #ff9d6e; }
 .tag.warn { left: auto; right: 8px; top: 8px; bottom: auto; background: rgba(255, 255, 255, 0.92); color: #7a2a00; }
 .trace-under { fill: none; stroke: #c9a7ff; stroke-linecap: round; }
 .ft .fill { fill: rgba(255, 255, 255, 0.08); stroke: rgba(255, 255, 255, 0.55); }
@@ -870,6 +866,10 @@ watch(mode, () => {
   position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 3px 10px; border-radius: 9999px;
   font-size: 11px; font-weight: 700; color: #1b1300; background: #ffd23f;
 }
+.tag.speed-tag { left: 8px; top: 8px; bottom: auto; background: rgba(12, 20, 16, 0.82); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.tag.speed-tag.sp-sanft { color: #9be7ff; }
+.tag.speed-tag.sp-mittel { color: #ffd23f; }
+.tag.speed-tag.sp-kräftig { color: #ff9d6e; }
 .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
 .chip {
   padding: 0.4rem 0.85rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 700;

@@ -57,16 +57,6 @@
           <button type="button" class="tb save" @click="saveLocal">Lokal speichern</button>
           <button v-if="isAdmin" type="button" class="tb save" :disabled="busy" @click="saveShared">Für alle speichern (Admin)</button>
           <span class="tb-sep" />
-          <span class="tb-title">Bahn {{ number }}</span>
-          <button type="button" class="tb" aria-label="Verkleinern" @click="sceneRef?.zoomOut()">−</button>
-          <button type="button" class="tb zoom" :title="'Zoom zurücksetzen'" @click="sceneRef?.resetZoom()">{{ zoomPct }} %</button>
-          <button type="button" class="tb" aria-label="Vergrössern" @click="sceneRef?.zoomIn()">+</button>
-          <span class="tb-sep" />
-          <button type="button" class="tb" @click="addBank(false)">+ Bande{{ portal ? ' (vor Einlauf)' : '' }}</button>
-          <button v-if="portal" type="button" class="tb" @click="addBank(true)">+ Bande (nach Auslauf)</button>
-          <button type="button" class="tb" :disabled="!allBanks.length" @click="removeBank">− Bande</button>
-          <button type="button" class="tb" @click="suggest">Vorschlag</button>
-          <span class="tb-sep" />
           <div class="speed" role="group" aria-label="Stärke 1 bis 10">
             <button type="button" class="tb" aria-label="Stärke verringern" :disabled="speed <= 1" @click="setSpeed(speed - 1)">−</button>
             <input
@@ -76,6 +66,16 @@
             <button type="button" class="tb" aria-label="Stärke erhöhen" :disabled="speed >= 10" @click="setSpeed(speed + 1)">+</button>
             <span class="speed-lbl" :class="`sp-${speedWord(speed)}`">{{ speedLabel(speed) }}<small v-if="speedRough"> (grob)</small></span>
           </div>
+          <span class="tb-sep" />
+          <span class="tb-title">Bahn {{ number }}</span>
+          <button type="button" class="tb" aria-label="Verkleinern" @click="sceneRef?.zoomOut()">−</button>
+          <button type="button" class="tb zoom" :title="'Zoom zurücksetzen'" @click="sceneRef?.resetZoom()">{{ zoomPct }} %</button>
+          <button type="button" class="tb" aria-label="Vergrössern" @click="sceneRef?.zoomIn()">+</button>
+          <span class="tb-sep" />
+          <button type="button" class="tb" @click="addBank(false)">+ Bande{{ portal ? ' (vor Einlauf)' : '' }}</button>
+          <button v-if="portal" type="button" class="tb" @click="addBank(true)">+ Bande (nach Auslauf)</button>
+          <button type="button" class="tb" :disabled="!allBanks.length" @click="removeBank">− Bande</button>
+          <button type="button" class="tb" @click="suggest">Vorschlag</button>
           <button v-if="portal && portal.exits.length > 1" type="button" class="tb" @click="nextExit">Anderer Auslauf ({{ (draft.portal.exit || 0) + 1 }}/{{ portal.exits.length }})</button>
           <button type="button" class="tb" @click="sceneRef?.restart()">▶ Vorschau</button>
           <button v-if="isAdmin" type="button" class="tb" :disabled="busy || !hasShared" @click="resetShared">Auf Standard zurücksetzen</button>
@@ -470,7 +470,8 @@ code { font-size: 0.85em; color: #ffd23f; }
 .sp-mittel { color: #ffd23f; }
 .sp-kräftig { color: #ff9d6e; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .editor-box.fs .speed { flex-wrap: wrap; justify-content: center; }
-  .editor-box.fs .speed-range { width: 5rem; }
+  .editor-box.fs .speed { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+  .editor-box.fs .speed-range { width: 3.4rem; min-width: 0; }
+  .editor-box.fs .speed-lbl { white-space: normal; text-align: center; line-height: 1.2; }
 }
 </style>
