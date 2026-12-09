@@ -124,8 +124,11 @@
             <ul class="mt-2 space-y-1">
               <li v-for="f in e.flags" :key="f" class="flag">⚠ {{ FLAG_LABELS[f] || f }}</li>
             </ul>
-            <input v-model="notes[e.id]" class="input mt-2 !py-2 text-sm" maxlength="300" placeholder="Notiz (optional)" />
-            <div class="mt-2 grid grid-cols-2 gap-2">
+            <p v-if="!canResolveReview(e, uid)" class="mt-2 rounded-xl bg-white/5 px-3 py-2 text-xs text-white/65">
+              Das ist deine eigene Runde. Sie muss von einer anderen Turnierleitung (Admin oder Turnierleiter) freigegeben werden.
+            </p>
+            <input v-if="canResolveReview(e, uid)" v-model="notes[e.id]" class="input mt-2 !py-2 text-sm" maxlength="300" placeholder="Notiz (optional)" />
+            <div v-if="canResolveReview(e, uid)" class="mt-2 grid grid-cols-2 gap-2">
               <button type="button" class="btn btn-ghost !py-2.5 text-sm" :disabled="busy" @click="review(e, false)">Ablehnen</button>
               <button type="button" class="btn btn-sun !py-2.5 text-sm" :disabled="busy" @click="review(e, true)">Freigeben</button>
             </div>
@@ -218,6 +221,7 @@ import {
   historyTotals,
   markerDecision,
   resolveReview,
+  canResolveReview,
   roundStats,
   buildLeaderboard,
   formatDay,
@@ -446,7 +450,7 @@ async function decide(e, approve) {
 async function review(e, approve) {
   busy.value = true
   try {
-    await resolveReview(id, e.id, approve, uid.value, notes.value[e.id] || '')
+    await resolveReview(id, e.id, approve, uid.value, notes.value[e.id] || '', e)
     say(approve ? 'Freigegeben.' : 'Abgelehnt.')
   } catch (err) {
     say('Fehlgeschlagen: ' + (err?.message || ''), false)

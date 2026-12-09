@@ -109,6 +109,12 @@ await t('review: leader cannot approve own entry', (async () => {
   await updateDoc(E(ctx('bob'), 'lead_t_1'), { status: 'review', markedAt: serverTimestamp() })
   await updateDoc(E(ctx('lead'), 'lead_t_1'), { status: 'confirmed', reviewedBy: 'lead', reviewedAt: serverTimestamp() })
 })(), false)
+await env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), 'tournaments/t1/participants/adm'), { uid: 'adm', displayName: 'adm', joinedAt: Timestamp.now() }))
+await t('review (admin as player): admin submits own flagged entry', setDoc(E(ctx('adm'), 'adm_t_1'), entry('adm', { flags: ['viele_asse'] })))
+await t('review (admin as player): marker sends it to review', updateDoc(E(ctx('bob'), 'adm_t_1'), { status: 'review', markedAt: serverTimestamp() }))
+await t('review: admin cannot approve own entry', updateDoc(E(ctx('adm'), 'adm_t_1'), { status: 'confirmed', reviewedBy: 'adm', reviewedAt: serverTimestamp() }), false)
+await t('review: admin cannot reject own entry', updateDoc(E(ctx('adm'), 'adm_t_1'), { status: 'rejected', reviewedBy: 'adm', reviewedAt: serverTimestamp() }), false)
+await t('review: a second admin can approve the first admin\'s entry', updateDoc(E(ctx('adm3'), 'adm_t_1'), { status: 'confirmed', reviewedBy: 'adm3', reviewedAt: serverTimestamp() }))
 await t('admin can resolve that one', updateDoc(E(ctx('adm'), 'lead_t_1'), { status: 'rejected', reviewedBy: 'adm', reviewedAt: serverTimestamp() }))
 // deletes
 await t('player cannot delete confirmed own entry', deleteDoc(E(ctx('cheat'), 'cheat_t_1')), false)

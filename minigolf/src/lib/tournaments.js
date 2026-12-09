@@ -473,8 +473,19 @@ export async function markerDecision(tournamentId, entry, approve) {
   return status
 }
 
+/**
+ * May `reviewerUid` resolve this 'review' entry? The rules never let anybody approve or reject
+ * their OWN round (a Turnierleiter/admin who played needs another Turnierleiter/admin).
+ */
+export function canResolveReview(entry, reviewerUid) {
+  return !!entry && entry.status === ENTRY.review && !!reviewerUid && entry.uid !== reviewerUid
+}
+
 /** Turnierleiter / admin resolves an entry in 'review'. */
-export async function resolveReview(tournamentId, entryId, approve, reviewerUid, note = '') {
+export async function resolveReview(tournamentId, entryId, approve, reviewerUid, note = '', entry = null) {
+  if (entry && !canResolveReview(entry, reviewerUid)) {
+    throw new Error('Die eigene Runde kann nicht selbst freigegeben werden. Das muss eine andere Turnierleitung (Admin/Turnierleiter) tun.')
+  }
   assertOnline()
   const { db, doc, updateDoc, serverTimestamp } = await fs()
   const data = {
