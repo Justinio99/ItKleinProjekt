@@ -20,31 +20,29 @@ const box = {
 }
 
 describe('holeScene geometry', () => {
-  it('bahn 1 data is valid and has the measured proportions', () => {
+  it('bahn 1 data is valid and has the plan proportions', () => {
     expect(isValidScene(scene1)).toBe(true)
     expect(hasScene(1)).toBe(true)
+    expect(scene1.confidence).toBe('plan')
     const ys = scene1.surface.outline.map((p) => p[1])
     const xs = scene1.surface.outline.map((p) => p[0])
     const x0 = Math.min(...xs)
-    // lane width = 100 (left edge), circle diameter ~ 2.06 lane widths, lane ~ 8.7 widths from the end to the circle centre
-    const left = scene1.surface.outline.filter((p) => p[0] === x0).map((p) => p[1])
-    expect((Math.max(...xs) - 103.2 - x0) / 100).toBeGreaterThan(8.5)
-    expect(Math.max(...left) - Math.min(...left)).toBeCloseTo(100, 0)
-    expect((Math.max(...ys) - Math.min(...ys)) / 100).toBeGreaterThan(1.95)
-    expect((Math.max(...ys) - Math.min(...ys)) / 100).toBeLessThan(2.15)
+    // lane width = 100, circle diameter ≈ 1.9 lane widths, lane end -> hole ≈ 8 lane widths (traced plan)
+    expect((Math.max(...ys) - Math.min(...ys)) / 100).toBeGreaterThan(1.85)
+    expect((Math.max(...ys) - Math.min(...ys)) / 100).toBeLessThan(1.98)
+    expect((scene1.hole.at[0] - x0) / 100).toBeGreaterThan(7.6)
+    expect((scene1.hole.at[0] - x0) / 100).toBeLessThan(8.4)
+    expect(scene1.hole.at[1]).toBeCloseTo(50, -1)
   })
   it('tee and hole of bahn 1 are on the surface; the example line stays inside', () => {
     expect(onSurface(scene1, scene1.line.tee)).toBe(true)
     expect(onSurface(scene1, holeOf(scene1))).toBe(true)
     expect(legsOnSurface(scene1)).toBe(true)
   })
-  it('the example bank sits on the border and obeys the reflection law', () => {
-    const [bank] = scene1.line.banks
-    const s = snapToBorder(scene1, bank)
-    expect(s.distance).toBeLessThan(0.6)
-    const [a] = bankAngles(scene1)
-    expect(a.diff).toBeLessThan(1)
+  it('the bundled suggestion for bahn 1 is the direct line (nothing in the way)', () => {
+    expect(scene1.line.banks).toEqual([])
     expect(scene1.line.example).toBe(true)
+    expect(scene1.line.speed).toBeGreaterThanOrEqual(1)
   })
   it('snaps arbitrary points to the nearest border edge with an inward normal', () => {
     const s = snapToBorder(box, [200, 130])
@@ -128,6 +126,7 @@ describe('bahn 1 filmed shot + video view', () => {
   it('has a camera homography that maps the hole back to its video pixel', () => {
     expect(isValidScene(scene1)).toBe(true)
     const [u, v] = project(scene1.camera.H, scene1.hole.at)
+    // the video view was re-anchored onto the plan geometry: the plan hole still lands on the filmed hole
     expect(u).toBeCloseTo(612.8, 0)
     expect(v).toBeCloseTo(346.5, 0)
     expect(scene.viewVideo.width / scene.viewVideo.height).toBeGreaterThan(1.2)
@@ -180,7 +179,7 @@ describe('all hole scenes', () => {
       expect(isValidScene(s), `scene ${n}`).toBe(true)
       expect(s.hole.at && onSurface(s, s.hole.at), `hole ${n} on surface`).toBe(true)
       expect(onSurface(s, s.line.tee), `tee ${n} on surface`).toBe(true)
-      expect(['gut', 'grob']).toContain(s.confidence)
+      expect(['gut', 'grob', 'plan']).toContain(s.confidence)
       for (const b of s.line.banks) expect(snapToBorder(s, b).distance, `bank ${n}`).toBeLessThan(1)
     }
   })

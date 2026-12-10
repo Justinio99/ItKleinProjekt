@@ -30,6 +30,10 @@
         <b v-else>Standard aus den Bahn-Daten</b>
       </p>
 
+      <p v-if="scene.confidence === 'plan'" class="glass mt-3 p-3 text-sm text-white/75">
+        Umriss und Hindernisse stammen aus dem Bauplan (Proportionen gemessen, Bahnbreite ≈ 1.25 m angenommen).
+        <template v-if="scene.notes?.length">Unsicher: {{ scene.notes.join(' ') }}</template>
+      </p>
       <p v-if="scene.confidence === 'grob'" class="glass mt-3 p-3 text-sm text-[#ffb869]">
         Umriss dieser Bahn ist nur grob nach dem Video skizziert ({{ scene.source?.notes }}).
         Banden, Loch<template v-if="portal">, Einlauf/Auslauf</template> kannst du hier korrigieren; Umriss, Hindernisse und Schanzen
@@ -122,7 +126,7 @@ import { alertDialog, confirmDialog } from '../lib/dialog'
 import { deleteSharedLine, fetchSharedLine, saveSharedLine } from '../lib/holeLinesDb'
 import {
   bankAngles, clearLineLocal, hasScene, holeOf, legsOnSurface, lineToDoc, loadScene, portalOf, saveLineLocal, sharedLineError,
-  clearSpeedLocal, isSpeed, saveSpeedLocal, snapToBorder, speedLabel, speedWord, suggestBanks, suggestBanksAfter, suggestSpeed,
+  clearSpeedLocal, isSpeed, saveSpeedLocal, snapToBorder, speedLabel, speedWord, suggestBanks, suggestBanksAfter, suggestLine, suggestSpeed, UNSOLVED_NOTE,
 } from '../lib/holeScene'
 
 const route = useRoute()
@@ -288,26 +292,30 @@ function removeBank() {
 }
 function suggest() {
   const d = { ...draft.value, banks: [], ...(draft.value.portal ? { banksAfter: [] } : {}) }
-  const before = suggestBanks(scene.value, d)
-  const after = d.portal ? suggestBanksAfter(scene.value, d) : []
-  if (!before.length && !after.length) {
-    // a straight part needs no bank: check whether the whole line is fine without
-    if (legsOnSurface(scene.value, d)) {
-      onLine({ ...d, example: false })
-      applySpeedSuggestion({ ...d })
-      say(`Direkte Linie ohne Bande ist möglich. Empfehlung: ${speedLabel(speed.value)}.`)
-    } else say('Kein gültiger Banden-Punkt für diese Lage gefunden.', true)
+  delete d.unsolved
+  // first press: best valid line (direct > 1 bank > 2 banks, obstacles respected); further presses cycle
+  // through the other one-bank mirror candidates
+  const best = suggestLine(scene.value, d)
+  if (!best.ok) {
+    say(`${UNSOLVED_NOTE}.`, true)
     return
   }
   const k = suggestIdx++
-  const pick = (c, direct) => (direct ? [] : c.length ? [c[k % c.length].point] : [])
-  // per part: use no bank when the straight part is already free
-  const po = portalOf(scene.value, d)
-  const directBefore = legsOnSurface(scene.value, { ...d, portal: undefined, hole: po ? po.entry : d.hole })
-  const l = { ...d, banks: pick(before, directBefore && k % 2 === 0), example: false }
-  if (d.portal) l.banksAfter = pick(after, false)
+  const before = suggestBanks(scene.value, d)
+  const after = d.portal ? suggestBanksAfter(scene.value, d) : []
+  let l = best.line
+  if (k > 0 && (before.length || after.length)) {
+    const pick = (c, fallback) => (c.length ? [c[(k - 1) % c.length].point] : fallback)
+    l = { ...l, banks: pick(before, l.banks) }
+    if (d.portal) l.banksAfter = pick(after, l.banksAfter)
+    if (!legsOnSurface(scene.value, l)) l = best.line
+  }
+  l = { ...l, example: false }
+  delete l.note
   onLine(l)
   applySpeedSuggestion(l)
+  const n = l.banks.length + (l.banksAfter || []).length
+  say(n ? `Vorschlag mit ${n} Bande${n > 1 ? 'n' : ''}. Empfehlung: ${speedLabel(speed.value)}.` : `Direkte Linie ohne Bande ist möglich. Empfehlung: ${speedLabel(speed.value)}.`)
 }
 /** The mirror suggestion also recommends a strength (length + banks + ramps / tunnels). */
 function applySpeedSuggestion(l) {

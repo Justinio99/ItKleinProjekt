@@ -48,6 +48,7 @@ describe('strength («Stärke» 1–10)', () => {
     for (const k of files) {
       const m = await mods[k]()
       const sc = m.default || m
+      if (sc.line.unsolved) { expect(sc.line.speed, k).toBeUndefined(); continue } // no suggestion -> no strength
       expect(isSpeed(sc.line.speed), k).toBe(true)
       expect(sc.line.speedRough, k).toBe(true)
     }

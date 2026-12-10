@@ -13,14 +13,18 @@
 //                      ramp  { points, dir, height?, landing?:[x,y] }   Schanze: ball rises along dir, may
 //                                                  jump to `landing` (dashed arc)
 //                      gate  { a, b }              gate (two posts), net { points }
-//   portals          [{ id, kind:'tunnel'|'tube'|'pipe', entry:[x,y], exits:[[x,y],…], label? }]
+//                      zone  { points, tone?, label? }  area marked in the plan (darker = inclined / lowered,
+//                                                  tone 'green' = hill / green), drawn as a tinted fill
+//   portals          [{ id, kind:'tunnel'|'tube'|'pipe'|'channel', entry:[x,y], exits:[[x,y],…], label? }]
+//                    ('channel' = open curved channel the ball follows, e.g. the quarter-circle groove of Bahn 9/16)
 //                    the ball disappears at `entry` and comes out at one of the `exits`
 //   teeShot          { text, at?:[x,y], animate:false }  a first stage that is only DESCRIBED (e.g. Bahn 7:
 //                    tee shot up to the circle); the animated line then starts at a typical lie (line.tee)
 //   hole             { at:[x,y], r }
 //   line             { tee:[x,y], banks:[[x,y],…], portal?:{ id, exit?, entry?, exitAt? }, banksAfter?,
 //                      example?, note? }   <- editable part
-//   confidence       'gut' | 'grob'  (optional; 'grob' = rough trace from video, shown with a hint)
+//   confidence       'gut' | 'grob' | 'plan'  (optional; 'grob' = rough trace from video, 'plan' = traced from the
+//                    construction plan, proportions measured, absolute scale assumed)
 //   filmed           { label, points:[[x,y,tMs],…], extrapolatedFromMs?, dropAtMs?, outcome?, notes? }  (optional, schema 3)
 //   camera           { H:[9 numbers], size:[w,h] }  homography units -> video image px (view «Wie im Video»)
 //   context          { pavingMargin, landmarks:[{ kind:'lamp'|'tree', at:[x,y], r }] }  (decoration)
@@ -205,31 +209,105 @@ export function suggestBanksAfter(scene, line = scene.line, minEdge = 20) {
   const po = portalOf(scene, line)
   return po ? suggestBanksBetween(scene, po.exit, holeOf(scene, line), minEdge) : []
 }
+/** Mirror image of p across the (infinite) line of edge e. */
+function mirrorAcross(e, p) {
+  const d = [(e.b[0] - e.a[0]) / e.len, (e.b[1] - e.a[1]) / e.len]
+  const rel = [p[0] - e.a[0], p[1] - e.a[1]]
+  const along = rel[0] * d[0] + rel[1] * d[1]
+  const foot = [e.a[0] + d[0] * along, e.a[1] + d[1] * along]
+  return [2 * foot[0] - p[0], 2 * foot[1] - p[1]]
+}
+/** Where the straight line from -> to crosses edge e (strictly between from and to, on the edge), or null. */
+function hitEdge(from, to, e) {
+  const d = [(e.b[0] - e.a[0]) / e.len, (e.b[1] - e.a[1]) / e.len]
+  const r = [to[0] - from[0], to[1] - from[1]]
+  const den = r[0] * d[1] - r[1] * d[0]
+  if (Math.abs(den) < EPS) return null
+  const w = [e.a[0] - from[0], e.a[1] - from[1]]
+  const t = (w[0] * d[1] - w[1] * d[0]) / den
+  const u = (w[0] * r[1] - w[1] * r[0]) / den
+  if (t <= 0.02 || t >= 0.98 || u < 0 || u > e.len) return null
+  return [from[0] + r[0] * t, from[1] + r[1] * t].map((v) => Math.round(v * 10) / 10)
+}
+
 /** Mirror-method suggestions for one straight part a -> b (a = tee / portal exit, b = portal entry / hole). */
 export function suggestBanksBetween(scene, tee, hole, minEdge = 20) {
   const found = []
   for (const e of borderEdges(scene)) {
     if (e.len < minEdge) continue
-    const d = [(e.b[0] - e.a[0]) / e.len, (e.b[1] - e.a[1]) / e.len]
-    const rel = [hole[0] - e.a[0], hole[1] - e.a[1]]
-    const along = rel[0] * d[0] + rel[1] * d[1]
-    const foot = [e.a[0] + d[0] * along, e.a[1] + d[1] * along]
-    const mirror = [2 * foot[0] - hole[0], 2 * foot[1] - hole[1]]
-    // intersection of tee->mirror with the edge line
-    const r = [mirror[0] - tee[0], mirror[1] - tee[1]]
-    const den = r[0] * d[1] - r[1] * d[0]
-    if (Math.abs(den) < EPS) continue
-    const w = [e.a[0] - tee[0], e.a[1] - tee[1]]
-    const t = (w[0] * d[1] - w[1] * d[0]) / den
-    const u = (w[0] * r[1] - w[1] * r[0]) / den
-    if (t <= 0.02 || t >= 0.98 || u < 0 || u > e.len) continue
-    const p = [tee[0] + r[0] * t, tee[1] + r[1] * t]
-    const cand = { point: p.map((v) => Math.round(v * 10) / 10), path: dist(tee, p) + dist(p, hole), edge: e }
+    const p = hitEdge(tee, mirrorAcross(e, hole), e)
+    if (!p) continue
+    const cand = { point: p, path: dist(tee, p) + dist(p, hole), edge: e }
     if (!segmentOnSurface(scene, tee, cand.point) || !segmentOnSurface(scene, cand.point, hole)) continue
     if (found.some((f) => dist(f.point, cand.point) < 40)) continue
     found.push(cand)
   }
   return found.sort((a, b) => a.path - b.path)
+}
+
+/**
+ * Two-bank mirror method for a -> b: mirror b across edge 2, that image across edge 1; the line from a to
+ * the double image gives bank 1, the line from bank 1 to the single image gives bank 2. Only candidates
+ * whose three legs stay on the surface (no obstacle in the way) are returned, shortest first.
+ */
+export function suggestTwoBanksBetween(scene, a, b, minEdge = 20, limit = 8) {
+  const edges = borderEdges(scene).filter((e) => e.len >= minEdge)
+  const found = []
+  for (const e2 of edges) {
+    const b2 = mirrorAcross(e2, b)
+    for (const e1 of edges) {
+      if (e1 === e2) continue
+      const p1 = hitEdge(a, mirrorAcross(e1, b2), e1)
+      if (!p1) continue
+      const p2 = hitEdge(p1, b2, e2)
+      if (!p2) continue
+      const path = dist(a, p1) + dist(p1, p2) + dist(p2, b)
+      if (found.some((f) => dist(f.points[0], p1) < 30 && dist(f.points[1], p2) < 30)) continue
+      if (!segmentOnSurface(scene, a, p1) || !segmentOnSurface(scene, p1, p2) || !segmentOnSurface(scene, p2, b)) continue
+      found.push({ points: [p1, p2], path })
+    }
+  }
+  return found.sort((x, y) => x.path - y.path).slice(0, limit)
+}
+
+export const UNSOLVED_NOTE = 'Vorschlag nicht berechenbar – bitte im Editor setzen'
+export const SUGGESTED_NOTE = 'Vorschlag (Spiegelmethode) – bitte im Editor prüfen'
+
+/**
+ * Best line for one straight part a -> b, respecting obstacles: direct if free, else one bank (mirror
+ * method), else two banks. Returns { banks, how: 'direct'|'one'|'two', path } or null (no valid line).
+ */
+export function suggestPart(scene, a, b, minEdge = 20) {
+  if (segmentOnSurface(scene, a, b)) return { banks: [], how: 'direct', path: dist(a, b) }
+  const one = suggestBanksBetween(scene, a, b, minEdge)
+  if (one.length) return { banks: [one[0].point], how: 'one', path: one[0].path }
+  const two = suggestTwoBanksBetween(scene, a, b, minEdge, 1)
+  if (two.length) return { banks: two[0].points, how: 'two', path: two[0].path }
+  // curved borders consist of short edges: retry with them before giving up
+  if (minEdge > 5) {
+    const fine = suggestPart(scene, a, b, 5)
+    if (fine) return fine
+  }
+  return null
+}
+
+/**
+ * Suggested ideal line for the whole hole (tee -> [portal] -> hole) with the recommended strength.
+ * { ok, line, speed, parts }: when a part has no valid line, ok = false and the line carries
+ * `unsolved: true` with UNSOLVED_NOTE (no banks).
+ */
+export function suggestLine(scene, line = scene.line, minEdge = 20) {
+  const po = portalOf(scene, line)
+  const hole = holeOf(scene, line)
+  const first = suggestPart(scene, line.tee, po ? po.entry : hole, minEdge)
+  const second = po ? suggestPart(scene, po.exit, hole, minEdge) : null
+  const base = { ...line, banks: [], ...(po ? { banksAfter: [] } : {}) }
+  delete base.unsolved
+  if (!first || (po && !second)) {
+    return { ok: false, line: { ...base, unsolved: true, note: UNSOLVED_NOTE }, speed: null, parts: [first, second] }
+  }
+  const l = { ...base, banks: first.banks, ...(po ? { banksAfter: second.banks } : {}) }
+  return { ok: true, line: l, speed: suggestSpeed(scene, l), parts: po ? [first, second] : [first] }
 }
 
 // ---- timeline & state --------------------------------------------------------------------------

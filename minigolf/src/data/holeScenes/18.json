@@ -1,1 +1,62 @@
-{"schema":3,"hole":{"at":[700,50],"r":5.5},"title":"Bahn 18","confidence":"grob","unit":"1/100 Bahnbreite (Bahnbreite = 100)","source":{"method":"von Hand nach dem Bahn-Video skizziert (Draufsicht aus Videobildern, kein Entzerren)","notes":"Bahnbreite=100 (Eternit-Standard ≈ 90 cm angenommen). Gerade, schmale Bahn ohne Kreis; am Ende zwischen zwei Steinblöcken eine Röhre (Ballrückgabe), in die der Ball verschwindet. Masse ±30 %."},"notes":["Der Ball verschwindet am Ende in der Röhre zwischen den Blöcken; wo er herauskommt (Ballrückgabe) zeigt das Video nicht.","Loch = Röhreneinlauf angenommen."],"surface":{"outline":[[720.0,100.0],[720.0,0.0],[0.0,0.0],[0.0,100.0]],"rim":[[727.0,107.0],[727.0,-7.0],[-7.0,-7.0],[-7.0,107.0]]},"obstacles":[{"kind":"block","points":[[720.0,0.0],[720.0,34.0],[690.0,34.0],[690.0,0.0]],"label":"Steinblock"},{"kind":"block","points":[[720.0,66.0],[720.0,100.0],[690.0,100.0],[690.0,66.0]]}],"features":[],"portals":[{"id":"r18","kind":"tube","label":"die Röhre","entry":[705,50],"exits":[]}],"tee":{"at":[60,50]},"line":{"tee":[60,50],"banks":[],"hole":[700,50],"example":true,"note":"Vorschlag (Spiegelmethode) – bitte im Editor anpassen","speed":6,"speedRough":true},"context":{"paving":[[720.0,210.0],[741.5,207.9],[762.1,201.6],[781.1,191.5],[797.8,177.8],[811.5,161.1],[821.6,142.1],[827.9,121.5],[830.0,100.0],[830.0,0.0],[827.9,-21.5],[821.6,-42.1],[811.5,-61.1],[797.8,-77.8],[781.1,-91.5],[762.1,-101.6],[741.5,-107.9],[720.0,-110.0],[0.0,-110.0],[-21.5,-107.9],[-42.1,-101.6],[-61.1,-91.5],[-77.8,-77.8],[-91.5,-61.1],[-101.6,-42.1],[-107.9,-21.5],[-110.0,0.0],[-110.0,100.0],[-107.9,121.5],[-101.6,142.1],[-91.5,161.1],[-77.8,177.8],[-61.1,191.5],[-42.1,201.6],[-21.5,207.9],[0.0,210.0]],"landmarks":[]}}
+{
+ "schema": 3,
+ "hole": {
+  "at": [448.8, 49.2],
+  "r": 4.5
+ },
+ "title": "Bahn 18",
+ "confidence": "plan",
+ "unit": "1/100 Bahnbreite (Bahnbreite = 100)",
+ "source": {
+  "method": "Bauplan «minigolfbahn 18.pdf» (Rasterbild) vektorisiert: Umriss, Hindernisse, Abschlag, Loch",
+  "scale": {
+   "laneWidthPx200dpi": 252.5,
+   "assumedLaneWidthM": 1.25,
+   "measured": "Proportionen aus dem Plan",
+   "assumed": "Bahnbreite (Plan ohne Massangaben)"
+  },
+  "notes": "Plan ohne Massangaben; Bahnbreite = 100 Einheiten ≈ 1.25 m angenommen."
+ },
+ "notes": [
+  "Bahn endet an einer Wand mit Rohr zum Zielkasten (blau) – Loch = Rohreinlauf an der Stirnwand angenommen."
+ ],
+ "surface": {
+  "outline": [
+   [0.4, 1.2], [2.8, 4.4], [1.2, 7.5], [1.6, 94.3], [0, 97.4], [453.1, 98.2], [453.1, 6.7], [449.1, 4.8], [452.7, 2.8], [451.9, 0]
+  ]
+ },
+ "obstacles": [
+  {
+   "kind": "tube",
+   "points": [
+    [453.9, 50.3], [454.7, 55], [457.4, 54.3], [849.5, 55.4], [851.5, 54.7], [851.5, 44.8], [459, 44.4], [457, 45.9], [455, 44.8]
+   ],
+   "label": "Rohr zum Zielkasten",
+   "outside": true
+  },
+  {
+   "kind": "block",
+   "points": [
+    [854.7, 24.2], [854.3, 74.9], [904.6, 74.9], [904.2, 24.2]
+   ],
+   "label": "Zielkasten",
+   "outside": true
+  }
+ ],
+ "features": [],
+ "portals": [],
+ "tee": {
+  "at": [30, 49.7]
+ },
+ "line": {
+  "tee": [30, 49.7],
+  "banks": [],
+  "example": true,
+  "note": "Vorschlag (Spiegelmethode) – bitte im Editor prüfen",
+  "speed": 4,
+  "speedRough": true
+ },
+ "context": {
+  "pavingMargin": 120
+ }
+}

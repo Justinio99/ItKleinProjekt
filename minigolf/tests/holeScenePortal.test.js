@@ -135,10 +135,13 @@ describe('course data: special elements', () => {
   const files = import.meta.glob('../src/data/holeScenes/*.json', { eager: true })
   const scenes = Object.fromEntries(Object.entries(files).map(([k, m]) => [Number(k.match(/(\d+)\.json$/)[1]), m.default || m]))
   it('every example line respects borders and solid obstacles (portal holes per part)', () => {
-    for (const [n, s] of Object.entries(scenes)) expect(legsOnSurface(s), `bahn ${n}`).toBe(true)
+    for (const [n, s] of Object.entries(scenes)) {
+      if (s.line.unsolved) continue // «Vorschlag nicht berechenbar» – admins set it in the editor
+      expect(legsOnSurface(s), `bahn ${n}`).toBe(true)
+    }
   })
   it('portal holes: entry and exits sit right at the surface', () => {
-    for (const n of [3, 4, 6, 8, 16]) {
+    for (const n of [3, 4, 6, 9, 16]) {
       const s = scenes[n]
       expect(s.line.portal, `bahn ${n}`).toBeTruthy()
       const po = portalOf(s)
@@ -146,19 +149,27 @@ describe('course data: special elements', () => {
       expect(pathNodes(s).map((x) => x.type)).toContain('exit')
     }
   })
-  it('the expected obstacles are drawn', () => {
-    expect(scenes[1].features.some((f) => f.kind === 'plate')).toBe(true)
-    expect(scenes[2].obstacles.filter((o) => o.kind === 'block')).toHaveLength(4)
-    expect(scenes[4].features.some((f) => f.kind === 'ramp')).toBe(true)
-    expect(scenes[5].obstacles.filter((o) => o.kind === 'stone')).toHaveLength(2)
-    expect(scenes[8].obstacles[0].kind).toBe('planter')
-    expect(scenes[9].features.filter((f) => f.kind === 'steps').length).toBeGreaterThan(1)
-    expect(scenes[10].features.filter((f) => f.kind === 'steps').length).toBeGreaterThan(1)
-    expect(scenes[11].obstacles.every((o) => o.kind === 'rock' && o.outside)).toBe(true)
-    expect(scenes[13].obstacles.filter((o) => o.kind === 'stone')).toHaveLength(2)
-    expect(scenes[14].obstacles.some((o) => o.kind === 'block')).toBe(true)
-    expect(scenes[16].obstacles[0].kind).toBe('tunnel')
-    expect(scenes[17].obstacles.some((o) => o.kind === 'wall')).toBe(true)
+  it('the obstacles of the plans are drawn', () => {
+    const kinds = (n, k, solid = true) => scenes[n].obstacles.filter((o) => o.kind === k && !!o.outside !== solid)
+    expect(kinds(2, 'block')).toHaveLength(4)
+    expect(kinds(3, 'block')).toHaveLength(1)
+    expect(kinds(5, 'rock')).toHaveLength(2)
+    expect(kinds(6, 'tube')).toHaveLength(1)
+    expect(kinds(7, 'wall', false)).toHaveLength(1)
+    expect(kinds(8, 'block')).toHaveLength(2)
+    expect(kinds(9, 'rock')).toHaveLength(1)
+    expect(scenes[10].features.filter((f) => f.kind === 'steps')).toHaveLength(6)
+    expect(kinds(11, 'wall')).toHaveLength(1)
+    expect(kinds(12, 'block')).toHaveLength(1)
+    expect(kinds(12, 'rock')).toHaveLength(1)
+    expect(kinds(13, 'rock')).toHaveLength(3)
+    expect(kinds(14, 'rock')).toHaveLength(2)
+    expect(kinds(15, 'wall')).toHaveLength(2)
+    expect(kinds(17, 'block')).toHaveLength(2)
+    expect(kinds(18, 'tube', false)).toHaveLength(1)
+    expect(scenes[9].portals[0].kind).toBe('channel')
+    expect(scenes[16].portals[0].kind).toBe('channel')
+    for (const n of [5, 13]) expect(scenes[n].features.some((f) => f.kind === 'zone'), `bahn ${n}`).toBe(true)
   })
   it('bahn 7: the tee shot is only described, the animation starts in the bowl', () => {
     const s = scenes[7]
@@ -168,6 +179,6 @@ describe('course data: special elements', () => {
     expect(pathNodes(s).map((x) => x.type)).toEqual(['tee', 'hole'])
   })
   it('every hole lists its uncertainties', () => {
-    for (let n = 2; n <= 18; n++) expect(scenes[n].notes.length, `bahn ${n}`).toBeGreaterThan(0)
+    for (let n = 1; n <= 18; n++) expect(scenes[n].notes.length, `bahn ${n}`).toBeGreaterThan(0)
   })
 })

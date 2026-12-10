@@ -75,7 +75,7 @@
         <path :d="outlineD" fill="url(#hs-clay)" />
         <path :d="outlineD" fill="none" stroke="rgba(0,0,0,0.28)" :stroke-width="px * 2" />
         <!-- markings on the surface (not solid): plate, steps, slopes, waves, ramps, gates, nets -->
-        <g v-for="(f, i) in featureViews" :key="`ft${i}`" :class="`ft ft-${f.kind}`">
+        <g v-for="(f, i) in featureViews" :key="`ft${i}`" :class="['ft', `ft-${f.kind}`, f.tone ? `tone-${f.tone}` : '']">
           <path v-for="(d, j) in f.fills" :key="`ff${j}`" :d="d" class="fill" :stroke-width="px * 1.4" />
           <path v-for="(d, j) in f.lines" :key="`fl${j}`" :d="d" class="line" :stroke-width="px * (f.kind === 'steps' ? 2.6 : 2)" />
           <path v-for="(d, j) in f.dashed" :key="`fd${j}`" :d="d" class="dash" :stroke-width="px * 2" :stroke-dasharray="`${px * 5} ${px * 4}`" />
@@ -127,8 +127,8 @@
           <path :d="filmDashD" class="f-trace" :stroke-width="px * 2.6" :stroke-dasharray="`${px * 3} ${px * 4}`" />
         </g>
 
-        <!-- ideal line: ghost, travelled, bank markers -->
-        <g v-if="showLine">
+        <!-- ideal line: ghost, travelled, bank markers (not drawn when no suggestion could be computed) -->
+        <g v-if="showLine && !line_.unsolved">
           <path :d="ghostD" class="ghost" :stroke-width="px * 2" :stroke-dasharray="`${px * 7} ${px * 6}`" />
           <template v-for="(pt, i) in doneParts" :key="`dp${i}`">
             <path v-if="pt.under" :d="pt.d" class="trace-under" :stroke-width="px * 2.6" :stroke-dasharray="`${px * 2} ${px * 5}`" />
@@ -170,7 +170,7 @@
         </g>
 
         <!-- ideal ball -->
-        <g v-if="showLine && st.ball.alpha > 0.02">
+        <g v-if="showLine && !line_.unsolved && st.ball.alpha > 0.02">
           <ellipse :cx="ballP[0] + px * (1.5 + 9 * st.ball.lift)" :cy="ballP[1] + px * (2.2 + 12 * st.ball.lift)" :rx="ballR * st.ball.scale" :ry="ballR * st.ball.scale * 0.7" fill="rgba(0,0,0,0.35)" :opacity="st.ball.alpha" />
           <circle :cx="ballP[0]" :cy="ballP[1]" :r="ballR * st.ball.scale" fill="#ee2f2f" stroke="#fff" :stroke-width="px * 1.4" :opacity="st.ball.alpha" />
           <circle :cx="ballP[0] - ballR * 0.3" :cy="ballP[1] - ballR * 0.3" :r="ballR * 0.28 * st.ball.scale" fill="rgba(255,255,255,0.85)" :opacity="st.ball.alpha" />
@@ -200,8 +200,9 @@
           </g>
         </g>
       </svg>
-      <span v-if="line_.example && showLine" class="tag">{{ line_.note || exampleNote }}</span>
+      <span v-if="line_.example && showLine" class="tag" :class="{ unsolved: line_.unsolved }">{{ line_.note || exampleNote }}</span>
       <span v-if="scene.confidence === 'grob'" class="tag warn">Grob nach Video – bitte prüfen</span>
+      <span v-else-if="scene.confidence === 'plan'" class="tag plan-tag" title="Proportionen aus dem Bauplan, Bahnbreite ≈ 1.25 m angenommen">Nach Bauplan</span>
       <span v-if="speedText" class="tag speed-tag" :class="`sp-${speedWord(shownSpeed)}`">{{ speedText }}</span>
     </div>
 
@@ -395,8 +396,9 @@ const arrowPts = (from, to, sz = 7) => {
 }
 const featureViews = computed(() =>
   (props.scene.features || []).map((f) => {
-    const v = { kind: f.kind, fills: [], lines: [], dashed: [], dots: [] }
+    const v = { kind: f.kind, tone: f.tone || '', fills: [], lines: [], dashed: [], dots: [] }
     if (f.kind === 'plate' && f.points) v.fills.push(projRing(f.points))
+    else if (f.kind === 'zone' && f.points) v.fills.push(projRing(f.points))
     else if (f.kind === 'steps' && f.a && f.b) {
       v.lines.push(projPoly([f.a, f.b]))
       const d = nrm(f.dir)
@@ -457,14 +459,17 @@ const portalViews = computed(() => {
 const labels = computed(() => {
   const out = []
   // obstacle labels just below the obstacle (outside it), portal labels beyond the opening
+  const seen = new Set()
   for (const o of props.scene.obstacles || []) {
-    if (!o.label) continue
+    if (!o.label || seen.has(o.label)) continue
+    seen.add(o.label)
     const c = centroid(o.points)
     const y = o.outside ? Math.min(...o.points.map((q) => q[1])) - 8 : Math.max(...o.points.map((q) => q[1])) + 16
     out.push({ p: [c[0], y], text: o.label, cls: 'ob-lbl' })
   }
   for (const f of props.scene.features || []) {
-    if (!f.label) continue
+    if (!f.label || seen.has(f.label)) continue
+    seen.add(f.label)
     const at = f.at || (f.points ? centroid(f.points) : f.a && f.b ? [(f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2 - 10] : null)
     if (at) out.push({ p: at, text: f.label, cls: 'ft-lbl' })
   }
@@ -836,6 +841,8 @@ watch(mode, () => {
 .ft-steps .line { stroke: #fff2c4; }
 .ft-slope .line { stroke: #9be7ff; }
 .ft-hill .line { stroke: rgba(255, 238, 200, 0.75); }
+.ft-zone .fill { fill: rgba(120, 18, 18, 0.26); stroke: rgba(255, 255, 255, 0.25); stroke-dasharray: 3 3; }
+.ft-zone.tone-green .fill { fill: rgba(46, 190, 104, 0.6); stroke: rgba(20, 90, 50, 0.9); stroke-dasharray: none; }
 .ft-net .fill { fill: url(#hs-net); stroke: rgba(255, 255, 255, 0.85); }
 .ob .shadow { fill: rgba(15, 20, 18, 0.4); }
 .ob .body { fill: #a2a9ad; stroke: #5d666b; }
@@ -867,6 +874,8 @@ watch(mode, () => {
   position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 3px 10px; border-radius: 9999px;
   font-size: 11px; font-weight: 700; color: #1b1300; background: #ffd23f;
 }
+.tag.plan-tag { left: auto; right: 8px; top: 8px; bottom: auto; background: rgba(12, 20, 16, 0.82); color: #b9f3c8; box-shadow: inset 0 0 0 1px rgba(185, 243, 200, 0.35); }
+.tag.unsolved { background: rgba(255, 255, 255, 0.92); color: #7a2a00; }
 .tag.speed-tag { left: 8px; top: 8px; bottom: auto; background: rgba(12, 20, 16, 0.82); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
 .tag.speed-tag.sp-sanft { color: #9be7ff; }
 .tag.speed-tag.sp-mittel { color: #ffd23f; }

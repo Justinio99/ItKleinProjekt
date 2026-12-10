@@ -15,6 +15,7 @@ export const LEGEND = {
   hill: { label: 'Welle / Hügel', swatch: '<ellipse cx="11" cy="7" rx="9" ry="5.5" fill="none" stroke="#ffeec8"/><ellipse cx="11" cy="7" rx="4.5" ry="2.6" fill="none" stroke="#ffeec8"/>' },
   ramp: { label: 'Schanze / Rampe (Pfeil = aufwärts)', swatch: '<rect x="1" y="2" width="20" height="10" fill="#e7b04a" stroke="#8a5a10"/><path d="M8 4L12 7L8 10" stroke="#4a2c00" fill="none" stroke-width="1.4"/>' },
   gate: { label: 'Tor', swatch: '<circle cx="4" cy="7" r="2.5" fill="#33363a" stroke="#fff"/><circle cx="18" cy="7" r="2.5" fill="#33363a" stroke="#fff"/><path d="M7 7H15" stroke="#ffe08a" stroke-dasharray="2 2"/>' },
+  zone: { label: 'Fläche laut Plan (dunkel = geneigt/abgesenkt, grün = Hügel)', swatch: '<rect x="2" y="2" width="18" height="10" fill="rgba(120,18,18,.45)" stroke="#fff" stroke-dasharray="2 2" stroke-width=".8"/>' },
   net: { label: 'Netz', swatch: '<rect x="2" y="2" width="18" height="10" fill="none" stroke="#fff"/><path d="M2 2L20 12M20 2L2 12" stroke="#fff" stroke-width=".8"/>' },
 }
 
