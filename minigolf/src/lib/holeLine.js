@@ -10,6 +10,8 @@
 //            It stabilises a hand-held camera, so the line "sticks" to the track.
 // A video from a fixed tripod needs no camera track: omit `camera` and the world frame is the frame.
 
+import { buildTimeline, stateAt } from './holeScene'
+
 const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0]
 
 /** Homography (8 numbers) at clip time `tSec`, linearly interpolated between video frames. */
@@ -83,4 +85,53 @@ const ANIMATIONS = {
 }
 export function holeAnimation(number) {
   return ANIMATIONS[number] || null
+}
+
+// ---- one line for the drawing AND the video overlay ------------------------------------------------------
+// The overlay used to carry its own baked tee -> hole line (old geometry, own timing). It is now derived from the
+// scene line (device draft > Firestore holeLines/{n} > bundled suggestion, resolved by loadScene): same path, same bank
+// points, same ball motion (stateAt of the scene timeline) – only mapped into the video's world frame and stretched
+// onto the time window in which the real ball is in the clip.
+
+/** scene units -> normalised world coordinates of the video (scene.camera.H maps units -> reference-frame pixels). */
+export function worldMapper(scene) {
+  const H = scene.camera.H
+  const [w, h] = scene.camera.size
+  return (p) => {
+    const d = H[6] * p[0] + H[7] * p[1] + H[8]
+    return [(H[0] * p[0] + H[1] * p[1] + H[2]) / d / w, (H[3] * p[0] + H[4] * p[1] + H[5]) / d / h]
+  }
+}
+
+/**
+ * Overlay data for the video: `base` (the prototype document: camera track, clip window = time of its first / last line
+ * point) with line.points / line.banks replaced by the scene line. Returns `base` unchanged when the scene has no camera
+ * or no valid suggestion (line.unsolved).
+ */
+export function lineFromScene(scene, base, steps = 64) {
+  if (!scene || !scene.camera || !scene.line || scene.line.unsolved) return base
+  const toWorld = worldMapper(scene)
+  const tl = buildTimeline(scene, scene.line)
+  const tA = tl.t0
+  const tB = tl.tRollEnd
+  const clipA = base.line.points[0][2]
+  const clipB = base.line.points[base.line.points.length - 1][2]
+  const toClip = (t) => Math.round(clipA + ((Math.min(Math.max(t, tA), tB) - tA) / (tB - tA)) * (clipB - clipA))
+  const times = new Set()
+  for (let i = 0; i <= steps; i++) times.add(tA + ((tB - tA) * i) / steps)
+  for (const h of tl.hits) {
+    times.add(h.t)
+    times.add(h.t + tl.timing.bankPause)
+  }
+  const points = [...times]
+    .sort((a, b) => a - b)
+    .map((t) => {
+      const w = toWorld(stateAt(scene, t, scene.line, tl).ball.pos)
+      return [+w[0].toFixed(5), +w[1].toFixed(5), toClip(t)]
+    })
+  const banks = tl.hits.map((h) => {
+    const w = toWorld(h.point)
+    return [+w[0].toFixed(5), +w[1].toFixed(5), toClip(h.t)]
+  })
+  return { ...base, line: { ...base.line, points, banks, durationMs: clipB, note: 'aus der Szenen-Linie abgeleitet' } }
 }

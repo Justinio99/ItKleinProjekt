@@ -10,7 +10,7 @@
       <div v-else class="skeleton" aria-hidden="true" />
       <router-link v-if="scene && (can('holes.edit') || isMember)" :to="`/admin/bahnen/${hole.number}/linie`" class="edit-link">{{ can('holes.edit') ? 'Linie bearbeiten' : 'Eigene Linie zeichnen' }}</router-link>
     </template>
-    <HoleLineVideo v-else-if="mode === 'video' && !videoFailed" :number="hole.number" @failed="videoFailed = true" />
+    <HoleLineVideo v-else-if="mode === 'video' && !videoFailed" :number="hole.number" :scene="scene" @failed="videoFailed = true" />
     <HoleMedia v-else :hole="hole" />
   </div>
   <HoleMedia v-else :hole="hole" />

@@ -27,7 +27,7 @@
         <circle v-if="ball" :cx="ball[0]" :cy="ball[1]" r="9" class="ball-ring" />
         <circle v-if="ball" :cx="ball[0]" :cy="ball[1]" r="3.5" class="ball" />
       </svg>
-      <span class="tag">Ideallinie · Prototyp</span>
+      <span class="tag">Ideallinie{{ scene && scene.speed ? ` · ${speedLabel(scene.speed)}` : '' }} · Prototyp</span>
     </div>
     <figcaption class="bar">
       <button type="button" class="chip" @click="toggle">{{ playing ? 'Pause' : 'Abspielen' }}</button>
@@ -38,13 +38,16 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import { ballAt, banksHit, cameraAt, holeAnimation, isValidLine, project, toPath, travelled } from '../../lib/holeLine'
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { ballAt, banksHit, cameraAt, holeAnimation, isValidLine, lineFromScene, project, toPath, travelled } from '../../lib/holeLine'
+import { speedLabel } from '../../lib/holeScene'
 
 // A video of the hole with an SVG overlay (ideal line, ball, tee, hole, bank contacts) that is
 // redrawn on every frame from video.currentTime. Data model: see lib/holeLine.js.
 const props = defineProps({
   number: { type: Number, required: true },
+  // the same scene (line: device draft > Firestore > bundled suggestion, strength) the drawing shows: the overlay draws its line
+  scene: { type: Object, default: null },
 })
 const emit = defineEmits(['failed'])
 
@@ -58,6 +61,7 @@ const playing = ref(false)
 const slow = ref(false)
 const showLine = ref(true)
 
+const raw = shallowRef(null)
 const ghostD = ref('')
 const doneD = ref('')
 const tee = ref([0, 0])
@@ -136,10 +140,18 @@ onMounted(async () => {
     const res = await fetch(anim.data)
     const json = res.ok ? await res.json() : null
     if (!isValidLine(json)) throw new Error('invalid line data')
-    data.value = json
+    raw.value = json
+    data.value = lineFromScene(props.scene, json)
     draw()
   } catch {
     fail() // quietly fall back to the normal photo
+  }
+})
+// a line saved for everybody can arrive after the video opened: redraw with it
+watch(() => props.scene, () => {
+  if (raw.value) {
+    data.value = lineFromScene(props.scene, raw.value)
+    draw()
   }
 })
 onBeforeUnmount(stopLoop)

@@ -288,15 +288,15 @@ const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-re
 const playing = ref(false)
 const slow = ref(false)
 const showLine = ref(true)
-const showFilmed = ref(true)
+// the filmed shot (only Bahn 1) is an extra layer: off by default, so every hole opens with the same ideal-line diagram
+const showFilmed = ref(false)
 const follow = ref(false)
 const pulse = ref(0)
 const visible = ref(true)
 
 const hasVideoView = computed(() => !props.editable && !!props.scene.viewVideo && !!props.scene.camera)
-// ?sceneView=top forces the top-down view (screenshots / tests)
-const wantTop = typeof location !== 'undefined' && new URLSearchParams(location.search).get('sceneView') === 'top'
-const mode = ref(hasVideoView.value && !wantTop ? 'video' : 'top')
+// like every other hole the diagram opens top-down; «Wie im Video» is an optional extra (Bahn 1 only has a camera)
+const mode = ref('top')
 const isVideo = computed(() => mode.value === 'video' && hasVideoView.value)
 const b = computed(() => (isVideo.value ? props.scene.viewVideo : props.scene.view))
 const H = computed(() => props.scene.camera?.H)

@@ -62,7 +62,7 @@ Firestore kennt keine verschachtelten Arrays, daher das Dokument-Format (`lineTo
 - `tee.at`: where the ball starts in the video.
 - `filmed`: `{ label, points:[[x,y,tMs],…], extrapolatedFromMs, dropAtMs, outcome, notes }` – the tracked ball path with real timing (layer «Gefilmter Schlag»; the part after `extrapolatedFromMs` is drawn dashed).
 - `camera`: `{ H:[9], size:[w,h] }` – row-major homography from scene units to the pixels of the video's reference frame; drives the view «Wie im Video». Without it only the top view is offered.
-- Test hooks: `?sceneT=<s>` freezes the animation, `?sceneView=top` forces the top view, and a `hole-scene-seek` window event (detail = seconds) moves a frozen scene.
+- Test hooks: `?sceneT=<s>` freezes the animation, the top view is the default for every hole (Bahn 1 offers «Wie im Video» as an extra), and a `hole-scene-seek` window event (detail = seconds) moves a frozen scene.
 
 ## Hindernisse, Schanzen, Tunnel (schema 3, Erweiterung)
 
