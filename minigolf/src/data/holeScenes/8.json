@@ -6,20 +6,24 @@
  },
  "title": "Bahn 8",
  "confidence": "plan",
- "unit": "1/100 Bahnbreite (Bahnbreite = 100)",
+ "unit": "1/100 Bahnbreite im Plan (Bahnbreite = 100 Einheiten), 1 Einheit = 1.06 cm",
  "source": {
   "method": "Bauplan «minigolfbahn 8.pdf» (Rasterbild) vektorisiert: Umriss, Hindernisse, Abschlag, Loch",
   "scale": {
+   "unitM": 0.01065,
+   "laneWidthM": 1.065,
+   "circleDiameterM": 2,
    "laneWidthPx200dpi": 257.5,
-   "assumedLaneWidthM": 1.25,
-   "measured": "Proportionen aus dem Plan",
-   "assumed": "Bahnbreite (Plan ohne Massangaben)"
+   "measured": "Proportionen aus dem Plan (Bahnbreite = 100 Einheiten, Kreis ≈ 188, Gesamtlänge ≈ 900 bei geraden Bahnen)",
+   "given": "Bahnbreite 1 m, Bahnlänge 9.60 m, Zielkreis Ø 2 m (Justin, 10.12.2026)",
+   "calibration": "Länge 9.60 m und Kreis Ø 2.00 m passen beide zu 1 Einheit = 1.065 cm; die Bahnbreite im Plan (Aussenkante der Banden) ist dann 1.06 m (Angabe 1 m = Spielbreite innen, Annahme)",
+   "tracedTotalLengthM": 9.48
   },
-  "notes": "Plan ohne Massangaben; Bahnbreite = 100 Einheiten ≈ 1.25 m angenommen."
+  "notes": "Massstab kalibriert auf Bahnlänge 9.60 m und Kreis Ø 2 m (Angabe); Bahnbreite im Plan ≈ 1.065 m (Aussenkante der Banden), Spielbreite 1 m angenommen."
  },
  "notes": [
-  "Grauer Block mit trichterförmigem Durchlass (enger werdend) – als zwei Keile mit offenem Kanal modelliert (unsicher).",
-  "Dunkler Kreis ums Loch = Mulde oder Kuppe (unsicher)."
+  "Grauer Block mit trichterförmigem Durchlass (enger werdend) – als zwei Keile mit offenem Kanal modelliert.",
+  "Hügel rund ums Loch wie ein Gugelhopf (Ring mit Mulde in der Mitte): der Ball braucht genug Tempo, um darüber zu kommen."
  ],
  "surface": {
   "outline": [
@@ -44,11 +48,12 @@
  ],
  "features": [
   {
-   "kind": "zone",
-   "points": [
-    [800.8, 6.6], [782.1, 9.7], [776.7, 12], [765.8, 22.1], [760, 31.8], [756.1, 47.4], [758.1, 62.5], [765.4, 76.5], [772, 83.1], [781, 88.5], [797.7, 92.4], [808.5, 91.7], [815.5, 89.3], [828.3, 81.6], [835, 73.8], [839.6, 64.5], [841.9, 52], [840, 36.1], [833, 22.9], [818.6, 10.5]
-   ],
-   "label": "Mulde/Kuppe ums Loch (dunkel im Plan, unsicher)"
+   "kind": "hill",
+   "at": [797.5, 48.1],
+   "r": 78,
+   "rInner": 44,
+   "minSpeed": 7,
+   "label": "Gugelhopf-Hügel"
   }
  ],
  "portals": [],
@@ -60,10 +65,21 @@
   "banks": [],
   "example": true,
   "note": "Vorschlag (Spiegelmethode) – bitte im Editor prüfen",
-  "speed": 7,
+  "speed": 8,
   "speedRough": true
  },
  "context": {
   "pavingMargin": 120
+ },
+ "scale": {
+  "unitM": 0.01065,
+  "laneWidthM": 1.065,
+  "playWidthM": 1,
+  "teeToHoleM": 8.16,
+  "totalLengthM": 9.48
+ },
+ "circle": {
+  "at": [797.5, 48.1],
+  "r": 93.8
  }
 }

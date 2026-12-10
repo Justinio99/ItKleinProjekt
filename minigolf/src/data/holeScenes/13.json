@@ -6,20 +6,25 @@
  },
  "title": "Bahn 13",
  "confidence": "plan",
- "unit": "1/100 Bahnbreite (Bahnbreite = 100)",
+ "unit": "1/100 Bahnbreite im Plan (Bahnbreite = 100 Einheiten), 1 Einheit = 1.06 cm",
  "source": {
   "method": "Bauplan «minigolfbahn 13.pdf» (Rasterbild) vektorisiert: Umriss, Hindernisse, Abschlag, Loch",
   "scale": {
+   "unitM": 0.01065,
+   "laneWidthM": 1.065,
+   "circleDiameterM": 2.01,
    "laneWidthPx200dpi": 255.5,
-   "assumedLaneWidthM": 1.25,
-   "measured": "Proportionen aus dem Plan",
-   "assumed": "Bahnbreite (Plan ohne Massangaben)"
+   "measured": "Proportionen aus dem Plan (Bahnbreite = 100 Einheiten, Kreis ≈ 189, Gesamtlänge ≈ 900 bei geraden Bahnen)",
+   "given": "Bahnbreite 1 m, Bahnlänge 9.60 m, Zielkreis Ø 2 m (Justin, 10.12.2026)",
+   "calibration": "Länge 9.60 m und Kreis Ø 2.00 m passen beide zu 1 Einheit = 1.065 cm; die Bahnbreite im Plan (Aussenkante der Banden) ist dann 1.06 m (Angabe 1 m = Spielbreite innen, Annahme)",
+   "tracedTotalLengthM": 9.06
   },
-  "notes": "Plan ohne Massangaben; Bahnbreite = 100 Einheiten ≈ 1.25 m angenommen."
+  "notes": "Massstab kalibriert auf Bahnlänge 9.60 m und Kreis Ø 2 m (Angabe); Bahnbreite im Plan ≈ 1.065 m (Aussenkante der Banden), Spielbreite 1 m angenommen."
  },
  "notes": [
-  "Dunkle Bänder an den Aussenkurven = Steilkurven (geneigt, unsicher).",
-  "Drei Steingruppen am Innenrand."
+  "Dunkle Bänder an den Aussenkurven = Steilkurven: der Ball fährt entlang der Kurven (Fahrt statt Bandenreflexion).",
+  "Drei Steingruppen am Innenrand.",
+  "Gesamtlänge im Plan ≈ 9.1 m (Soll 9.60 m, Abweichung -0.5 m): Plan-Bahn weicht von 9.60 m ab."
  ],
  "surface": {
   "outline": [
@@ -55,28 +60,60 @@
    "points": [
     [173.8, -38.7], [385.5, 18.4], [395.3, 20], [446.6, 34.8], [449.7, 34.4], [430.1, 15.3], [427.4, 14.1], [426.6, 11.7], [393.7, -12.9], [389.8, -13.7], [372.2, -25], [328, -42.7], [321.3, -42.3], [318.6, -44.6], [313.5, -45], [311.9, -46.6], [282.6, -51.3], [261.1, -52.8], [232.5, -52.4], [183.2, -43.4]
    ],
-   "label": "Steilkurve (dunkel im Plan, unsicher)"
+   "label": "Steilkurve",
+   "tone": "bank"
   },
   {
    "kind": "zone",
    "points": [
     [383.2, 92], [384, 94.3], [398.8, 108], [402, 112.7], [412.9, 119.8], [425, 131.9], [429.7, 133.5], [431.7, 136.6], [434.1, 137], [442.7, 144], [460.3, 151.9], [464.2, 155.8], [475.1, 161.3], [508.4, 173], [552.3, 182], [587.9, 183.6], [634.4, 178.5], [659.9, 171], [390.2, 92.4]
    ],
-   "label": "Steilkurve (dunkel im Plan, unsicher)"
+   "label": "Steilkurve",
+   "tone": "bank"
   }
  ],
- "portals": [],
+ "portals": [
+  {
+   "id": "steilkurve",
+   "kind": "ride",
+   "entry": [77, 52.5],
+   "exits": [
+    [612, 155.4]
+   ],
+   "via": [
+    [100, 51], [117, 44.6], [188, -8.6], [217, -24.1], [231, -26.7], [270, -26.5], [305, -23.2], [351, -7.9], [392.2, 17.3], [403.9, 36.1], [406.7, 64.5], [411.3, 79.5], [419.4, 91.7], [431.4, 101.2], [451, 110.1]
+   ],
+   "label": "Steilkurve"
+  }
+ ],
  "tee": {
   "at": [45, 52.5]
  },
  "line": {
   "tee": [45, 52.5],
   "banks": [],
-  "unsolved": true,
-  "note": "Vorschlag nicht berechenbar – bitte im Editor setzen",
-  "example": true
+  "portal": {
+   "id": "steilkurve",
+   "exit": 0
+  },
+  "banksAfter": [],
+  "example": true,
+  "note": "Vorschlag (Fahrt durch die Steilkurve) – bitte im Editor prüfen",
+  "speed": 8,
+  "speedRough": true
  },
  "context": {
   "pavingMargin": 120
+ },
+ "scale": {
+  "unitM": 0.01065,
+  "laneWidthM": 1.065,
+  "playWidthM": 1,
+  "teeToHoleM": 7.73,
+  "totalLengthM": 9.06
+ },
+ "circle": {
+  "at": [744.9, 67.2],
+  "r": 94.5
  }
 }

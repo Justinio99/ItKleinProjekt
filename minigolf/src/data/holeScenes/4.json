@@ -6,20 +6,24 @@
  },
  "title": "Bahn 4",
  "confidence": "plan",
- "unit": "1/100 Bahnbreite (Bahnbreite = 100)",
+ "unit": "1/100 Bahnbreite im Plan (Bahnbreite = 100 Einheiten), 1 Einheit = 1.06 cm",
  "source": {
   "method": "Bauplan «minigolfbahn 4.pdf» (Rasterbild) vektorisiert: Umriss, Hindernisse, Abschlag, Loch",
   "scale": {
+   "unitM": 0.01065,
+   "laneWidthM": 1.065,
+   "circleDiameterM": 2,
    "laneWidthPx200dpi": 206.5,
-   "assumedLaneWidthM": 1.25,
-   "measured": "Proportionen aus dem Plan",
-   "assumed": "Bahnbreite (Plan ohne Massangaben)"
+   "measured": "Proportionen aus dem Plan (Bahnbreite = 100 Einheiten, Kreis ≈ 188, Gesamtlänge ≈ 900 bei geraden Bahnen)",
+   "given": "Bahnbreite 1 m, Bahnlänge 9.60 m, Zielkreis Ø 2 m (Justin, 10.12.2026)",
+   "calibration": "Länge 9.60 m und Kreis Ø 2.00 m passen beide zu 1 Einheit = 1.065 cm; die Bahnbreite im Plan (Aussenkante der Banden) ist dann 1.06 m (Angabe 1 m = Spielbreite innen, Annahme)",
+   "tracedTotalLengthM": 9.65
   },
-  "notes": "Plan ohne Massangaben; Bahnbreite = 100 Einheiten ≈ 1.25 m angenommen."
+  "notes": "Massstab kalibriert auf Bahnlänge 9.60 m und Kreis Ø 2 m (Angabe); Bahnbreite im Plan ≈ 1.065 m (Aussenkante der Banden), Spielbreite 1 m angenommen."
  },
  "notes": [
-  "Grauer Block mit Rinne zum Punkt: Ball fällt dort ein; Auslauf unten in die zweite Bahn angenommen (unsicher).",
-  "Querlinie in der ersten Bahn (Bedeutung unklar, evtl. Beginn einer Steigung)."
+  "Grauer Block mit Rinne: Ball fällt am Punkt ein und kommt direkt nach dem Hindernis (unten, in der zweiten Bahn) wieder heraus.",
+  "Offen: Bedeutung der Querlinie in der ersten Bahn."
  ],
  "surface": {
   "outline": [
@@ -65,5 +69,16 @@
  },
  "context": {
   "pavingMargin": 120
+ },
+ "scale": {
+  "unitM": 0.01065,
+  "laneWidthM": 1.065,
+  "playWidthM": 1,
+  "teeToHoleM": 8.33,
+  "totalLengthM": 9.65
+ },
+ "circle": {
+  "at": [565, 354.6],
+  "r": 94.1
  }
 }

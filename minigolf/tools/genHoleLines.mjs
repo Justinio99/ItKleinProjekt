@@ -28,7 +28,7 @@ for (const f of readdirSync(dir).filter((x) => /^\d+\.json$/.test(x)).sort((a, b
   if (scene.line.hole) line.hole = scene.line.hole
   if (scene.line.portal) line.portal = scene.line.portal
   const res = hs.suggestLine(scene, line)
-  const out = { ...res.line, example: true, note: res.ok ? hs.SUGGESTED_NOTE : hs.UNSOLVED_NOTE }
+  const out = { ...res.line, example: true, note: res.ok ? hs.suggestedNote(scene, line) : hs.UNSOLVED_NOTE }
   if (res.ok) {
     out.speed = res.speed
     out.speedRough = true

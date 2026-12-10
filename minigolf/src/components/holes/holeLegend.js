@@ -12,10 +12,13 @@ export const LEGEND = {
   plate: { label: 'Platte ums Loch', swatch: '<rect x="5" y="1.5" width="12" height="11" fill="#e48a73" stroke="#fff" stroke-width=".8"/>' },
   steps: { label: 'Stufe (Pfeil = abwärts)', swatch: '<path d="M2 7H20" stroke="#fff2c4" stroke-width="2"/><path d="M8 3L11 6L14 3" stroke="#fff2c4" fill="none" stroke-width="1.4"/>' },
   slope: { label: 'Gefälle', swatch: '<path d="M2 7H18M14 3L18 7L14 11" stroke="#9be7ff" fill="none" stroke-width="1.8"/>' },
-  hill: { label: 'Welle / Hügel', swatch: '<ellipse cx="11" cy="7" rx="9" ry="5.5" fill="none" stroke="#ffeec8"/><ellipse cx="11" cy="7" rx="4.5" ry="2.6" fill="none" stroke="#ffeec8"/>' },
+  hill: { label: 'Hügel (Ring ums Loch: Gugelhopf)', swatch: '<ellipse cx="11" cy="7" rx="9" ry="5.5" fill="none" stroke="#ffeec8"/><ellipse cx="11" cy="7" rx="4.5" ry="2.6" fill="none" stroke="#ffeec8"/>' },
   ramp: { label: 'Schanze / Rampe (Pfeil = aufwärts)', swatch: '<rect x="1" y="2" width="20" height="10" fill="#e7b04a" stroke="#8a5a10"/><path d="M8 4L12 7L8 10" stroke="#4a2c00" fill="none" stroke-width="1.4"/>' },
   gate: { label: 'Tor', swatch: '<circle cx="4" cy="7" r="2.5" fill="#33363a" stroke="#fff"/><circle cx="18" cy="7" r="2.5" fill="#33363a" stroke="#fff"/><path d="M7 7H15" stroke="#ffe08a" stroke-dasharray="2 2"/>' },
-  zone: { label: 'Fläche laut Plan (dunkel = geneigt/abgesenkt, grün = Hügel)', swatch: '<rect x="2" y="2" width="18" height="10" fill="rgba(120,18,18,.45)" stroke="#fff" stroke-dasharray="2 2" stroke-width=".8"/>' },
+  zone: { label: 'Fläche laut Plan (dunkel = geneigt / Steilkurve, grün = Grünfläche)', swatch: '<rect x="2" y="2" width="18" height="10" fill="rgba(120,18,18,.45)" stroke="#fff" stroke-dasharray="2 2" stroke-width=".8"/>' },
+  wave: { label: 'Welle (Hügel quer, je dunkler desto höher)', swatch: '<rect x="3" y="2" width="6" height="10" fill="rgba(255,238,200,.75)"/><rect x="11" y="2" width="4" height="10" fill="rgba(255,238,200,.45)"/><rect x="17" y="2" width="2" height="10" fill="rgba(255,238,200,.25)"/>' },
+  water: { label: 'Wassergraben (mit Tempo überqueren)', swatch: '<rect x="1" y="3" width="20" height="8" rx="4" fill="#56b2ec" stroke="#cdeeff"/><path d="M5 7q2-2 4 0t4 0t4 0" stroke="#fff" fill="none" stroke-width="1"/>' },
+  ride: { label: 'Fahrt in der Steilkurve', swatch: '<path d="M2 11Q8 2 20 4" stroke="#fff" stroke-width="2" fill="none" stroke-dasharray="2 3"/>' },
   net: { label: 'Netz', swatch: '<rect x="2" y="2" width="18" height="10" fill="none" stroke="#fff"/><path d="M2 2L20 12M20 2L2 12" stroke="#fff" stroke-width=".8"/>' },
 }
 
@@ -23,7 +26,7 @@ export const LEGEND = {
 export function obstacleKinds(scene) {
   const set = new Set()
   for (const o of scene.obstacles || []) set.add(o.kind || 'block')
-  if ((scene.portals || []).length) set.add('portal')
+  for (const p of scene.portals || []) set.add(p.kind === 'ride' ? 'ride' : 'portal')
   for (const f of scene.features || []) set.add(f.kind)
   return Object.keys(LEGEND).filter((k) => set.has(k))
 }

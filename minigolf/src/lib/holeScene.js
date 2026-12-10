@@ -3,6 +3,8 @@
 //
 // Scene JSON  (src/data/holeScenes/<n>.json, schema 2 or 3) – coordinates in 1/100 lane widths, y down:
 //   surface.outline  [[x,y],…]  closed ring = the playing surface; its edges are the BORDER (Bande)
+//   surface.oob      [edgeIndex,…]  optional: border edges that are only boundary LINES (out of bounds, Bahn 7):
+//                    the ball must not leave there, but it is not played off them (no bank suggestions)
 //   obstacles        [{ kind, points:[[x,y],…], label?, outside? }]  SOLID obstacles inside the surface (bankable, the
 //                    ball cannot pass): kind 'block' | 'stone' | 'wall' | 'planter' | 'tunnel' | 'post' | 'tube'
 //   features         [{ kind, … }]  NOT solid, drawn on the surface (schema 3):
@@ -15,7 +17,15 @@
 //                      gate  { a, b }              gate (two posts), net { points }
 //                      zone  { points, tone?, label? }  area marked in the plan (darker = inclined / lowered,
 //                                                  tone 'green' = hill / green), drawn as a tinted fill
-//   portals          [{ id, kind:'tunnel'|'tube'|'pipe'|'channel', entry:[x,y], exits:[[x,y],…], label? }]
+//                      wave  { a, b, dir, height?, label? }   hill across the lane (like a wave); `height` 0..1,
+//                                                  e.g. lower and lower towards the circle (Bahn 10)
+//                      hill  { at, r, rInner?, minSpeed?, label? }   with rInner: ring hill around the hole (Gugelhopf,
+//                                                  Bahn 8): the ball needs `minSpeed` to get over it
+//                      water { points, minSpeed?, label? }   Wassergraben: NOT solid, the ball has to cross it with
+//                                                  enough speed (Bahn 6)
+//   portals          [{ id, kind:'tunnel'|'tube'|'pipe'|'channel'|'ride', entry:[x,y], exits:[[x,y],…], via?, label? }]
+//                    ('ride' = the ball rides a banked curve (Steilkurve): it stays visible and follows the polyline
+//                    `via` between entry and exit, no bank reflections)
 //                    ('channel' = open curved channel the ball follows, e.g. the quarter-circle groove of Bahn 9/16)
 //                    the ball disappears at `entry` and comes out at one of the `exits`
 //   teeShot          { text, at?:[x,y], animate:false }  a first stage that is only DESCRIBED (e.g. Bahn 7:
@@ -48,11 +58,12 @@ export function rings(scene) {
 /** Border edges: [{ a, b, ring, index, len }] */
 export function borderEdges(scene) {
   const out = []
+  const oob = new Set(scene.surface.oob || [])
   rings(scene).forEach((pts, ring) => {
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i]
       const b = pts[(i + 1) % pts.length]
-      out.push({ a, b, ring, index: i, len: dist(a, b) })
+      out.push({ a, b, ring, index: i, len: dist(a, b), ...(ring === 0 && oob.has(i) ? { oob: true } : {}) })
     }
   })
   return out
@@ -120,13 +131,15 @@ export function portalOf(scene, line = scene.line) {
   return { ...p, entry: lp.entry || p.entry, exit: lp.exitAt || p.exits[exitIndex], exitIndex }
 }
 
-/** Path nodes: [{ p, type: 'tee'|'bank'|'entry'|'exit'|'hole', after? }] */
+/** Path nodes: [{ p, type: 'tee'|'bank'|'entry'|'curve'|'exit'|'hole', after? }]  ('curve' = way point of a Steilkurven ride) */
 export function pathNodes(scene, line = scene.line) {
   const nodes = [{ p: line.tee, type: 'tee' }]
   for (const b of line.banks || []) nodes.push({ p: b, type: 'bank' })
   const po = portalOf(scene, line)
   if (po) {
-    nodes.push({ p: po.entry, type: 'entry' }, { p: po.exit, type: 'exit' })
+    nodes.push({ p: po.entry, type: 'entry' })
+    if (po.kind === 'ride') for (const v of po.via || []) nodes.push({ p: v, type: 'curve' })
+    nodes.push({ p: po.exit, type: 'exit' })
     for (const b of line.banksAfter || []) nodes.push({ p: b, type: 'bank', after: true })
   }
   nodes.push({ p: holeOf(scene, line), type: 'hole' })
@@ -234,7 +247,7 @@ function hitEdge(from, to, e) {
 export function suggestBanksBetween(scene, tee, hole, minEdge = 20) {
   const found = []
   for (const e of borderEdges(scene)) {
-    if (e.len < minEdge) continue
+    if (e.len < minEdge || e.oob) continue
     const p = hitEdge(tee, mirrorAcross(e, hole), e)
     if (!p) continue
     const cand = { point: p, path: dist(tee, p) + dist(p, hole), edge: e }
@@ -251,7 +264,7 @@ export function suggestBanksBetween(scene, tee, hole, minEdge = 20) {
  * whose three legs stay on the surface (no obstacle in the way) are returned, shortest first.
  */
 export function suggestTwoBanksBetween(scene, a, b, minEdge = 20, limit = 8) {
-  const edges = borderEdges(scene).filter((e) => e.len >= minEdge)
+  const edges = borderEdges(scene).filter((e) => e.len >= minEdge && !e.oob)
   const found = []
   for (const e2 of edges) {
     const b2 = mirrorAcross(e2, b)
@@ -272,6 +285,9 @@ export function suggestTwoBanksBetween(scene, a, b, minEdge = 20, limit = 8) {
 
 export const UNSOLVED_NOTE = 'Vorschlag nicht berechenbar – bitte im Editor setzen'
 export const SUGGESTED_NOTE = 'Vorschlag (Spiegelmethode) – bitte im Editor prüfen'
+export const RIDE_NOTE = 'Vorschlag (Fahrt durch die Steilkurve) – bitte im Editor prüfen'
+/** Note for a suggested line: the Steilkurven ride has its own wording. */
+export const suggestedNote = (scene, line) => (portalOf(scene, line)?.kind === 'ride' ? RIDE_NOTE : SUGGESTED_NOTE)
 
 /**
  * Best line for one straight part a -> b, respecting obstacles: direct if free, else one bank (mirror
@@ -394,7 +410,9 @@ export function liftAt(scene, p) {
       }
     } else if (f.kind === 'hill' && f.at && f.r) {
       const dd = dist(p, f.at)
-      if (dd < f.r) h = Math.max(h, 0.35 * Math.cos((dd / f.r) * (Math.PI / 2)))
+      if (f.rInner) {
+        if (dd < f.r && dd > f.rInner) h = Math.max(h, 0.4 * Math.sin(((dd - f.rInner) / (f.r - f.rInner)) * Math.PI))
+      } else if (dd < f.r) h = Math.max(h, 0.35 * Math.cos((dd / f.r) * (Math.PI / 2)))
     }
   }
   return h
@@ -569,7 +587,7 @@ export function isValidScene(s) {
   if (s.camera && !(Array.isArray(s.camera.H) && s.camera.H.length === 9 && s.camera.H.every(Number.isFinite))) return false
   if ((s.obstacles || []).some((o) => !Array.isArray(o.points) || o.points.length < 3 || !o.points.every(ok))) return false
   if (s.features && (!Array.isArray(s.features) || !s.features.every((f) => validFeature(f, ok)))) return false
-  if (s.portals && (!Array.isArray(s.portals) || !s.portals.every((p) => p && p.id && ok(p.entry) && Array.isArray(p.exits) && p.exits.every(ok)))) return false
+  if (s.portals && (!Array.isArray(s.portals) || !s.portals.every((p) => p && p.id && ok(p.entry) && Array.isArray(p.exits) && p.exits.every(ok) && (!p.via || (Array.isArray(p.via) && p.via.every(ok)))))) return false
   if (s.teeShot && (typeof s.teeShot.text !== 'string' || (s.teeShot.at && !ok(s.teeShot.at)))) return false
   if (!validLinePortal(s, s.line, ok)) return false
   if (s.line.speed !== undefined && !isSpeed(s.line.speed)) return false
@@ -580,7 +598,9 @@ function validFeature(f, ok) {
   if (f.points && !(Array.isArray(f.points) && f.points.length >= 3 && f.points.every(ok))) return false
   for (const k of ['at', 'a', 'b', 'dir', 'landing']) if (f[k] && !ok(f[k])) return false
   if (f.kind === 'ramp' && !(f.points && f.dir)) return false
-  if (f.kind === 'steps' && !(f.a && f.b && f.dir)) return false
+  if ((f.kind === 'steps' || f.kind === 'wave') && !(f.a && f.b && f.dir)) return false
+  if (f.kind === 'water' && !f.points) return false
+  if (f.kind === 'hill' && f.rInner !== undefined && !(f.rInner >= 0 && f.rInner < f.r)) return false
   return true
 }
 function validLinePortal(s, line, ok) {
@@ -631,9 +651,45 @@ export function speedWord(v) {
 /** «Stärke 6/10 · mittel» */
 export const speedLabel = (v) => (isSpeed(v) ? `Stärke ${v}/10 · ${speedWord(v)}` : '')
 
+/** Rolling legs of the line as [a, b] pairs (the underground part of a tunnel / pipe is skipped). */
+function rollingLegs(scene, line) {
+  const nodes = pathNodes(scene, line)
+  const legs = []
+  for (let i = 1; i < nodes.length; i++) if (!isUnder(nodes, i)) legs.push([nodes[i - 1].p, nodes[i].p])
+  return legs
+}
+const samplesOf = (legs, step = 4) => {
+  const out = []
+  for (const [a, b] of legs) {
+    const n = Math.max(2, Math.ceil(dist(a, b) / step))
+    for (let k = 0; k <= n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n])
+  }
+  return out
+}
+/** Does the rolling line cross the hazard / hill / wave feature f? (sampled) */
+export function crossesFeature(scene, line, f) {
+  const legs = rollingLegs(scene, line)
+  if (f.kind === 'water' && f.points) return samplesOf(legs).some((p) => inRing(f.points, p))
+  if (f.kind === 'hill' && f.at && f.r) {
+    return samplesOf(legs).some((p) => {
+      const d = dist(p, f.at)
+      return d < f.r && d >= (f.rInner || 0)
+    })
+  }
+  if (f.kind === 'wave' && f.a && f.b) {
+    const n = [f.b[1] - f.a[1], f.a[0] - f.b[0]]
+    const side = (p) => (p[0] - f.a[0]) * n[0] + (p[1] - f.a[1]) * n[1]
+    return legs.some(([p, q]) => side(p) * side(q) < 0)
+  }
+  return false
+}
+
 /**
  * Simple strength recommendation: grows with the rolling length of the line and the number of banks
- * (each bank costs speed), plus a bit for ramps (uphill) and tunnels / pipes.
+ * (each bank costs speed), plus a bit for ramps (uphill), tunnels / pipes and a ride on a banked curve.
+ * Hazards on the way raise it: a Wassergraben (+1, at least its `minSpeed`), a ring hill around the hole
+ * (+1.5, at least its `minSpeed`), wave hills across the lane (+0.5 each, at most +2). The numbers are a
+ * relative scale (1–10), not physics.
  */
 export function suggestSpeed(scene, line = scene.line) {
   const nodes = pathNodes(scene, line)
@@ -648,7 +704,20 @@ export function suggestSpeed(scene, line = scene.line) {
   if (feats.includes('ramp')) v += 1.5
   const used = line.portal && portals.find((p) => p.id === line.portal.id)
   if (used) v += used.kind === 'pipe' ? 2 : 1
-  return Math.max(1, Math.min(10, Math.round(v)))
+  let floor = 1
+  let waves = 0
+  for (const f of scene.features || []) {
+    if (!crossesFeature(scene, line, f)) continue
+    if (f.kind === 'water') {
+      v += 1
+      floor = Math.max(floor, f.minSpeed || 6)
+    } else if (f.kind === 'hill') {
+      v += 1.5
+      floor = Math.max(floor, f.minSpeed || 6)
+    } else if (f.kind === 'wave') waves++
+  }
+  v += Math.min(2, waves * 0.5)
+  return Math.max(1, Math.min(10, Math.round(Math.max(v, floor))))
 }
 
 /** Limits for a line saved for everybody (holeLines/{n}.line); mirrored in firestore.rules. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bankAngles, buildTimeline, isValidScene, legsOnSurface, liftAt, lineFromDoc, lineToDoc, loadScene, pathNodes, pathPoints, portalOf,
+  bankAngles, borderEdges, buildTimeline, isUnder, isValidScene, legsOnSurface, liftAt, lineFromDoc, lineToDoc, loadScene, pathNodes, pathPoints, portalOf,
   segmentOnSurface, sharedLineError, solidObstacles, stateAt, suggestBanks, suggestBanksAfter, suggestBanksBetween, underLength,
 } from '../src/lib/holeScene'
 import { obstacleKinds } from '../src/components/holes/holeLegend'
@@ -141,7 +141,7 @@ describe('course data: special elements', () => {
     }
   })
   it('portal holes: entry and exits sit right at the surface', () => {
-    for (const n of [3, 4, 6, 9, 16]) {
+    for (const n of [3, 4, 5, 9, 13, 16]) {
       const s = scenes[n]
       expect(s.line.portal, `bahn ${n}`).toBeTruthy()
       const po = portalOf(s)
@@ -154,11 +154,18 @@ describe('course data: special elements', () => {
     expect(kinds(2, 'block')).toHaveLength(4)
     expect(kinds(3, 'block')).toHaveLength(1)
     expect(kinds(5, 'rock')).toHaveLength(2)
-    expect(kinds(6, 'tube')).toHaveLength(1)
+    expect(kinds(6, 'tube')).toHaveLength(0) // the light-blue bar is a Wassergraben, not a tube
+    expect(scenes[6].features.filter((f) => f.kind === 'water')).toHaveLength(1)
+    expect(scenes[6].portals).toHaveLength(0)
     expect(kinds(7, 'wall', false)).toHaveLength(1)
     expect(kinds(8, 'block')).toHaveLength(2)
     expect(kinds(9, 'rock')).toHaveLength(1)
-    expect(scenes[10].features.filter((f) => f.kind === 'steps')).toHaveLength(6)
+    const waves = scenes[10].features.filter((f) => f.kind === 'wave')
+    expect(waves).toHaveLength(6)
+    for (let i = 1; i < waves.length; i++) expect(waves[i].height, 'lower towards the circle').toBeLessThan(waves[i - 1].height)
+    const gug = scenes[8].features.find((f) => f.kind === 'hill')
+    expect(gug.rInner).toBeGreaterThan(0)
+    expect(gug.r).toBeGreaterThan(gug.rInner)
     expect(kinds(11, 'wall')).toHaveLength(1)
     expect(kinds(12, 'block')).toHaveLength(1)
     expect(kinds(12, 'rock')).toHaveLength(1)
@@ -171,12 +178,33 @@ describe('course data: special elements', () => {
     expect(scenes[16].portals[0].kind).toBe('channel')
     for (const n of [5, 13]) expect(scenes[n].features.some((f) => f.kind === 'zone'), `bahn ${n}`).toBe(true)
   })
-  it('bahn 7: the tee shot is only described, the animation starts in the bowl', () => {
+  it('bahn 7: tee -> gate -> circle inside boundary lines (out of bounds, not played off)', () => {
     const s = scenes[7]
-    expect(s.teeShot.animate).toBe(false)
-    expect(s.teeShot.text.length).toBeGreaterThan(20)
-    expect(s.line.portal).toBeUndefined()
-    expect(pathNodes(s).map((x) => x.type)).toEqual(['tee', 'hole'])
+    expect(s.teeShot).toBeUndefined()
+    expect(s.surface.oob.length).toBe(3)
+    expect(borderEdges(s).filter((e) => e.oob)).toHaveLength(3)
+    expect(s.features.filter((f) => f.kind === 'gate')).toHaveLength(1)
+    expect(s.line.banks).toEqual([])
+    expect(legsOnSurface(s)).toBe(true)
+    // the gate sits on the line tee -> hole, between the two boundary lines
+    const g = s.features.find((f) => f.kind === 'gate')
+    expect(s.line.tee[1]).toBeGreaterThan(g.a[1])
+    expect(s.line.tee[1]).toBeLessThan(g.b[1])
+  })
+  it('bahn 5 / 13: the ball rides the Steilkurve (no bank reflections)', () => {
+    for (const n of [5, 13]) {
+      const s = scenes[n]
+      const po = portalOf(s)
+      expect(po.kind, `bahn ${n}`).toBe('ride')
+      expect(po.via.length, `bahn ${n}`).toBeGreaterThan(1)
+      expect(s.features.filter((f) => f.kind === 'zone').length, `bahn ${n}`).toBeGreaterThan(0)
+      expect(s.line.banks).toEqual([])
+      expect(s.line.unsolved).toBeUndefined()
+      expect(legsOnSurface(s), `bahn ${n}`).toBe(true)
+      const types = pathNodes(s).map((x) => x.type)
+      expect(types.filter((t) => t === 'curve').length).toBeGreaterThan(1)
+      expect(isUnder(pathNodes(s), 2)).toBe(false)
+    }
   })
   it('every hole lists its uncertainties', () => {
     for (let n = 1; n <= 18; n++) expect(scenes[n].notes.length, `bahn ${n}`).toBeGreaterThan(0)

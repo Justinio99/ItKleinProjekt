@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bankAngles, legsOnSurface, onSurface, pathNodes, segmentOnSurface, snapToBorder, suggestBanksBetween, suggestLine,
-  suggestPart, suggestSpeed, suggestTwoBanksBetween, SUGGESTED_NOTE, UNSOLVED_NOTE,
+  bankAngles, borderEdges, crossesFeature, isUnder, isValidScene, legsOnSurface, onSurface, pathNodes, segmentOnSurface, snapToBorder, suggestBanksBetween, suggestLine,
+  suggestPart, suggestSpeed, suggestTwoBanksBetween, suggestedNote, UNSOLVED_NOTE,
 } from '../src/lib/holeScene'
 
 const files = import.meta.glob('../src/data/holeScenes/*.json', { eager: true })
@@ -99,7 +99,7 @@ describe('bundled plan data (src/data/holeScenes)', () => {
       expect(s.line.banksAfter || [], `bahn ${n}`).toEqual(r.line.banksAfter || [])
       if (r.ok) {
         expect(s.line.speed, `bahn ${n}`).toBe(r.speed)
-        expect(s.line.note).toBe(SUGGESTED_NOTE)
+        expect(s.line.note).toBe(suggestedNote(s, line))
       } else {
         expect(s.line.unsolved, `bahn ${n}`).toBe(true)
         expect(s.line.note).toBe(UNSOLVED_NOTE)
@@ -125,5 +125,66 @@ describe('bundled plan data (src/data/holeScenes)', () => {
       }
       expect(onSurface(s, s.hole.at), `bahn ${n} hole`).toBe(true)
     }
+  })
+})
+
+describe('hazards, rides and boundary lines', () => {
+  const lane = () => ({ ...room(null), line: { tee: [30, 100], banks: [] }, hole: { at: [370, 100], r: 4 } })
+  it('a Wassergraben on the way raises the strength (at least its minSpeed)', () => {
+    const s = lane()
+    const base = suggestSpeed(s)
+    s.features = [{ kind: 'water', points: rect(180, 0, 220, 200), minSpeed: 9 }]
+    expect(crossesFeature(s, s.line, s.features[0])).toBe(true)
+    expect(suggestSpeed(s)).toBeGreaterThan(base)
+    expect(suggestSpeed(s)).toBeGreaterThanOrEqual(9)
+    expect(segmentOnSurface(s, s.line.tee, s.hole.at)).toBe(true) // water is not solid
+    s.features = [{ kind: 'water', points: rect(180, 150, 220, 200), minSpeed: 9 }]
+    expect(crossesFeature(s, s.line, s.features[0])).toBe(false)
+    expect(suggestSpeed(s)).toBe(base)
+  })
+  it('a ring hill around the hole needs speed, waves add a little each', () => {
+    const s = lane()
+    const base = suggestSpeed(s)
+    s.features = [{ kind: 'hill', at: s.hole.at, r: 60, rInner: 20, minSpeed: 8 }]
+    expect(crossesFeature(s, s.line, s.features[0])).toBe(true)
+    expect(suggestSpeed(s)).toBeGreaterThanOrEqual(8)
+    s.features = [{ kind: 'hill', at: s.hole.at, r: 60, rInner: 20 }, { kind: 'wave', a: [100, 0], b: [100, 200], dir: [1, 0], height: 1 }, { kind: 'wave', a: [140, 0], b: [140, 200], dir: [1, 0], height: 0.5 }]
+    expect(suggestSpeed(s)).toBeGreaterThan(base)
+    expect(isValidScene({ ...s, features: s.features })).toBe(true)
+  })
+  it('a ride follows its via points, shows no bounce and adds strength', () => {
+    const s = room(rect(180, 0, 220, 200))
+    s.portals = [{ id: 'r', kind: 'ride', entry: [150, 100], exits: [[250, 100]], via: [[170, 20], [230, 20]] }]
+    s.line = { tee: [30, 100], banks: [], portal: { id: 'r', exit: 0 } }
+    const nodes = pathNodes(s, s.line)
+    expect(nodes.map((n) => n.type)).toEqual(['tee', 'entry', 'curve', 'curve', 'exit', 'hole'])
+    expect(isUnder(nodes, 4)).toBe(false)
+    expect(isValidScene(s)).toBe(true)
+  })
+  it('boundary lines (oob) are never suggested as banks', () => {
+    const s = room(null)
+    s.surface.oob = [0, 2] // top and bottom edge: only lines
+    s.hole.at = [370, 20]
+    s.line.tee = [30, 100]
+    const edges = borderEdges(s)
+    expect(edges.filter((e) => e.oob)).toHaveLength(2)
+    expect(suggestBanksBetween(s, [30, 100], [370, 20]).every((c) => !c.edge.oob)).toBe(true)
+    // the same room without oob offers the top edge
+    const t = room(null)
+    expect(suggestBanksBetween(t, [30, 20], [370, 20]).length).toBeGreaterThan(0)
+    s.surface.oob = [0, 1, 2, 3]
+    expect(suggestBanksBetween(s, [30, 100], [370, 20])).toHaveLength(0)
+  })
+  it('bundled scales: 1 unit = 1.065 cm, lengths are close to 9.60 m for the straight lanes', () => {
+    for (const n of [1, 2, 3, 6, 8, 14, 15, 17]) {
+      const s = scenes[n]
+      expect(s.scale.unitM, `bahn ${n}`).toBeCloseTo(0.01065, 5)
+      expect(Math.abs(s.scale.totalLengthM - 9.6), `bahn ${n}`).toBeLessThan(0.3)
+      expect(s.circle.r * 2 * s.scale.unitM, `bahn ${n}`).toBeGreaterThan(1.9)
+      expect(s.circle.r * 2 * s.scale.unitM, `bahn ${n}`).toBeLessThan(2.1)
+    }
+  })
+  it('the banked-curve holes 5 and 13 get a (ride) suggestion', () => {
+    for (const n of [5, 13]) expect(scenes[n].line.unsolved, `bahn ${n}`).toBeUndefined()
   })
 })

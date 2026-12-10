@@ -75,7 +75,7 @@
         <path :d="outlineD" fill="url(#hs-clay)" />
         <path :d="outlineD" fill="none" stroke="rgba(0,0,0,0.28)" :stroke-width="px * 2" />
         <!-- markings on the surface (not solid): plate, steps, slopes, waves, ramps, gates, nets -->
-        <g v-for="(f, i) in featureViews" :key="`ft${i}`" :class="['ft', `ft-${f.kind}`, f.tone ? `tone-${f.tone}` : '']">
+        <g v-for="(f, i) in featureViews" :key="`ft${i}`" :class="['ft', `ft-${f.kind}`, f.tone ? `tone-${f.tone}` : '']" :opacity="f.opacity ?? 1">
           <path v-for="(d, j) in f.fills" :key="`ff${j}`" :d="d" class="fill" :stroke-width="px * 1.4" />
           <path v-for="(d, j) in f.lines" :key="`fl${j}`" :d="d" class="line" :stroke-width="px * (f.kind === 'steps' ? 2.6 : 2)" />
           <path v-for="(d, j) in f.dashed" :key="`fd${j}`" :d="d" class="dash" :stroke-width="px * 2" :stroke-dasharray="`${px * 5} ${px * 4}`" />
@@ -90,7 +90,7 @@
         </g>
 
         <!-- portals: tunnel / pipe entry and exit(s), underground connection -->
-        <g v-for="(pv, i) in portalViews" :key="`pt${i}`" class="portal">
+        <g v-for="(pv, i) in portalViews" :key="`pt${i}`" class="portal" :class="{ ride: pv.kind === 'ride' }">
           <path v-for="(d, j) in pv.links" :key="`pl${j}`" :d="d" class="link" :stroke-width="px * 2" :stroke-dasharray="`${px * 2} ${px * 5}`" />
           <circle :cx="pv.entry[0]" :cy="pv.entry[1]" :r="px * 7" class="entry" :stroke-width="px * 2.2" />
           <circle :cx="pv.entry[0]" :cy="pv.entry[1]" :r="px * 3" fill="#120b10" />
@@ -110,9 +110,9 @@
           <path :d="dims.circleD" />
         </g>
         <g v-if="dims && !isVideo" class="txt">
-          <text :x="dims.width.x" :y="dims.width.y" text-anchor="middle" :font-size="px * 11" :transform="`rotate(-90 ${dims.width.x} ${dims.width.y})`">Bahnbreite</text>
-          <text :x="dims.length.x" :y="dims.length.y" text-anchor="middle" :font-size="px * 11">Bahnlänge ≈ {{ dims.lengthTxt }} Bahnbreiten</text>
-          <text :x="dims.circle.x" :y="dims.circle.y" text-anchor="middle" :font-size="px * 11">Kreis Ø {{ dims.circleTxt }} Bahnbreiten</text>
+          <text :x="dims.width.x" :y="dims.width.y" text-anchor="middle" :font-size="px * 11" :transform="`rotate(-90 ${dims.width.x} ${dims.width.y})`">Bahnbreite {{ dims.widthTxt }}</text>
+          <text :x="dims.length.x" :y="dims.length.y" text-anchor="middle" :font-size="px * 11">Bahnlänge ≈ {{ dims.lengthTxt }}</text>
+          <text :x="dims.circle.x" :y="dims.circle.y" text-anchor="middle" :font-size="px * 11">Kreis Ø {{ dims.circleTxt }}</text>
         </g>
 
         <!-- hole -->
@@ -202,7 +202,7 @@
       </svg>
       <span v-if="line_.example && showLine" class="tag" :class="{ unsolved: line_.unsolved }">{{ line_.note || exampleNote }}</span>
       <span v-if="scene.confidence === 'grob'" class="tag warn">Grob nach Video – bitte prüfen</span>
-      <span v-else-if="scene.confidence === 'plan'" class="tag plan-tag" title="Proportionen aus dem Bauplan, Bahnbreite ≈ 1.25 m angenommen">Nach Bauplan</span>
+      <span v-else-if="scene.confidence === 'plan'" class="tag plan-tag" title="Proportionen aus dem Bauplan; Massstab: Bahnlänge 9.60 m, Kreis Ø 2 m">Nach Bauplan</span>
       <span v-if="speedText" class="tag speed-tag" :class="`sp-${speedWord(shownSpeed)}`">{{ speedText }}</span>
     </div>
 
@@ -398,8 +398,30 @@ const featureViews = computed(() =>
   (props.scene.features || []).map((f) => {
     const v = { kind: f.kind, tone: f.tone || '', fills: [], lines: [], dashed: [], dots: [] }
     if (f.kind === 'plate' && f.points) v.fills.push(projRing(f.points))
-    else if (f.kind === 'zone' && f.points) v.fills.push(projRing(f.points))
-    else if (f.kind === 'steps' && f.a && f.b) {
+    else if ((f.kind === 'zone' || f.kind === 'water') && f.points) {
+      v.fills.push(projRing(f.points))
+      if (f.kind === 'water') {
+        // ripples across the ditch
+        const xs = f.points.map((q) => q[0])
+        const ys = f.points.map((q) => q[1])
+        const cx = (Math.min(...xs) + Math.max(...xs)) / 2
+        const y0 = Math.min(...ys)
+        const y1 = Math.max(...ys)
+        const w = (Math.max(...xs) - Math.min(...xs)) * 0.22
+        for (const k of [0.3, 0.5, 0.7]) {
+          const y = y0 + (y1 - y0) * k
+          v.lines.push(projPoly([[cx - w, y], [cx - w / 2, y - 3], [cx, y], [cx + w / 2, y - 3], [cx + w, y]]))
+        }
+      }
+    } else if (f.kind === 'wave' && f.a && f.b) {
+      // hill across the lane: a band whose strength shows the height, crest line in the middle
+      const d = nrm(f.dir)
+      const h = Math.max(0.15, Math.min(1, f.height ?? 1))
+      const w = 4 + 8 * h
+      v.fills.push(projRing([add(f.a, d, -w), add(f.b, d, -w), add(f.b, d, w), add(f.a, d, w)]))
+      v.lines.push(projPoly([f.a, f.b]))
+      v.opacity = 0.35 + 0.65 * h
+    } else if (f.kind === 'steps' && f.a && f.b) {
       v.lines.push(projPoly([f.a, f.b]))
       const d = nrm(f.dir)
       for (const t of [0.25, 0.5, 0.75]) {
@@ -412,7 +434,11 @@ const featureViews = computed(() =>
       const a = arrowPts(add(f.at, d, -len / 2), add(f.at, d, len / 2))
       v.lines.push(projPoly(a.shaft), projPoly(a.head))
     } else if (f.kind === 'hill' && f.at && f.r) {
-      for (const k of [1, 0.62, 0.28]) v.lines.push(projRing(circlePts(f.at, f.r * k, 32)))
+      if (f.rInner) {
+        // ring hill (Gugelhopf): tinted ring, crest line in the middle
+        v.fills.push(`${projRing(circlePts(f.at, f.r, 40))} ${projRing(circlePts(f.at, f.rInner, 40))}`)
+        v.lines.push(projRing(circlePts(f.at, f.rInner, 40)), projRing(circlePts(f.at, (f.r + f.rInner) / 2, 40)), projRing(circlePts(f.at, f.r, 40)))
+      } else for (const k of [1, 0.62, 0.28]) v.lines.push(projRing(circlePts(f.at, f.r * k, 32)))
     } else if (f.kind === 'ramp' && f.points && f.dir) {
       v.fills.push(projRing(f.points))
       const d = nrm(f.dir)
@@ -446,6 +472,7 @@ const portalViews = computed(() => {
     const entry = isUsed ? used.entry : pt.entry
     const exits = pt.exits.map((e, j) => (isUsed && j === used.exitIndex ? used.exit : e))
     return {
+      kind: pt.kind,
       entry: P.value(entry),
       links: exits.map((e) => projPoly(pt.via ? [entry, ...pt.via, e] : [entry, e])),
       exits: exits.map((e, j) => {
@@ -474,6 +501,7 @@ const labels = computed(() => {
     if (at) out.push({ p: at, text: f.label, cls: 'ft-lbl' })
   }
   for (const pt of props.scene.portals || []) {
+    if (pt.kind === 'ride') continue
     const ex0 = pt.exits[0]
     const away = ex0 ? nrm([pt.entry[0] - ex0[0], pt.entry[1] - ex0[1]]) : [0, -1]
     const atTee = props.scene.teeShot?.at && dist2(props.scene.teeShot.at, pt.entry) < 25
@@ -483,8 +511,28 @@ const labels = computed(() => {
       out.push({ p: add(add(e, d, 30), [0, -1], 12), text: pt.exits.length > 1 ? `Auslauf ${j + 1}` : 'Auslauf', cls: 'pt-lbl' })
     })
   }
-  return out
+  return spreadLabels(out)
 })
+/** Nudges overlapping labels apart (greedy: first come, first placed; others move down / up in steps). */
+function spreadLabels(list) {
+  const k = px.value
+  const placed = []
+  const box = (l) => {
+    const w = l.text.length * k * 5.9
+    return { x0: l.p[0] - w / 2, x1: l.p[0] + w / 2, y0: l.p[1] - k * 10, y1: l.p[1] + k * 3 }
+  }
+  const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+  return list.map((l) => {
+    let out = l
+    for (let t = 0; t < 8; t++) {
+      const shift = (t % 2 ? -1 : 1) * Math.ceil(t / 2 + (t === 0 ? 0 : 0.5)) * k * 11
+      out = t === 0 ? l : { ...l, p: [l.p[0], l.p[1] + shift] }
+      if (!placed.some((q) => hit(box(out), box(q)))) break
+    }
+    placed.push(out)
+    return out
+  })
+}
 const swatchSrc = (svg) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="22" height="14" viewBox="0 0 22 14">${svg}</svg>`)}`
 const legendKinds = computed(() => obstacleKinds(props.scene).map((k) => ({ kind: k, label: LEGEND[k].label, src: swatchSrc(LEGEND[k].swatch) })))
 const teeShotP = computed(() => (props.scene.teeShot?.at ? P.value(props.scene.teeShot.at) : null))
@@ -514,43 +562,49 @@ const ghostD = computed(() => {
   return runs.filter((r) => r.length > 1).map(projPoly).join(' ')
 })
 const doneParts = computed(() => (st.value.parts || []).map((pt) => ({ under: pt.under, d: projPoly(pt.pts) })))
-const portalPulses = computed(() => (st.value.portalState || []).filter((e) => e.age >= 0 && e.age < 1.1).map((e) => ({ p: P.value(e.point), age: e.age })))
+const portalPulses = computed(() => (usedPortal.value?.kind === 'ride' ? [] : st.value.portalState || []).filter((e) => e.age >= 0 && e.age < 1.1).map((e) => ({ p: P.value(e.point), age: e.age })))
 const filmGhostD = computed(() => (props.scene.filmed ? projPoly(props.scene.filmed.points.map((p) => [p[0], p[1]])) : ''))
 const filmSolidD = computed(() => (film.value ? projPoly(film.value.solid) : ''))
 const filmDashD = computed(() => (film.value ? projPoly(film.value.dashed) : ''))
 
+// Dimension lines (top view, technical drawing): only for straight lanes with the circle at the far end (tee and
+// hole on one horizontal line, circle data in the scene); metres via scene.scale.unitM (calibrated on the real
+// 9.60 m lane and the 2 m circle).
 const dims = computed(() => {
-  if (props.scene.confidence === 'grob') return null // rough sketches: no measured dimensions
-  const o = props.scene.surface.outline
+  const sc = props.scene
+  if (sc.confidence === 'grob' || !sc.circle || !sc.scale?.unitM) return null
+  const tee = sc.line.tee
+  const hole = sc.hole.at
+  if (Math.abs(tee[1] - hole[1]) > 25 || hole[0] <= tee[0]) return null
+  const o = sc.surface.outline
   const xs = o.map((p) => p[0])
   const ys = o.map((p) => p[1])
   const minX = Math.min(...xs)
-  const maxX = Math.max(...xs)
-  const maxY = Math.max(...ys)
-  // lane = leftmost part: width = extent of the outline at its left edge
   const left = o.filter((p) => p[0] - minX < 1e-6)
   if (left.length < 2) return null
   const y0 = Math.min(...left.map((p) => p[1]))
   const y1 = Math.max(...left.map((p) => p[1]))
   const lw = y1 - y0
-  // circle diameter: widest vertical extent
-  const top = Math.min(...ys)
-  const circD = maxY - top
-  if (circD < lw * 1.4) return null
-  const circX = maxX - circD / 2
+  if (lw < 60) return null // no lane (Bahn 7: only boundary lines)
+  const circD = sc.circle.r * 2
+  const circX = sc.circle.at[0]
+  const maxY = Math.max(...ys)
+  const m = sc.scale.unitM
   const tick = 7
   const wx = minX - 26
   const ly = y1 + 52
   const cy = maxY + 34
+  const total = circX + sc.circle.r - minX
   return {
     widthD: `M${wx} ${y0}V${y1}M${wx - tick} ${y0}H${wx + tick}M${wx - tick} ${y1}H${wx + tick}`,
-    lengthD: `M${minX} ${ly}H${circX}M${minX} ${ly - tick}V${ly + tick}M${circX} ${ly - tick}V${ly + tick}`,
+    lengthD: `M${minX} ${ly}H${circX + sc.circle.r}M${minX} ${ly - tick}V${ly + tick}M${circX + sc.circle.r} ${ly - tick}V${ly + tick}`,
     circleD: `M${circX - circD / 2} ${cy}H${circX + circD / 2}M${circX - circD / 2} ${cy - tick}V${cy + tick}M${circX + circD / 2} ${cy - tick}V${cy + tick}`,
     width: { x: wx - 9, y: (y0 + y1) / 2 },
-    length: { x: (minX + circX) / 2, y: ly - 11 },
+    length: { x: (minX + circX + sc.circle.r) / 2, y: ly - 11 },
     circle: { x: circX, y: cy + 18 },
-    lengthTxt: ((circX - minX) / lw).toFixed(1),
-    circleTxt: (circD / lw).toFixed(2),
+    widthTxt: `${sc.scale.playWidthM ?? +(lw * m).toFixed(2)} m`,
+    lengthTxt: `${(total * m).toFixed(2)} m`,
+    circleTxt: `${(circD * m).toFixed(1)} m`,
   }
 })
 
@@ -842,6 +896,12 @@ watch(mode, () => {
 .ft-slope .line { stroke: #9be7ff; }
 .ft-hill .line { stroke: rgba(255, 238, 200, 0.75); }
 .ft-zone .fill { fill: rgba(120, 18, 18, 0.26); stroke: rgba(255, 255, 255, 0.25); stroke-dasharray: 3 3; }
+.ft-zone.tone-bank .fill { fill: rgba(120, 18, 18, 0.34); stroke: rgba(255, 255, 255, 0.4); stroke-dasharray: 4 3; }
+.ft-water .fill { fill: rgba(86, 178, 236, 0.85); stroke: #cdeeff; stroke-width: 2px; }
+.ft-water .line { stroke: rgba(255, 255, 255, 0.85); }
+.ft-wave .fill { fill: rgba(255, 238, 200, 0.28); stroke: none; }
+.ft-wave .line { stroke: rgba(255, 244, 214, 0.95); }
+.ft-hill .fill { fill: rgba(255, 238, 200, 0.18); fill-rule: evenodd; stroke: none; }
 .ft-zone.tone-green .fill { fill: rgba(46, 190, 104, 0.6); stroke: rgba(20, 90, 50, 0.9); stroke-dasharray: none; }
 .ft-net .fill { fill: url(#hs-net); stroke: rgba(255, 255, 255, 0.85); }
 .ob .shadow { fill: rgba(15, 20, 18, 0.4); }
@@ -854,6 +914,8 @@ watch(mode, () => {
 .ob-tunnel .inner { fill: #5a6268; }
 .ob-post .body { fill: #3a3f44; stroke: #111; }
 .ob-tube .body { fill: #6b7ea0; stroke: #2c3b55; }
+.portal.ride .link { stroke: rgba(255, 255, 255, 0.55); stroke-dasharray: 2 5; }
+.portal.ride .entry, .portal.ride .exit, .portal.ride .exit-arrow, .portal.ride circle { display: none; }
 .portal .link { fill: none; stroke: #c9a7ff; stroke-linecap: round; }
 .portal .entry { fill: #2a1830; stroke: #c9a7ff; }
 .portal .exit { fill: rgba(201, 167, 255, 0.25); stroke: #c9a7ff; }

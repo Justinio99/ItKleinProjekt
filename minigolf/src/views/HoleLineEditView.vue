@@ -18,7 +18,7 @@
         Ziehe <b class="text-white">Abschlag</b>, <b class="text-[#ff9f43]">Banden-Punkte</b> und <b class="text-sun">Loch</b>.
         Banden-Punkte rasten immer am Bahnrand ein. Winkel an der Bande: Einfall (blau) und Ausfall (grün).
         <template v-if="portal">
-          Bei dieser Bahn läuft der Ball durch <b class="text-[#c9a7ff]">{{ portal.label || 'einen Tunnel' }}</b>:
+          Bei dieser Bahn {{ portal.kind === 'ride' ? 'fährt der Ball durch die' : 'läuft der Ball durch' }} <b class="text-[#c9a7ff]">{{ portal.label || 'einen Tunnel' }}</b>:
           <b class="text-[#c9a7ff]">Einlauf</b> und <b class="text-[#c9a7ff]">Auslauf</b> lassen sich verschieben.
         </template>
       </p>
@@ -31,8 +31,8 @@
       </p>
 
       <p v-if="scene.confidence === 'plan'" class="glass mt-3 p-3 text-sm text-white/75">
-        Umriss und Hindernisse stammen aus dem Bauplan (Proportionen gemessen, Bahnbreite ≈ 1.25 m angenommen).
-        <template v-if="scene.notes?.length">Unsicher: {{ scene.notes.join(' ') }}</template>
+        Umriss und Hindernisse stammen aus dem Bauplan (Proportionen gemessen; Massstab: Bahnlänge 9.60 m, Bahnbreite 1 m, Kreis Ø 2 m).
+        <template v-if="scene.notes?.length">{{ scene.notes.join(' ') }}</template>
       </p>
       <p v-if="scene.confidence === 'grob'" class="glass mt-3 p-3 text-sm text-[#ffb869]">
         Umriss dieser Bahn ist nur grob nach dem Video skizziert ({{ scene.source?.notes }}).

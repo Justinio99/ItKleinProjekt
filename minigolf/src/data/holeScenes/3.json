@@ -6,19 +6,23 @@
  },
  "title": "Bahn 3",
  "confidence": "plan",
- "unit": "1/100 Bahnbreite (Bahnbreite = 100)",
+ "unit": "1/100 Bahnbreite im Plan (Bahnbreite = 100 Einheiten), 1 Einheit = 1.06 cm",
  "source": {
   "method": "Bauplan «minigolfbahn 3.pdf» (Rasterbild) vektorisiert: Umriss, Hindernisse, Abschlag, Loch",
   "scale": {
+   "unitM": 0.01065,
+   "laneWidthM": 1.065,
+   "circleDiameterM": 2.01,
    "laneWidthPx200dpi": 256.5,
-   "assumedLaneWidthM": 1.25,
-   "measured": "Proportionen aus dem Plan",
-   "assumed": "Bahnbreite (Plan ohne Massangaben)"
+   "measured": "Proportionen aus dem Plan (Bahnbreite = 100 Einheiten, Kreis ≈ 189, Gesamtlänge ≈ 900 bei geraden Bahnen)",
+   "given": "Bahnbreite 1 m, Bahnlänge 9.60 m, Zielkreis Ø 2 m (Justin, 10.12.2026)",
+   "calibration": "Länge 9.60 m und Kreis Ø 2.00 m passen beide zu 1 Einheit = 1.065 cm; die Bahnbreite im Plan (Aussenkante der Banden) ist dann 1.06 m (Angabe 1 m = Spielbreite innen, Annahme)",
+   "tracedTotalLengthM": 9.53
   },
-  "notes": "Plan ohne Massangaben; Bahnbreite = 100 Einheiten ≈ 1.25 m angenommen."
+  "notes": "Massstab kalibriert auf Bahnlänge 9.60 m und Kreis Ø 2 m (Angabe); Bahnbreite im Plan ≈ 1.065 m (Aussenkante der Banden), Spielbreite 1 m angenommen."
  },
  "notes": [
-  "Grauer Block mit Spiralrinne: Ball läuft in die Rinne bis zum Punkt (Loch im Block) – Auslauf rechts am Block angenommen (unsicher)."
+  "Grauer Block mit Spiralrinne: Ball läuft in die Rinne bis zum Punkt und kommt direkt nach dem Hindernis (rechts am Block) wieder heraus."
  ],
  "surface": {
   "outline": [
@@ -64,5 +68,16 @@
  },
  "context": {
   "pavingMargin": 120
+ },
+ "scale": {
+  "unitM": 0.01065,
+  "laneWidthM": 1.065,
+  "playWidthM": 1,
+  "teeToHoleM": 8.2,
+  "totalLengthM": 9.53
+ },
+ "circle": {
+  "at": [802.1, 49.5],
+  "r": 94.6
  }
 }

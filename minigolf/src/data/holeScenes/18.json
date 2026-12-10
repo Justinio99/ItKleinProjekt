@@ -6,19 +6,24 @@
  },
  "title": "Bahn 18",
  "confidence": "plan",
- "unit": "1/100 Bahnbreite (Bahnbreite = 100)",
+ "unit": "1/100 Bahnbreite im Plan (Bahnbreite = 100 Einheiten), 1 Einheit = 1.06 cm",
  "source": {
   "method": "Bauplan «minigolfbahn 18.pdf» (Rasterbild) vektorisiert: Umriss, Hindernisse, Abschlag, Loch",
   "scale": {
+   "unitM": 0.01065,
+   "laneWidthM": 1.065,
+   "circleDiameterM": 0.52,
    "laneWidthPx200dpi": 252.5,
-   "assumedLaneWidthM": 1.25,
-   "measured": "Proportionen aus dem Plan",
-   "assumed": "Bahnbreite (Plan ohne Massangaben)"
+   "measured": "Proportionen aus dem Plan (Bahnbreite = 100 Einheiten, Kreis ≈ 49, Gesamtlänge ≈ 900 bei geraden Bahnen)",
+   "given": "Bahnbreite 1 m, Bahnlänge 9.60 m, Zielkreis Ø 2 m (Justin, 10.12.2026)",
+   "calibration": "Länge 9.60 m und Kreis Ø 2.00 m passen beide zu 1 Einheit = 1.065 cm; die Bahnbreite im Plan (Aussenkante der Banden) ist dann 1.06 m (Angabe 1 m = Spielbreite innen, Annahme)",
+   "tracedTotalLengthM": 4.78
   },
-  "notes": "Plan ohne Massangaben; Bahnbreite = 100 Einheiten ≈ 1.25 m angenommen."
+  "notes": "Massstab kalibriert auf Bahnlänge 9.60 m und Kreis Ø 2 m (Angabe); Bahnbreite im Plan ≈ 1.065 m (Aussenkante der Banden), Spielbreite 1 m angenommen."
  },
  "notes": [
-  "Bahn endet an einer Wand mit Rohr zum Zielkasten (blau) – Loch = Rohreinlauf an der Stirnwand angenommen."
+  "Die Bahn ist ein Kanal (4.5 m lang, 1 m breit): das Loch ist in der Rückwand. Rohr/Zielkasten dahinter sind nur eingezeichnet.",
+  "Gesamtlänge im Plan ≈ 4.8 m (Soll 9.60 m, Abweichung -4.8 m): kurzer Kanal."
  ],
  "surface": {
   "outline": [
@@ -31,7 +36,7 @@
    "points": [
     [453.9, 50.3], [454.7, 55], [457.4, 54.3], [849.5, 55.4], [851.5, 54.7], [851.5, 44.8], [459, 44.4], [457, 45.9], [455, 44.8]
    ],
-   "label": "Rohr zum Zielkasten",
+   "label": "Kanal hinter der Rückwand",
    "outside": true
   },
   {
@@ -58,5 +63,12 @@
  },
  "context": {
   "pavingMargin": 120
+ },
+ "scale": {
+  "unitM": 0.01065,
+  "laneWidthM": 1.065,
+  "playWidthM": 1,
+  "teeToHoleM": 4.46,
+  "totalLengthM": 4.78
  }
 }
