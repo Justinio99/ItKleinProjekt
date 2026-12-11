@@ -23,9 +23,8 @@
  },
  "notes": [
   "Abschlag links, Zielkreis rechts mit Rückwand. Die Linien vom Abschlag zum Kreis sind Begrenzungslinien (Aus): der Ball darf sie nicht überfahren, man spielt aber nicht darüber.",
-  "Die zwei Markierungen in der grünen Ellipse sind ein Tor: der Ball muss dazwischen durch.",
-  "Offen: Bedeutung der grünen Fläche selbst (Hügel?). Massstab hier über den Kreisdurchmesser.",
-  "Gesamtlänge im Plan ≈ 12.6 m (Soll 9.60 m, Abweichung +3.0 m): kein Bahnkörper: der Plan zeigt nur den Weg Abschlag → Zielkreis."
+  "Die zwei Markierungen sind ein Tor: der Ball muss dazwischen durch. Die grüne Ellipse im Plan wird weggelassen (Angabe).",
+  "Massstab hier über den Kreisdurchmesser."
  ],
  "surface": {
   "outline": [
@@ -44,14 +43,6 @@
   }
  ],
  "features": [
-  {
-   "kind": "zone",
-   "points": [
-    [489.3, 49.2], [482.5, 48.6], [385.9, 58.7], [380.8, 79.5], [381.4, 113.2], [385.3, 129], [489.3, 139.6], [496.6, 117.7], [498.8, 99.2], [498.2, 79.5]
-   ],
-   "label": "Grüne Fläche am Tor",
-   "tone": "green"
-  },
   {
    "kind": "gate",
    "a": [438.2, 56.7],
@@ -84,5 +75,6 @@
  "circle": {
   "at": [1095.4, 94.7],
   "r": 94.7
- }
+ },
+ "placementLines": true
 }

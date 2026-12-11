@@ -95,5 +95,6 @@
  "circle": {
   "at": [521.5, 93.5],
   "r": 94
- }
+ },
+ "placementLines": true
 }

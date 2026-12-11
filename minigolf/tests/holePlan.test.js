@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bankAngles, borderEdges, crossesFeature, isUnder, isValidScene, legsOnSurface, onSurface, pathNodes, segmentOnSurface, snapToBorder, suggestBanksBetween, suggestLine,
+  bankAngles, borderEdges, crossesFeature, grooveMisses, passesGrooves, isUnder, isValidScene, legsOnSurface, onSurface, pathNodes, segmentOnSurface, snapToBorder, suggestBanksBetween, suggestLine,
   suggestPart, suggestSpeed, suggestTwoBanksBetween, suggestedNote, UNSOLVED_NOTE,
 } from '../src/lib/holeScene'
 
@@ -186,5 +186,29 @@ describe('hazards, rides and boundary lines', () => {
   })
   it('the banked-curve holes 5 and 13 get a (ride) suggestion', () => {
     for (const n of [5, 13]) expect(scenes[n].line.unsolved, `bahn ${n}`).toBeUndefined()
+  })
+  it('guide grooves must be passed through (Bahn 15) and constrain the suggestion', () => {
+    const s = scenes[15]
+    const grooves = s.features.filter((f) => f.kind === 'groove')
+    expect(grooves).toHaveLength(2)
+    expect(passesGrooves(s)).toBe(true)
+    expect(grooveMisses(s)).toHaveLength(0)
+    const off = { ...s.line, banks: [[s.line.tee[0] + 100, 5]] }
+    expect(grooveMisses(s, off).length).toBeGreaterThan(0)
+    // a scene without a way through the groove has no direct suggestion any more
+    const t = JSON.parse(JSON.stringify(s))
+    t.features.find((f) => f.kind === 'groove').points = [[100, 5], [120, 5], [120, 15], [100, 15]]
+    t.features.find((f) => f.kind === 'groove').a = [100, 10]
+    t.features.find((f) => f.kind === 'groove').b = [120, 10]
+    expect(passesGrooves(t)).toBe(false)
+  })
+  it('ramps raise the speed (Bahn 4 / 6) and the Bahn 11 band acts as a bank', () => {
+    for (const n of [4, 6]) {
+      const t = JSON.parse(JSON.stringify(scenes[n]))
+      t.features = t.features.filter((f) => f.kind !== 'ramp')
+      expect(scenes[n].line.speed, `bahn ${n}`).toBeGreaterThan(suggestSpeed(t, scenes[n].line))
+    }
+    expect(scenes[11].obstacles.some((o) => o.kind === 'offlimits')).toBe(true)
+    expect(isValidScene(scenes[11])).toBe(true)
   })
 })

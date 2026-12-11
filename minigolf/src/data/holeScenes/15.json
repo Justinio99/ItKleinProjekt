@@ -23,7 +23,7 @@
  },
  "notes": [
   "Grauer Querbalken mit schmalem Schlitz (Ball muss durch den Schlitz).",
-  "Dunkle schmale Rechtecke vor dem Balken und an der Querlinie = vermutlich Führungsrinnen (unsicher)."
+  "Die zwei kleinen dunklen Rechtecke (vor dem Schlitz und dahinter) sind Führungsrillen: der Ball muss dort durchgespielt werden – der Vorschlag verläuft durch beide."
  ],
  "surface": {
   "outline": [
@@ -46,7 +46,27 @@
    "label": "Querbalken (unten)"
   }
  ],
- "features": [],
+ "features": [
+  {
+   "kind": "groove",
+   "points": [
+    [325.1, 44.3], [371.4, 44.3], [371.4, 55.5], [325.1, 55.5]
+   ],
+   "a": [325.1, 49.9],
+   "b": [371.4, 49.9],
+   "through": true,
+   "label": "Führungsrille"
+  },
+  {
+   "kind": "groove",
+   "points": [
+    [475.2, 46], [498, 46], [498, 53.7], [475.2, 53.7]
+   ],
+   "a": [475.2, 49.9],
+   "b": [498, 49.9],
+   "through": true
+  }
+ ],
  "portals": [],
  "tee": {
   "at": [30.8, 49.6]
@@ -72,5 +92,6 @@
  "circle": {
   "at": [794.3, 49.2],
   "r": 94
- }
+ },
+ "placementLines": true
 }

@@ -22,8 +22,8 @@
   "notes": "Massstab kalibriert auf Bahnlänge 9.60 m und Kreis Ø 2 m (Angabe); Bahnbreite im Plan ≈ 1.065 m (Aussenkante der Banden), Spielbreite 1 m angenommen."
  },
  "notes": [
-  "Graues Band an der Aussenseite = Betonkeil (fest, unsicher).",
-  "Gesamtlänge im Plan ≈ 8.3 m (Soll 9.60 m, Abweichung -1.3 m): gebogene, kürzere Bahn."
+  "Gesamtlänge im Plan ≈ 8.3 m (Soll 9.60 m, Abweichung -1.3 m): gebogene, kürzere Bahn.",
+  "Das graue Band aussen ist unbespielbare Fläche und dient als Bande (Angabe): keine Spielfläche, der Ball prallt davon ab."
  ],
  "surface": {
   "outline": [
@@ -32,11 +32,11 @@
  },
  "obstacles": [
   {
-   "kind": "wall",
+   "kind": "offlimits",
    "points": [
     [223.6, -70.3], [276.4, -82.2], [284.2, -82.6], [281.5, -80.7], [252.1, -75.7], [227.8, -69.5], [229, -69.1], [228.6, -68], [225.1, -68.7], [227, -65.3], [227.4, -58.3], [229.7, -54.8], [229.7, -51], [232.4, -45.9], [234.4, -34], [235.9, -31.7], [239.8, -30.5], [239.4, -29.3], [237.1, -29.3], [237.1, -25.5], [273.7, -32.8], [293.4, -38.2], [303.9, -39], [311.6, -42.5], [314.7, -42.5], [316.2, -40.9], [322, -40.9], [340.9, -44], [379.9, -45.9], [429.3, -45.2], [460.2, -43.6], [471.8, -41.7], [483.8, -42.1], [489.6, -39], [506.6, -36.3], [514.3, -36.3], [522, -33.2], [533.2, -32.4], [536.7, -30.1], [548.3, -28.6], [555.2, -25.5], [559.5, -27.4], [566.8, -23.2], [571.8, -23.2], [587.6, -18.1], [591.5, -15.4], [603.9, -14.7], [606.6, -23.2], [617.4, -37.5], [619.7, -38.2], [633.6, -51], [599.2, -62.9], [551, -76.1], [485.7, -88], [438.2, -91.9], [386.9, -93.1], [321.6, -89.2], [290.3, -84.9], [259.5, -79.2]
    ],
-   "label": "Betonkeil an der Aussenbande"
+   "label": "Unbespielbare Fläche (wirkt als Bande)"
   }
  ],
  "features": [],
@@ -67,5 +67,6 @@
  "circle": {
   "at": [688, 25.7],
   "r": 92.8
- }
+ },
+ "placementLines": true
 }

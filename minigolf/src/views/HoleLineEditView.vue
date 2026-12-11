@@ -97,6 +97,7 @@
             <span v-if="a.diff > 3" class="text-[#ffb869]"> · Δ {{ a.diff.toFixed(1) }}° (Reflexionsgesetz weicht ab)</span>
             <span v-else class="text-mint"> · stimmt</span>
           </li>
+          <li v-if="grooveMiss.length" class="text-[#ff8a8a]">⚠ Die Linie muss durch die Führungsrille{{ grooveMiss.length > 1 ? 'n' : '' }} verlaufen (Ball wird dort durchgespielt).</li>
           <li v-if="!inside" class="text-[#ff8a8a]">⚠ Ein Teil der Linie verläuft ausserhalb der Bahn oder durch ein Hindernis.</li>
         </ul>
 
@@ -125,7 +126,7 @@ import { useAuthStore } from '../stores/auth'
 import { alertDialog, confirmDialog } from '../lib/dialog'
 import { deleteSharedLine, fetchSharedLine, saveSharedLine } from '../lib/holeLinesDb'
 import {
-  bankAngles, clearLineLocal, hasScene, holeOf, legsOnSurface, lineToDoc, loadScene, portalOf, saveLineLocal, sharedLineError,
+  bankAngles, clearLineLocal, grooveMisses, hasScene, holeOf, legsOnSurface, lineToDoc, loadScene, portalOf, saveLineLocal, sharedLineError,
   clearSpeedLocal, isSpeed, saveSpeedLocal, snapToBorder, speedLabel, speedWord, suggestBanks, suggestBanksAfter, suggestLine, suggestSpeed, UNSOLVED_NOTE,
 } from '../lib/holeScene'
 
@@ -226,6 +227,7 @@ function onKey(e) {
 const portal = computed(() => (scene.value && draft.value ? portalOf(scene.value, draft.value) : null))
 const allBanks = computed(() => (draft.value ? [...draft.value.banks, ...(draft.value.portal ? draft.value.banksAfter || [] : [])] : []))
 const angles = computed(() => (scene.value && draft.value && allBanks.value.length ? bankAngles(scene.value, draft.value) : []))
+const grooveMiss = computed(() => (scene.value && draft.value ? grooveMisses(scene.value, draft.value) : []))
 const inside = computed(() => (scene.value && draft.value ? legsOnSurface(scene.value, draft.value) : true))
 
 const copyLine = (l) => ({

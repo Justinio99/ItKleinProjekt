@@ -229,6 +229,7 @@
       </li>
     </ul>
     <p v-if="showControls && film && showFilmed && scene.filmed.outcome" class="outcome">{{ scene.filmed.outcome }}</p>
+    <p v-if="showControls && scene.placementLines" class="outcome placement">Dünne Innenlinie auf der Bahn = Platzierungslinie: Bleibt der Ball hinter der Linie liegen, darf man ihn rechtwinklig auf die Linie setzen (gilt für alle 18 Bahnen).</p>
     <p v-if="showControls && scene.teeShot" class="outcome teeshot"><b>Abschlag:</b> {{ scene.teeShot.text }}</p>
 
     <figcaption v-if="showControls" class="bar">
@@ -398,7 +399,7 @@ const featureViews = computed(() =>
   (props.scene.features || []).map((f) => {
     const v = { kind: f.kind, tone: f.tone || '', fills: [], lines: [], dashed: [], dots: [] }
     if (f.kind === 'plate' && f.points) v.fills.push(projRing(f.points))
-    else if ((f.kind === 'zone' || f.kind === 'water') && f.points) {
+    else if ((f.kind === 'zone' || f.kind === 'water' || f.kind === 'groove') && f.points) {
       v.fills.push(projRing(f.points))
       if (f.kind === 'water') {
         // ripples across the ditch
@@ -511,12 +512,21 @@ const labels = computed(() => {
       out.push({ p: add(add(e, d, 30), [0, -1], 12), text: pt.exits.length > 1 ? `Auslauf ${j + 1}` : 'Auslauf', cls: 'pt-lbl' })
     })
   }
-  return spreadLabels(out)
+  // keep clear of the fixed texts «Abschlag» / «Loch» and the tee / hole symbols
+  const t = line_.value.tee
+  const h = hole.value
+  const fixed = [
+    { text: 'Abschlag', p: [t[0], t[1] + px.value * 24] },
+    { text: 'Loch', p: [h[0], h[1] + px.value * 30] },
+    { text: 'Abschlag', p: t },
+    { text: 'Loch', p: h },
+  ]
+  return spreadLabels(out, fixed)
 })
 /** Nudges overlapping labels apart (greedy: first come, first placed; others move down / up in steps). */
-function spreadLabels(list) {
+function spreadLabels(list, fixed = []) {
   const k = px.value
-  const placed = []
+  const placed = [...fixed]
   const box = (l) => {
     const w = l.text.length * k * 5.9
     return { x0: l.p[0] - w / 2, x1: l.p[0] + w / 2, y0: l.p[1] - k * 10, y1: l.p[1] + k * 3 }
@@ -897,6 +907,8 @@ watch(mode, () => {
 .ft-hill .line { stroke: rgba(255, 238, 200, 0.75); }
 .ft-zone .fill { fill: rgba(120, 18, 18, 0.26); stroke: rgba(255, 255, 255, 0.25); stroke-dasharray: 3 3; }
 .ft-zone.tone-bank .fill { fill: rgba(120, 18, 18, 0.34); stroke: rgba(255, 255, 255, 0.4); stroke-dasharray: 4 3; }
+.ft-groove .fill { fill: rgba(150, 20, 28, 0.78); stroke: #ffd9d9; stroke-width: 1.4px; }
+.ob-offlimits .body { fill: #b9bcc0; stroke: #5d666b; stroke-dasharray: 4 3; }
 .ft-water .fill { fill: rgba(86, 178, 236, 0.85); stroke: #cdeeff; stroke-width: 2px; }
 .ft-water .line { stroke: rgba(255, 255, 255, 0.85); }
 .ft-wave .fill { fill: rgba(255, 238, 200, 0.28); stroke: none; }

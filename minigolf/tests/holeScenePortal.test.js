@@ -166,7 +166,12 @@ describe('course data: special elements', () => {
     const gug = scenes[8].features.find((f) => f.kind === 'hill')
     expect(gug.rInner).toBeGreaterThan(0)
     expect(gug.r).toBeGreaterThan(gug.rInner)
-    expect(kinds(11, 'wall')).toHaveLength(1)
+    expect(kinds(11, 'wall')).toHaveLength(0)
+    expect(kinds(11, 'offlimits')).toHaveLength(1) // unplayable grey band, acts as bank
+    expect(scenes[4].features.filter((f) => f.kind === 'ramp')).toHaveLength(1)
+    expect(scenes[6].features.filter((f) => f.kind === 'ramp')).toHaveLength(1)
+    expect(scenes[7].features.filter((f) => f.kind === 'zone')).toHaveLength(0) // green ellipse ignored
+    expect(scenes[15].features.filter((f) => f.kind === 'groove' && f.through)).toHaveLength(2)
     expect(kinds(12, 'block')).toHaveLength(1)
     expect(kinds(12, 'rock')).toHaveLength(1)
     expect(kinds(13, 'rock')).toHaveLength(3)

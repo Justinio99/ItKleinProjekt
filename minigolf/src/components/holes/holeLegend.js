@@ -8,6 +8,7 @@ export const LEGEND = {
   tunnel: { label: 'Tunnelblock', swatch: '<rect x="2" y="2" width="18" height="10" fill="#8e979c" stroke="#3d4448"/><rect x="7" y="4.5" width="8" height="5" fill="#5a6268"/>' },
   post: { label: 'Pfosten', swatch: '<circle cx="11" cy="7" r="4" fill="#3a3f44"/>' },
   tube: { label: 'Röhre', swatch: '<rect x="1" y="4" width="20" height="6" rx="3" fill="#6b7ea0" stroke="#2c3b55"/>' },
+  offlimits: { label: 'Unbespielbare Fläche (wirkt als Bande)', swatch: '<rect x="2" y="3" width="18" height="8" fill="#b9bcc0" stroke="#5d666b" stroke-dasharray="3 2"/>' },
   portal: { label: 'Einlauf → Auslauf (unterirdisch)', swatch: '<circle cx="4" cy="7" r="3.5" fill="#2a1830" stroke="#c9a7ff" stroke-width="1.5"/><path d="M8 7H15" stroke="#c9a7ff" stroke-width="1.5" stroke-dasharray="1.5 2.5"/><circle cx="18" cy="7" r="3.5" fill="rgba(201,167,255,.3)" stroke="#c9a7ff" stroke-width="1.5"/>' },
   plate: { label: 'Platte ums Loch', swatch: '<rect x="5" y="1.5" width="12" height="11" fill="#e48a73" stroke="#fff" stroke-width=".8"/>' },
   steps: { label: 'Stufe (Pfeil = abwärts)', swatch: '<path d="M2 7H20" stroke="#fff2c4" stroke-width="2"/><path d="M8 3L11 6L14 3" stroke="#fff2c4" fill="none" stroke-width="1.4"/>' },
@@ -19,6 +20,7 @@ export const LEGEND = {
   wave: { label: 'Welle (Hügel quer, je dunkler desto höher)', swatch: '<rect x="3" y="2" width="6" height="10" fill="rgba(255,238,200,.75)"/><rect x="11" y="2" width="4" height="10" fill="rgba(255,238,200,.45)"/><rect x="17" y="2" width="2" height="10" fill="rgba(255,238,200,.25)"/>' },
   water: { label: 'Wassergraben (mit Tempo überqueren)', swatch: '<rect x="1" y="3" width="20" height="8" rx="4" fill="#56b2ec" stroke="#cdeeff"/><path d="M5 7q2-2 4 0t4 0t4 0" stroke="#fff" fill="none" stroke-width="1"/>' },
   ride: { label: 'Fahrt in der Steilkurve', swatch: '<path d="M2 11Q8 2 20 4" stroke="#fff" stroke-width="2" fill="none" stroke-dasharray="2 3"/>' },
+  groove: { label: 'Führungsrille (Ball muss hindurch)', swatch: '<rect x="2" y="5" width="18" height="4" fill="#96141c" stroke="#ffd9d9"/>' },
   net: { label: 'Netz', swatch: '<rect x="2" y="2" width="18" height="10" fill="none" stroke="#fff"/><path d="M2 2L20 12M20 2L2 12" stroke="#fff" stroke-width=".8"/>' },
 }
 

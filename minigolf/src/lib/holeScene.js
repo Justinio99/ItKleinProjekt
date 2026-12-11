@@ -6,7 +6,10 @@
 //   surface.oob      [edgeIndex,…]  optional: border edges that are only boundary LINES (out of bounds, Bahn 7):
 //                    the ball must not leave there, but it is not played off them (no bank suggestions)
 //   obstacles        [{ kind, points:[[x,y],…], label?, outside? }]  SOLID obstacles inside the surface (bankable, the
-//                    ball cannot pass): kind 'block' | 'stone' | 'wall' | 'planter' | 'tunnel' | 'post' | 'tube'
+//                    ball cannot pass): kind 'block' | 'stone' | 'wall' | 'planter' | 'tunnel' | 'post' | 'tube' | 'offlimits'
+//                    ('offlimits' = unplayable area that acts as bank, Bahn 11)
+//   placementLines   true on every plan hole: the thin inner lines of the plans are PLACEMENT lines (ball stopped behind the
+//                    line may be placed at a right angle onto it); documentation only, no obstacle, no physics
 //   features         [{ kind, … }]  NOT solid, drawn on the surface (schema 3):
 //                      plate { points }            plate / marked square around the hole
 //                      steps { a:[x,y], b:[x,y], dir:[dx,dy] }   step edge across the lane, dir = downhill
@@ -21,6 +24,8 @@
 //                                                  e.g. lower and lower towards the circle (Bahn 10)
 //                      hill  { at, r, rInner?, minSpeed?, label? }   with rInner: ring hill around the hole (Gugelhopf,
 //                                                  Bahn 8): the ball needs `minSpeed` to get over it
+//                      groove { points, a, b, through? }   guide groove: with `through` the ball MUST be played through it
+//                                                  (a / b = centres of its short ends; suggestions are constrained to pass it)
 //                      water { points, minSpeed?, label? }   Wassergraben: NOT solid, the ball has to cross it with
 //                                                  enough speed (Bahn 6)
 //   portals          [{ id, kind:'tunnel'|'tube'|'pipe'|'channel'|'ride', entry:[x,y], exits:[[x,y],…], via?, label? }]
@@ -290,18 +295,35 @@ export const RIDE_NOTE = 'Vorschlag (Fahrt durch die Steilkurve) – bitte im Ed
 export const suggestedNote = (scene, line) => (portalOf(scene, line)?.kind === 'ride' ? RIDE_NOTE : SUGGESTED_NOTE)
 
 /**
- * Best line for one straight part a -> b, respecting obstacles: direct if free, else one bank (mirror
- * method), else two banks. Returns { banks, how: 'direct'|'one'|'two', path } or null (no valid line).
+ * Guide grooves (feature kind 'groove' with `through`, e.g. Bahn 15): the ball has to be played through them. A line passes a
+ * groove when its rolling path has a point inside the groove near BOTH ends (a / b are the centres of the short ends).
  */
-export function suggestPart(scene, a, b, minEdge = 20) {
-  if (segmentOnSurface(scene, a, b)) return { banks: [], how: 'direct', path: dist(a, b) }
-  const one = suggestBanksBetween(scene, a, b, minEdge)
-  if (one.length) return { banks: [one[0].point], how: 'one', path: one[0].path }
-  const two = suggestTwoBanksBetween(scene, a, b, minEdge, 1)
-  if (two.length) return { banks: two[0].points, how: 'two', path: two[0].path }
+export const grooveFeatures = (scene) => (scene.features || []).filter((f) => f.kind === 'groove' && f.through && f.points && f.a && f.b)
+export function grooveMisses(scene, line = scene.line) {
+  const grooves = grooveFeatures(scene)
+  if (!grooves.length) return []
+  const pts = samplesOf(rollingLegs(scene, line), 2)
+  return grooves.filter((g) => {
+    const len = dist(g.a, g.b)
+    const along = (p) => ((p[0] - g.a[0]) * (g.b[0] - g.a[0]) + (p[1] - g.a[1]) * (g.b[1] - g.a[1])) / (len * len || 1)
+    const inside = pts.filter((p) => inRing(g.points, p)).map(along)
+    return !(inside.some((u) => u <= 0.2) && inside.some((u) => u >= 0.8))
+  })
+}
+export const passesGrooves = (scene, line = scene.line) => grooveMisses(scene, line).length === 0
+
+/**
+ * Best line for one straight part a -> b, respecting obstacles: direct if free, else one bank (mirror
+ * method), else two banks. `ok(banks)` can reject candidates (guide grooves). Returns { banks, how: 'direct'|'one'|'two', path } or
+ * null (no valid line).
+ */
+export function suggestPart(scene, a, b, minEdge = 20, ok = () => true) {
+  if (segmentOnSurface(scene, a, b) && ok([])) return { banks: [], how: 'direct', path: dist(a, b) }
+  for (const c of suggestBanksBetween(scene, a, b, minEdge)) if (ok([c.point])) return { banks: [c.point], how: 'one', path: c.path }
+  for (const c of suggestTwoBanksBetween(scene, a, b, minEdge, 8)) if (ok(c.points)) return { banks: c.points, how: 'two', path: c.path }
   // curved borders consist of short edges: retry with them before giving up
   if (minEdge > 5) {
-    const fine = suggestPart(scene, a, b, 5)
+    const fine = suggestPart(scene, a, b, 5, ok)
     if (fine) return fine
   }
   return null
@@ -315,7 +337,9 @@ export function suggestPart(scene, a, b, minEdge = 20) {
 export function suggestLine(scene, line = scene.line, minEdge = 20) {
   const po = portalOf(scene, line)
   const hole = holeOf(scene, line)
-  const first = suggestPart(scene, line.tee, po ? po.entry : hole, minEdge)
+  // guide grooves constrain the line of holes without a portal (the whole line must pass them)
+  const ok = !po && grooveFeatures(scene).length ? (banks) => passesGrooves(scene, { tee: line.tee, banks, hole }) : undefined
+  const first = suggestPart(scene, line.tee, po ? po.entry : hole, minEdge, ok)
   const second = po ? suggestPart(scene, po.exit, hole, minEdge) : null
   const base = { ...line, banks: [], ...(po ? { banksAfter: [] } : {}) }
   delete base.unsolved
@@ -600,6 +624,7 @@ function validFeature(f, ok) {
   if (f.kind === 'ramp' && !(f.points && f.dir)) return false
   if ((f.kind === 'steps' || f.kind === 'wave') && !(f.a && f.b && f.dir)) return false
   if (f.kind === 'water' && !f.points) return false
+  if (f.kind === 'groove' && !(f.points && f.a && f.b)) return false
   if (f.kind === 'hill' && f.rInner !== undefined && !(f.rInner >= 0 && f.rInner < f.r)) return false
   return true
 }

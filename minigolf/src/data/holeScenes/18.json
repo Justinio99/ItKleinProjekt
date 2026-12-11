@@ -70,5 +70,6 @@
   "playWidthM": 1,
   "teeToHoleM": 4.46,
   "totalLengthM": 4.78
- }
+ },
+ "placementLines": true
 }

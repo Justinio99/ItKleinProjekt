@@ -23,7 +23,6 @@
  },
  "notes": [
   "Massstab (Angabe): Bahnbreite 1 m, Bahnlänge 9.60 m, Zielkreis Ø 2 m – Länge und Kreis passen beide zu 1 Einheit = 1.065 cm (Plan-Bahnbreite dann 1.065 m = Aussenkante der Banden).",
-  "Offen: dünne Innenlinien im Plan (Begrenzungslinie?) sind nicht modelliert.",
   "Plan-Bahn ist ≈ 8 % kürzer als die frühere Video-Vermessung (Abschlag→Loch); Video-Ansicht/gefilmter Schlag wurden auf die Plan-Geometrie umgerechnet."
  ],
  "surface": {
@@ -84,5 +83,6 @@
  "circle": {
   "at": [301.6, 50.4],
   "r": 94.9
- }
+ },
+ "placementLines": true
 }

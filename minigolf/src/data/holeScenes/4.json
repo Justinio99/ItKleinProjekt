@@ -23,7 +23,7 @@
  },
  "notes": [
   "Grauer Block mit Rinne: Ball fällt am Punkt ein und kommt direkt nach dem Hindernis (unten, in der zweiten Bahn) wieder heraus.",
-  "Offen: Bedeutung der Querlinie in der ersten Bahn."
+  "Die Querlinie in der ersten Bahn markiert den Beginn einer Steigung (Angabe); Ende der Steigung am Block angenommen, Höhe unbekannt."
  ],
  "surface": {
   "outline": [
@@ -39,7 +39,16 @@
    "label": "Block mit Rinne"
   }
  ],
- "features": [],
+ "features": [
+  {
+   "kind": "ramp",
+   "points": [
+    [373, 1], [520.6, 1], [520.6, 99], [373, 99]
+   ],
+   "dir": [1, 0],
+   "label": "Steigung ab Querlinie"
+  }
+ ],
  "portals": [
   {
    "id": "block",
@@ -64,7 +73,7 @@
   "banksAfter": [],
   "example": true,
   "note": "Vorschlag (Spiegelmethode) – bitte im Editor prüfen",
-  "speed": 8,
+  "speed": 9,
   "speedRough": true
  },
  "context": {
@@ -80,5 +89,6 @@
  "circle": {
   "at": [565, 354.6],
   "r": 94.1
- }
+ },
+ "placementLines": true
 }
