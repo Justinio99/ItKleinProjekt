@@ -35,15 +35,13 @@
    "kind": "wall",
    "points": [
     [371.4, 2.3], [402.3, 2.3], [402.3, 44.3], [371.4, 44.3]
-   ],
-   "label": "Querbalken (oben)"
+   ]
   },
   {
    "kind": "wall",
    "points": [
     [371.4, 55.3], [402.3, 55.3], [402.3, 97.1], [371.4, 97.1]
-   ],
-   "label": "Querbalken (unten)"
+   ]
   }
  ],
  "features": [
