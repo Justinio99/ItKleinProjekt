@@ -54,8 +54,7 @@
    ],
    "a": [325.1, 49.9],
    "b": [371.4, 49.9],
-   "through": true,
-   "label": "Führungsrille"
+   "through": true
   },
   {
    "kind": "groove",

@@ -907,7 +907,7 @@ watch(mode, () => {
 .ft-hill .line { stroke: rgba(255, 238, 200, 0.75); }
 .ft-zone .fill { fill: rgba(120, 18, 18, 0.26); stroke: rgba(255, 255, 255, 0.25); stroke-dasharray: 3 3; }
 .ft-zone.tone-bank .fill { fill: rgba(120, 18, 18, 0.34); stroke: rgba(255, 255, 255, 0.4); stroke-dasharray: 4 3; }
-.ft-groove .fill { fill: rgba(150, 20, 28, 0.78); stroke: #ffd9d9; stroke-width: 1.4px; }
+.ft-groove .fill { fill: rgba(60, 6, 12, 0.92); stroke: #fff2c4; stroke-width: 1.6px; }
 .ob-offlimits .body { fill: #b9bcc0; stroke: #5d666b; stroke-dasharray: 4 3; }
 .ft-water .fill { fill: rgba(86, 178, 236, 0.85); stroke: #cdeeff; stroke-width: 2px; }
 .ft-water .line { stroke: rgba(255, 255, 255, 0.85); }
