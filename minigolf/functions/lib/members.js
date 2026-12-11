@@ -103,6 +103,7 @@ export async function purgeUserData(db, uid) {
 
   await db.recursiveDelete(db.doc(`users/${uid}`))
   await db.doc(`publicStats/${uid}`).delete()
+  await db.doc(`memberClaims/${uid}`).delete() // club membership claim (feature/member-confirm)
 
   // tournaments
   const tournaments = await db.collection('tournaments').listDocuments()

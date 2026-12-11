@@ -26,7 +26,9 @@
         </div>
         <div class="mt-3 flex flex-wrap gap-1.5">
           <span class="badge" :class="`badge-${rowRole(member)}`">{{ ROLE_LABELS[rowRole(member)] }}</span>
-          <span v-if="member.isClubMember" class="badge badge-club">Klubmitglied</span>
+          <span v-if="member.clubStatus === 'confirmed'" class="badge badge-club">Klubmitglied</span>
+          <span v-else-if="member.clubStatus === 'pending'" class="badge badge-pending">Klubmitglied (unbestätigt)</span>
+          <span v-else-if="member.clubStatus === 'rejected'" class="badge badge-locked">Klub abgelehnt</span>
           <span v-if="member.clubOptIn || member.rounds != null" class="badge badge-club">In Rangliste</span>
           <span v-if="member.locked" class="badge badge-locked" data-testid="locked-badge">Gesperrt</span>
         </div>
@@ -63,6 +65,20 @@
             {{ busy === 'profile' ? 'Speichere…' : 'Speichern' }}
           </button>
         </form>
+      </section>
+
+      <!-- club membership claim -->
+      <section v-if="member.claim && !isSelf" class="glass mt-3 p-4" data-testid="claim-section">
+        <h2 class="font-display font-bold">Klub-Mitgliedschaft</h2>
+        <p class="mt-1 text-sm text-white/65" data-testid="claim-text">
+          <template v-if="member.claim.status === 'pending'">Sagt von sich, Klubmitglied zu sein – noch von niemandem bestätigt.</template>
+          <template v-else-if="member.claim.status === 'confirmed'">Bestätigt<template v-if="member.claim.confirmedByName"> von {{ member.claim.confirmedByName }}</template><template v-if="member.claim.confirmedAt"> am {{ formatDate(member.claim.confirmedAt) }}</template>.</template>
+          <template v-else>Abgelehnt<template v-if="member.claim.rejectedByName"> von {{ member.claim.rejectedByName }}</template><template v-if="member.claim.rejectedAt"> am {{ formatDate(member.claim.rejectedAt) }}</template>.</template>
+        </p>
+        <div class="mt-3 flex gap-2">
+          <button v-if="member.claim.status === 'pending'" type="button" class="btn btn-primary flex-1 !py-2.5 text-sm" :disabled="busy === 'claim'" data-testid="admin-claim-confirm" @click="decide('confirmed')">Bestätigen</button>
+          <button v-if="member.claim.status !== 'rejected'" type="button" class="btn btn-ghost flex-1 !py-2.5 text-sm" :disabled="busy === 'claim'" data-testid="admin-claim-reject" @click="decide('rejected')">{{ member.claim.status === 'confirmed' ? 'Bestätigung widerrufen' : 'Ablehnen' }}</button>
+        </div>
       </section>
 
       <!-- role -->
@@ -161,6 +177,8 @@ import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
 import { ROLE_LABELS, assignRole, removeRole } from '../lib/roles'
 import { deletePhrase, formatDate, phraseMatches, rowRole, validateProfile } from '../lib/members'
+import { decideClaim, claimName, membershipState } from '../lib/memberClaims'
+import { useMembershipStore } from '../stores/membership'
 import { deleteMember, loadMember, lockMember, removeFromRanking, saveMemberProfile, unlockMember } from '../lib/membersDb'
 import { FunctionError } from '../lib/membersFunctions'
 import { useAuthStore } from '../stores/auth'
@@ -248,6 +266,13 @@ async function run(key, fn, okText) {
   }
 }
 
+async function decide(decision) {
+  const m = member.value
+  const own = useMembershipStore()
+  const ok = await run('claim', () => decideClaim(m.uid, decision, { uid: me.value, name: claimName(own.profile) }), decision === 'confirmed' ? 'Mitgliedschaft bestätigt.' : 'Mitgliedschaft abgelehnt.')
+  if (ok) await load()
+}
+
 async function saveProfile() {
   formError.value = validateProfile(form)
   if (formError.value || !dirty.value) return
@@ -257,6 +282,8 @@ async function saveProfile() {
     m.firstname = form.firstname.trim()
     m.lastname = form.lastname.trim()
     m.isClubMember = form.isClubMember
+    if (!form.isClubMember) m.claim = null
+    m.clubStatus = membershipState(m.isClubMember, m.claim)
     m.name = [m.firstname, m.lastname].filter(Boolean).join(' ')
   }
 }
@@ -423,6 +450,7 @@ onMounted(() => {
 .badge-mitglied { @apply bg-white/8 text-white/60 ring-white/15; }
 .badge-turnierleiter { @apply bg-mint/15 text-mint ring-mint/35; }
 .badge-admin { @apply bg-sun/15 text-sun ring-sun/40; }
+.badge-pending { @apply bg-sun/15 text-sun ring-sun/40; }
 .badge-club { @apply bg-white/8 text-white/75 ring-white/20; }
 .badge-locked { @apply bg-brand/20 text-[#ff8b86] ring-brand/50; }
 .stat { @apply rounded-2xl bg-white/[0.06] ring-1 ring-white/10 px-2 py-2.5; }

@@ -33,7 +33,7 @@
       </label>
 
       <label class="flex items-center justify-between rounded-2xl bg-white/[0.07] ring-1 ring-white/10 px-4 py-3.5 cursor-pointer">
-        <span class="font-bold">Club-Mitglied?</span>
+        <span><span class="block font-bold">Club-Mitglied?</span><span class="block text-xs font-medium text-white/50">Andere Klubmitglieder bestätigen das danach.</span></span>
         <span class="switch" :class="{ 'switch-on': isClubMember }">
           <input v-model="isClubMember" type="checkbox" class="sr-only" />
           <span class="knob"></span>

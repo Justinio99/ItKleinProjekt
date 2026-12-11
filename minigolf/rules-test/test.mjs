@@ -4,7 +4,7 @@ import fs from 'node:fs'
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-minigolf',
-  firestore: { rules: fs.readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: 18080 },
+  firestore: { rules: fs.readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host: (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:18080').split(':')[0], port: Number((process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:18080').split(':')[1]) },
 })
 let pass = 0, fail = 0
 async function t(name, p) { try { await p; pass++; console.log('ok  ', name) } catch (e) { fail++; console.log('FAIL', name, String(e.message).slice(0, 120)) } }

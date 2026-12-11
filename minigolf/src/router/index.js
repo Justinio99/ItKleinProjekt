@@ -21,6 +21,12 @@ const routes = [
     component: () => import('../views/AccountView.vue'),
     meta: { can: 'account' },
   },
+  {
+    path: '/mitglieder-bestaetigen',
+    name: 'member-claims',
+    component: () => import('../views/MemberClaimsView.vue'),
+    meta: { can: 'account' },
+  },
   { path: '/signup', name: 'signup', component: () => import('../views/SignupView.vue') },
   {
     path: '/Traks',

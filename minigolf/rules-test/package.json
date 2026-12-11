@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "firebase emulators:exec --only firestore --project demo-minigolf \"node test.mjs\""
+    "test": "cd .. && rules-test/node_modules/.bin/firebase emulators:exec --config firebase.rules-test.json --only firestore --project demo-minigolf \"node rules-test/test.mjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

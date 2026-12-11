@@ -35,10 +35,6 @@
             <span class="ml-2 text-xs font-medium text-white/45">{{ roleHint }}</span>
           </dd>
         </div>
-        <div v-if="profile && typeof profile.isClubMember === 'boolean'" class="info col-span-2">
-          <dt>Club-Mitglied</dt>
-          <dd>{{ profile.isClubMember ? 'Ja' : 'Nein' }}</dd>
-        </div>
       </dl>
       <button
         v-if="auth.user && !auth.user.emailVerified"
@@ -49,6 +45,8 @@
       >{{ verifySent ? 'Bestätigungs-E-Mail gesendet ✓' : 'Bestätigungs-E-Mail senden' }}</button>
       <p v-if="verifyError" class="msg err mt-2">{{ verifyError }}</p>
     </section>
+
+    <MembershipCard />
 
     <InstallCard variant="account" />
 
@@ -211,6 +209,7 @@ import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import PlayerAvatar from '../components/PlayerAvatar.vue'
 import InstallCard from '../components/InstallCard.vue'
+import MembershipCard from '../components/MembershipCard.vue'
 import HandicapMiniCard from '../components/HandicapMiniCard.vue'
 import ClubOptInCard from '../components/stats/ClubOptInCard.vue'
 import { useAuthStore } from '../stores/auth'

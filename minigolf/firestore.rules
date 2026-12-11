@@ -22,7 +22,13 @@ service cloud.firestore {
 
     // Club member profile: users/{uid}
     match /users/{uid} {
-      allow read, create, update, delete: if isOwner(uid);
+      allow read, delete: if isOwner(uid);
+      // The owner writes the own profile. isClubMember is only a CLAIM: it may be switched on (create with true,
+      // or false -> true) only together with a 'pending' claim in memberClaims/{uid} (same batch, see below).
+      // An existing member (already true) keeps writing freely => no migration for people who were members before.
+      allow create: if isOwner(uid) && (!declaresClub(request.resource.data) || claimPendingAfter(uid));
+      allow update: if isOwner(uid)
+        && (!declaresClub(request.resource.data) || declaresClub(resource.data) || claimPendingAfter(uid));
       // Admins may read all profiles (needed for "Rollen verwalten" / "Mitglieder verwalten").
       allow get, list: if isAccount()
         && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
@@ -254,6 +260,80 @@ service cloud.firestore {
     function isAdminUid(uid) {
       return exists(/databases/$(database)/documents/roles/$(uid))
         && get(/databases/$(database)/documents/roles/$(uid)).data.role == 'admin';
+    }
+
+    // ---- club membership claims (feature/member-confirm) ------------------------------------
+    // users/{uid}.isClubMember = the person's own claim. memberClaims/{uid} holds the confirmation:
+    //   { status: 'pending'|'confirmed'|'rejected', displayName, createdAt,
+    //     confirmedBy, confirmedByName, confirmedAt | rejectedBy, rejectedByName, rejectedAt }
+    // Effective membership: claim true + (no claim doc [= member from before, grandfathered] | status 'confirmed').
+    function declaresClub(d) { return d.get('isClubMember', false) == true; }
+    function claimPath(uid) { return /databases/$(database)/documents/memberClaims/$(uid); }
+    function claimPendingAfter(uid) {
+      return existsAfter(claimPath(uid)) && getAfter(claimPath(uid)).data.status == 'pending';
+    }
+    // May decide on claims: admins and confirmed club members (declared + confirmed, or no claim doc = grandfathered).
+    function isConfirmedClubMember() {
+      return isAccount() && notLocked()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && declaresClub(get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+        && (!exists(claimPath(request.auth.uid)) || get(claimPath(request.auth.uid)).data.status == 'confirmed');
+    }
+    function canDecideClaims() { return isAdmin() || isConfirmedClubMember(); }
+
+    match /memberClaims/{uid} {
+      function claimOwnShape(d) {
+        return d.keys().hasOnly(['status', 'displayName', 'createdAt'])
+          && d.status == 'pending'
+          && d.displayName is string && d.displayName.size() > 0 && d.displayName.size() <= 60
+          && d.createdAt == request.time;
+      }
+      function claimChanged(keys) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+      }
+      function validName(n) { return n is string && n.size() <= 60; }
+
+      // The person reads their own claim; confirmed members / admins read (and list) the others to decide.
+      allow get: if isSelf(uid) || canDecideClaims();
+      allow list: if canDecideClaims();
+
+      // The owner creates a PENDING claim (never a decided one) and only while the profile says isClubMember = true
+      // (same batch). A rejected / pending claim can be re-submitted as pending; a confirmed one only by deleting it first.
+      allow create: if isSelf(uid) && notLocked() && claimOwnShape(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/users/$(uid))
+        && declaresClub(getAfter(/databases/$(database)/documents/users/$(uid)).data);
+      allow update:
+        // (1) owner: re-submit
+        if (isSelf(uid) && notLocked() && resource.data.status in ['rejected', 'pending']
+              && claimOwnShape(request.resource.data)
+              && declaresClub(getAfter(/databases/$(database)/documents/users/$(uid)).data))
+        // (2) a confirmed member / admin decides a pending claim – never their own
+        || (isAccount() && notLocked() && uid != request.auth.uid && canDecideClaims()
+              && resource.data.status == 'pending'
+              && ((request.resource.data.status == 'confirmed'
+                    && claimChanged(['status', 'confirmedBy', 'confirmedByName', 'confirmedAt'])
+                    && request.resource.data.confirmedBy == request.auth.uid
+                    && validName(request.resource.data.confirmedByName)
+                    && request.resource.data.confirmedAt == request.time)
+                  || (request.resource.data.status == 'rejected'
+                    && claimChanged(['status', 'rejectedBy', 'rejectedByName', 'rejectedAt'])
+                    && request.resource.data.rejectedBy == request.auth.uid
+                    && validName(request.resource.data.rejectedByName)
+                    && request.resource.data.rejectedAt == request.time)))
+        // (3) an admin may revoke a confirmation (not their own)
+        || (isAdmin() && uid != request.auth.uid
+              && resource.data.status == 'confirmed'
+              && request.resource.data.status == 'rejected'
+              && claimChanged(['status', 'rejectedBy', 'rejectedByName', 'rejectedAt'])
+              && request.resource.data.rejectedBy == request.auth.uid
+              && validName(request.resource.data.rejectedByName)
+              && request.resource.data.rejectedAt == request.time);
+      // Withdraw: the owner deletes the claim only together with switching isClubMember off (or deleting the profile);
+      // otherwise "no claim" would read as "member from before". Admins and Cloud Functions may delete (cleanup).
+      allow delete: if isAdmin()
+        || (isSelf(uid)
+            && (!existsAfter(/databases/$(database)/documents/users/$(uid))
+                || !declaresClub(getAfter(/databases/$(database)/documents/users/$(uid)).data)));
     }
 
     match /locks/{uid} {

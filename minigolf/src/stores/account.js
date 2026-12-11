@@ -117,6 +117,8 @@ export const useAccountStore = defineStore('account', {
       if (n > 0) await batch.commit()
       await deleteDoc(doc(db, 'playedGames', uid))
       await deleteDoc(doc(db, 'users', uid))
+      // Club membership claim (memberClaims, not deployed with the old rules): remove it with the profile.
+      await deleteDoc(doc(db, 'memberClaims', uid)).catch(() => {})
       // Opt-in club leaderboard entry (feature/stats-badges); ignore if rules don't allow it yet.
       await deleteDoc(doc(db, 'publicStats', uid)).catch(() => {})
 

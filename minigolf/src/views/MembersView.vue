@@ -34,7 +34,8 @@
           <span>Klub</span>
           <select v-model="filters.club" data-testid="filter-club">
             <option value="all">Alle</option>
-            <option value="yes">Klubmitglied</option>
+            <option value="yes">Klubmitglied (bestätigt)</option>
+            <option value="pending">Unbestätigt / abgelehnt</option>
             <option value="no">Kein Klubmitglied</option>
           </select>
         </label>
@@ -76,7 +77,9 @@
               <p class="text-[11px] text-white/45 truncate">{{ m.email || 'keine E-Mail gespeichert' }}</p>
               <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <span class="badge" :class="`badge-${rowRole(m)}`">{{ ROLE_LABELS[rowRole(m)] }}</span>
-                <span v-if="m.isClubMember" class="badge badge-club">Klub</span>
+                <span v-if="m.clubStatus === 'confirmed'" class="badge badge-club">Klub</span>
+                <span v-else-if="m.clubStatus === 'pending'" class="badge badge-pending" data-testid="badge-pending">Klub (unbestätigt)</span>
+                <span v-else-if="m.clubStatus === 'rejected'" class="badge badge-locked">Klub abgelehnt</span>
                 <span v-if="m.locked" class="badge badge-locked">Gesperrt</span>
                 <span v-if="m.lastGameAt" class="text-[11px] text-white/40">Letzte Runde {{ formatDate(m.lastGameAt) }}</span>
               </div>
@@ -190,6 +193,7 @@ onMounted(load)
 .badge-mitglied { @apply bg-white/8 text-white/60 ring-white/15; }
 .badge-turnierleiter { @apply bg-mint/15 text-mint ring-mint/35; }
 .badge-admin { @apply bg-sun/15 text-sun ring-sun/40; }
+.badge-pending { @apply bg-sun/15 text-sun ring-sun/40; }
 .badge-club { @apply bg-white/8 text-white/75 ring-white/20; }
 .badge-locked { @apply bg-brand/20 text-[#ff8b86] ring-brand/50; }
 </style>

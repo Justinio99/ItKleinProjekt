@@ -2,6 +2,8 @@
 // No Firebase imports here, so everything is unit-testable (tests/members.test.js).
 // Firestore access lives in lib/membersDb.js.
 
+import { membershipState } from './memberClaims'
+
 /** "Vorname Nachname" or a friendly fallback. */
 export function memberName(u) {
   return [u?.firstname, u?.lastname].filter(Boolean).join(' ').trim() || 'Ohne Namen'
@@ -19,8 +21,9 @@ export function rowRole(row) {
  *   roles      roles/{uid}
  *   locks      locks/{uid}
  *   stats      publicStats/{uid} (only members who opted into the club ranking)
+ *   claims     memberClaims/{uid} (club membership confirmation; empty while the rules do not know it)
  */
-export function buildMemberRows({ users = [], roles = [], locks = [], stats = [] }) {
+export function buildMemberRows({ users = [], roles = [], locks = [], stats = [], claims = [] }) {
   const byUid = new Map()
   const ensure = (uid) => {
     if (!byUid.has(uid)) {
@@ -31,7 +34,9 @@ export function buildMemberRows({ users = [], roles = [], locks = [], stats = []
         lastname: '',
         email: '',
         hasProfile: false,
-        isClubMember: false,
+        isClubMember: false, // the person's own declaration
+        clubStatus: 'none', // effective: 'none' | 'confirmed' | 'pending' | 'rejected' (see lib/memberClaims.js)
+        claim: null,
         clubOptIn: false,
         role: null,
         locked: false,
@@ -70,6 +75,11 @@ export function buildMemberRows({ users = [], roles = [], locks = [], stats = []
     r.lockedBy = d.lockedBy || ''
     r.authDisabled = d.authDisabled === true
   }
+  for (const { id, data: d } of claims) {
+    const r = ensure(id)
+    r.claim = { status: d.status, confirmedByName: d.confirmedByName || '', confirmedAt: d.confirmedAt ?? null, rejectedByName: d.rejectedByName || '', rejectedAt: d.rejectedAt ?? null, createdAt: d.createdAt ?? null }
+  }
+  for (const r of byUid.values()) r.clubStatus = membershipState(r.isClubMember, r.claim)
   for (const { id, data: d } of stats) {
     const r = ensure(id)
     r.rounds = Number.isFinite(d.rounds) ? d.rounds : null
@@ -99,7 +109,7 @@ export const EMPTY_FILTERS = Object.freeze({ q: '', role: 'all', club: 'all', lo
  * Search + filters.
  *   q       substring of name or e-mail (case-insensitive) or the start of the UID
  *   role    'all' | 'admin' | 'turnierleiter' | 'mitglied'
- *   club    'all' | 'yes' | 'no'     (isClubMember)
+ *   club    'all' | 'yes' | 'pending' | 'no'   (yes = confirmed member, pending = unconfirmed / rejected claim)
  *   locked  'all' | 'yes' | 'no'
  */
 export function filterMembers(rows, filters = {}) {
@@ -114,8 +124,9 @@ export function filterMembers(rows, filters = {}) {
       if (!hit) return false
     }
     if (f.role !== 'all' && rowRole(r) !== f.role) return false
-    if (f.club === 'yes' && !r.isClubMember) return false
-    if (f.club === 'no' && r.isClubMember) return false
+    if (f.club === 'yes' && r.clubStatus !== 'confirmed') return false
+    if (f.club === 'pending' && r.clubStatus !== 'pending' && r.clubStatus !== 'rejected') return false
+    if (f.club === 'no' && r.clubStatus !== 'none') return false
     if (f.locked === 'yes' && !r.locked) return false
     if (f.locked === 'no' && r.locked) return false
     return true
@@ -149,7 +160,7 @@ export function membersToCsv(rows) {
     r.name,
     r.email || '',
     ROLE_TEXT[rowRole(r)],
-    r.isClubMember ? 'ja' : 'nein',
+    { confirmed: 'ja', pending: 'unbestätigt', rejected: 'abgelehnt', none: 'nein' }[r.clubStatus] || 'nein',
     r.locked ? 'ja' : 'nein',
     r.rounds == null ? '' : r.rounds,
   ])]

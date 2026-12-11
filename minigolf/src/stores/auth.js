@@ -226,11 +226,14 @@ export const useAuthStore = defineStore('auth', {
         import('firebase/firestore'),
       ])
       // merge: the badge system may already have written featureUse (guest use merged on login).
-      await setDoc(
-        doc(db, 'users', cred.user.uid),
-        { firstname, lastname, isClubMember, email }, // email: shown to admins in "Mitglieder verwalten"
-        { merge: true },
-      )
+      // "Club-Mitglied?" is only a claim: it creates a pending claim that other members have to confirm
+      // (lib/memberClaims.js; falls back to the plain flag while the old rules are live).
+      if (isClubMember) {
+        const { declareMembership } = await import('../lib/memberClaims')
+        await declareMembership(cred.user.uid, { firstname, lastname, email }) // email: shown to admins in "Mitglieder verwalten"
+      } else {
+        await setDoc(doc(db, 'users', cred.user.uid), { firstname, lastname, isClubMember: false, email }, { merge: true })
+      }
       // Verification e-mail (German). Failure must not break the signup itself.
       try {
         const { sendEmailVerification } = await import('firebase/auth')

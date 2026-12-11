@@ -77,7 +77,7 @@ export const USAGE_VIEWS = Object.freeze([
 /** Route names that are NOT counted (admin only / editors). Every router name must be in one list. */
 export const USAGE_VIEWS_IGNORED = Object.freeze([
   'turnier-neu', 'turnier-bearbeiten', 'saison-neu', 'saison-bearbeiten', 'rollen',
-  'bahnen-bearbeiten', 'bahn-linie-bearbeiten', 'mitglieder', 'mitglied', 'admin-statistik',
+  'bahnen-bearbeiten', 'bahn-linie-bearbeiten', 'mitglieder', 'mitglied', 'admin-statistik', 'member-claims',
 ])
 export const PWA_MODES = Object.freeze(['standalone', 'browser'])
 export const ONBOARDING_EVENTS = Object.freeze(['open', 'skip', 'complete', 'try'])

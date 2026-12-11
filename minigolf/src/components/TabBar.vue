@@ -12,7 +12,10 @@
       <span class="lbl opacity-40">…</span>
     </span>
     <router-link v-else-if="auth.isLoggedIn" to="/konto" class="tab" :class="{ active: route.name === 'account' }">
-      <span class="ico"><AppIcon name="user" :size="22" /></span>
+      <span class="ico">
+        <AppIcon name="user" :size="22" />
+        <i v-if="membership.openCount > 0" class="dot" data-testid="claims-dot" :title="`${membership.openCount} offene Mitgliedschaftsanfrage(n)`"></i>
+      </span>
       <span class="lbl">Konto</span>
     </router-link>
     <router-link v-else to="/login" class="tab" :class="{ active: ['login', 'signup', 'password-reset'].includes(route.name) }">
@@ -29,11 +32,13 @@ import AppIcon from './AppIcon.vue'
 import { useGameStore } from '../stores/game'
 import { useAuthStore } from '../stores/auth'
 import { useLiveStore } from '../stores/live'
+import { useMembershipStore } from '../stores/membership'
 
 const route = useRoute()
 const game = useGameStore()
 const auth = useAuthStore()
 const live = useLiveStore()
+const membership = useMembershipStore()
 
 const tabs = computed(() => {
   const list = [

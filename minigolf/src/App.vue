@@ -42,6 +42,7 @@ import OnboardingGuide from './components/OnboardingGuide.vue'
 import { useAuthStore } from './stores/auth'
 import { useBadgesStore, trackFeature } from './stores/badges'
 import { useRoleStore } from './stores/role'
+import { useMembershipStore } from './stores/membership'
 import { useRole } from './composables/useRole'
 import { useOnboardingStore } from './stores/onboarding'
 import { useGameStore } from './stores/game'
@@ -74,6 +75,16 @@ watch(
     if (locked && !['gesperrt', 'login', 'datenschutz', 'account'].includes(String(route.name))) {
       router.replace({ name: 'gesperrt' })
     }
+  },
+  { immediate: true },
+)
+
+// Club membership claim (own status + open claims for confirmers): loaded once per login.
+const membership = useMembershipStore()
+watch(
+  () => [auth.user?.uid, auth.user?.isAnonymous, roleStore.role],
+  () => {
+    membership.load(auth.user).then(() => membership.refreshOpen())
   },
   { immediate: true },
 )
