@@ -122,6 +122,7 @@ service cloud.firestore {
     // ---- Bahn-Diagramm: Linie für alle (feature/hole-animation, deployed 2026-12-09 with Justin's OK) ----
     // holeLines/{1..18} = { number, line, updatedAt, updatedBy }: the ideal line of a hole diagram that an
     // admin saved as the default for everybody (the app falls back to the bundled holeScenes/{n}.json).
+    // Optional `variants` (up to 4 named lines, the first = default, see below).
     //   line = { tee:{x,y}, banks:[{x,y}] (≤ 6), hole?:{x,y}, example?:bool,
     //            portal?:{ id, exit, entry?:{x,y}, exitAt?:{x,y} }, banksAfter?:[{x,y}] (≤ 6) }
     // No names / e-mails: only the admin's uid. Readable by everybody (like holes/{n}); only admins write.
@@ -152,13 +153,50 @@ service cloud.firestore {
           && (!('banksAfter' in l) || hlPoints(l.banksAfter))
           && (!('speed' in l) || (l.speed is int && l.speed >= 1 && l.speed <= 10));
       }
+      // ---- Line variants (feature/line-variants) ----
+      // Up to 4 named variants per hole, each with its own line and strength:
+      //   variants = [{ id, name, line }];  variants[0] is the DEFAULT and `line` always mirrors variants[0].line, so
+      //   builds and rules that only know `line` keep working. Every variant line carries its strength (speed int 1..10).
+      // Firestore rules allow only 1000 expression evaluations per request, and checking one bank point costs ~40 of them, so
+      // four fully checked lines do not fit (measured in the emulator: a bare 4-variant doc is already close to the limit).
+      // The variant lines are therefore checked STRUCTURALLY: keys, strength, tee / hole / portal, at most 6 banks and 6
+      // banksAfter (list size), id / name formats and uniqueness. The single bank points are not type-checked here: only admins
+      // can write, the app validates every variant (sharedLineError / variantsError) before saving AND when reading, and it
+      // ignores a broken variant list (the default `line` still shows).
+      function lvPt(p) {
+        return p.x is number && p.y is number && math.abs(p.x) <= 5000 && math.abs(p.y) <= 5000;
+      }
+      function lvLine(l) {
+        return l is map && l.keys().hasOnly(['tee', 'banks', 'hole', 'example', 'portal', 'banksAfter', 'speed'])
+          && l.speed is int && l.speed >= 1 && l.speed <= 10
+          && lvPt(l.tee)
+          && l.banks is list && l.banks.size() <= 6
+          && (!('hole' in l) || l.hole is map)
+          && (!('portal' in l) || (l.portal is map && l.portal.keys().size() <= 4))
+          && (!('banksAfter' in l) || (l.banksAfter is list && l.banksAfter.size() <= 6));
+      }
+      function lvVariant(v) {
+        return v is map && v.keys().hasOnly(['id', 'name', 'line'])
+          && v.id is string && v.id.matches('^[a-z0-9]{1,12}$')
+          && v.name is string && v.name.size() >= 1 && v.name.size() <= 20
+          && lvLine(v.line);
+      }
+      function hlVariants(vs, line) {
+        return vs is list && vs.size() >= 1 && vs.size() <= 4
+          && lvVariant(vs[0]) && vs[0].line == line
+          && (vs.size() < 2 || (lvVariant(vs[1]) && vs[1].id != vs[0].id))
+          && (vs.size() < 3 || (lvVariant(vs[2]) && vs[2].id != vs[0].id && vs[2].id != vs[1].id))
+          && (vs.size() < 4 || (lvVariant(vs[3]) && vs[3].id != vs[0].id && vs[3].id != vs[1].id && vs[3].id != vs[2].id));
+      }
       allow get, list: if true;
       allow create, update: if isAdmin()
         && n.matches('^([1-9]|1[0-8])$')
-        && request.resource.data.keys().hasOnly(['number', 'line', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['number', 'line', 'variants', 'updatedAt', 'updatedBy'])
         && request.resource.data.keys().hasAll(['number', 'line', 'updatedAt', 'updatedBy'])
         && request.resource.data.number == int(n)
-        && hlLine(request.resource.data.line)
+        && (('variants' in request.resource.data)
+          ? hlVariants(request.resource.data.variants, request.resource.data.line)
+          : hlLine(request.resource.data.line))
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;
       allow delete: if isAdmin();

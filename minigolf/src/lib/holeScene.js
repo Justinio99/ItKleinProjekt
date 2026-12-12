@@ -826,6 +826,72 @@ export function clearLineLocal(n, storage = globalThis.localStorage) {
   storage.removeItem(LS_KEY(n))
 }
 
+// ---- line variants («Standard», «Sicher», «Risiko», …) -------------------------------------------------
+// A hole has 1..VARIANT_MAX named variants, each with its own line and strength (1–10); the FIRST one is the default.
+// Documents (Firestore holeLines/{n}.variants and the local draft) are lists of { id, name, line: <lineToDoc with speed> };
+// holeLines/{n}.line always mirrors variants[0].line so builds / rules that do not know variants keep working.
+export const VARIANT_MAX = 4
+export const VARIANT_NAME_MAX = 20
+export const DEFAULT_VARIANT_NAME = 'Standard'
+export const newVariantId = () => `v${Math.random().toString(36).slice(2, 8)}`
+const VARIANT_ID = /^[a-z0-9]{1,12}$/
+
+/** Error text for a variant name (trimmed), '' when fine. `others` = names of the other variants. */
+export function variantNameError(name, others = []) {
+  const t = String(name ?? '').trim()
+  if (!t) return 'Der Name darf nicht leer sein.'
+  if (t.length > VARIANT_NAME_MAX) return `Höchstens ${VARIANT_NAME_MAX} Zeichen.`
+  if (others.some((o) => String(o).trim().toLowerCase() === t.toLowerCase())) return 'Diesen Namen gibt es schon.'
+  return ''
+}
+
+/** Validates a variant document list before it is saved or applied. Returns an error text or '' when fine. */
+export function variantsError(scene, docs) {
+  if (!Array.isArray(docs) || docs.length < 1) return 'Mindestens eine Variante nötig.'
+  if (docs.length > VARIANT_MAX) return `Höchstens ${VARIANT_MAX} Varianten pro Bahn.`
+  const ids = new Set()
+  for (const [i, d] of docs.entries()) {
+    if (!d || typeof d.id !== 'string' || !VARIANT_ID.test(d.id) || ids.has(d.id)) return 'Ungültige Varianten-Kennung.'
+    ids.add(d.id)
+    const ne = variantNameError(d.name, docs.slice(0, i).map((o) => o.name))
+    if (ne || d.name !== String(d.name).trim()) return `Variante ${i + 1}: ${ne || 'Name ohne Leerzeichen am Rand.'}`
+    if (!d.line || !isSpeed(d.line.speed)) return `Variante «${d.name}»: Stärke fehlt (ganze Zahl 1 bis 10).`
+    const le = sharedLineError(scene, d.line)
+    if (le) return `Variante «${d.name}»: ${le}`
+  }
+  return ''
+}
+/** Internal variants [{ id, name, line, speed }] (default first) -> documents. */
+export const variantsToDocs = (list) =>
+  list.map((v) => ({ id: v.id, name: String(v.name).trim(), line: lineToDoc({ ...v.line, example: false, speed: v.speed ?? v.line.speed }) }))
+const VAR_KEY = (n) => `holeVariants:v1:${n}`
+/** Variant drafts of this device (replace the shared ones for this device only). */
+export function saveVariantsLocal(n, docs, storage = globalThis.localStorage) {
+  storage.setItem(VAR_KEY(n), JSON.stringify({ variants: docs }))
+}
+export function loadVariantsLocal(n, storage = globalThis.localStorage) {
+  try {
+    const raw = JSON.parse(storage.getItem(VAR_KEY(n)))
+    return raw && Array.isArray(raw.variants) ? raw.variants : null
+  } catch {
+    return null
+  }
+}
+export function clearVariantsLocal(n, storage = globalThis.localStorage) {
+  storage.removeItem(VAR_KEY(n))
+}
+/** Documents -> internal variants, or null when anything is invalid (a broken list never reaches the renderer). */
+function variantsFromDocs(scene, docs, source) {
+  if (!docs || variantsError(scene, docs)) return null
+  return docs.map((d, i) => ({ id: d.id, name: d.name, line: lineFromDoc(d.line), speed: d.line.speed, speedSource: source, speedRough: false, isDefault: i === 0 }))
+}
+/** The scene as it looks with variant `id` selected (line, strength, animation use it); unknown id -> default. */
+export function sceneWithVariant(scene, id) {
+  const v = (scene.variants || []).find((x) => x.id === id) || (scene.variants || [])[0]
+  if (!v || v.id === scene.variantId) return scene
+  return { ...scene, line: v.line, speed: v.speed ?? null, speedSource: v.speedSource ?? null, speedRough: !!v.speedRough, variantId: v.id }
+}
+
 // ---- registry (lazy, bundled -> works offline) --------------------------------------------------
 
 const loaders = import.meta.glob('../data/holeScenes/*.json')
@@ -861,6 +927,23 @@ export async function loadScene(n, aspect, opts = {}) {
   scene.speed = sp ? sp.speed : null
   scene.speedSource = sp ? sp.speedSource : null
   scene.speedRough = !!sp && sp.speedSource === 'default' && !!base.line.speedRough
+  // variants: this device's variant draft > variants saved for everybody > the single line above as the default variant
+  const localVs = opts.ignoreLocal ? null : variantsFromDocs(base, loadVariantsLocal(n), 'local')
+  const vs = localVs || (opts.sharedVariants ? variantsFromDocs(base, opts.sharedVariants, 'shared') : null)
+  if (vs) {
+    const lineSource = localVs ? 'local' : 'shared'
+    // an old-style single-line draft of this device still wins for the default variant
+    if (local && lineSource !== 'local') vs[0] = { ...vs[0], line: local, speed: scene.speed ?? vs[0].speed, speedSource: 'local' }
+    scene.variants = vs
+    scene.line = vs[0].line
+    scene.lineSource = local && lineSource !== 'local' ? 'local' : lineSource
+    scene.speed = vs[0].speed
+    scene.speedSource = vs[0].speedSource
+    scene.speedRough = false
+  } else {
+    scene.variants = [{ id: 'standard', name: DEFAULT_VARIANT_NAME, line: scene.line, speed: scene.speed, speedSource: scene.speedSource, speedRough: scene.speedRough, isDefault: true }]
+  }
+  scene.variantId = scene.variants[0].id
   return withView(scene, aspect)
 }
 

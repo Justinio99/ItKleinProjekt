@@ -40,6 +40,23 @@
         bitte in <code>src/data/holeScenes/{{ number }}.json</code> anpassen.
       </p>
 
+      <section class="glass mt-3 p-3" aria-label="Spiellinien-Varianten" data-testid="variant-bar">
+        <p class="text-xs text-white/60">
+          Spiellinie · bis zu {{ VARIANT_MAX }} Varianten pro Bahn (z. B. «Standard», «Sicher», «Risiko»); die erste (★) ist der Standard und wird zuerst gezeigt.
+        </p>
+        <div class="vchips" role="group" aria-label="Variante wählen">
+          <button v-for="v in vars" :key="v.id" type="button" class="vchip" :aria-pressed="v.id === activeId" @click="selectVariant(v.id)">
+            {{ v.name }}<span v-if="v.id === vars[0].id" class="star"> ★</span><small> {{ v.id === activeId ? speed : v.speed }}/10</small>
+          </button>
+        </div>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <button type="button" class="btn-sm" :disabled="vars.length >= VARIANT_MAX" @click="addVariant">+ Variante</button>
+          <button type="button" class="btn-sm" @click="renameVariant">Umbenennen</button>
+          <button type="button" class="btn-sm" :disabled="activeId === vars[0].id" @click="makeDefault">Als Standard festlegen</button>
+          <button type="button" class="btn-sm" :disabled="vars.length < 2" @click="deleteVariant">Löschen</button>
+        </div>
+      </section>
+
       <div ref="fsEl" class="editor-box" :class="{ fs, 'fs-fallback': fs && fallback }">
         <div class="scene-wrap">
           <HoleScene
@@ -58,6 +75,9 @@
         <div class="toolbar" :class="{ floating: fs }" role="toolbar" aria-label="Werkzeuge">
           <button v-if="!fs" type="button" class="tb primary" @click="enterFs">⛶ Vollbild</button>
           <button v-else type="button" class="tb" @click="exitFs">✕ Schliessen</button>
+          <template v-if="fs && vars.length > 1">
+            <button v-for="v in vars" :key="v.id" type="button" class="tb" :class="{ primary: v.id === activeId }" @click="selectVariant(v.id)">{{ v.name }}</button>
+          </template>
           <button type="button" class="tb save" @click="saveLocal">Lokal speichern</button>
           <button v-if="isAdmin" type="button" class="tb save" :disabled="busy" @click="saveShared">Für alle speichern (Admin)</button>
           <span class="tb-sep" />
@@ -123,10 +143,10 @@ import AppIcon from '../components/AppIcon.vue'
 import HoleScene from '../components/holes/HoleScene.vue'
 import { useRole } from '../composables/useRole'
 import { useAuthStore } from '../stores/auth'
-import { alertDialog, confirmDialog } from '../lib/dialog'
-import { deleteSharedLine, fetchSharedLine, saveSharedLine } from '../lib/holeLinesDb'
+import { alertDialog, confirmDialog, promptDialog } from '../lib/dialog'
+import { deleteSharedLine, fetchSharedDoc, saveSharedLine, saveSharedVariants } from '../lib/holeLinesDb'
 import {
-  bankAngles, clearLineLocal, grooveMisses, hasScene, holeOf, legsOnSurface, lineToDoc, loadScene, portalOf, saveLineLocal, sharedLineError,
+  bankAngles, clearLineLocal, clearVariantsLocal, DEFAULT_VARIANT_NAME, grooveMisses, newVariantId, saveVariantsLocal, VARIANT_MAX, VARIANT_NAME_MAX, variantNameError, variantsError, variantsToDocs, hasScene, holeOf, legsOnSurface, lineToDoc, loadScene, portalOf, saveLineLocal, sharedLineError,
   clearSpeedLocal, isSpeed, saveSpeedLocal, snapToBorder, speedLabel, speedWord, suggestBanks, suggestBanksAfter, suggestLine, suggestSpeed, UNSOLVED_NOTE,
 } from '../lib/holeScene'
 
@@ -143,6 +163,9 @@ const msg = ref('')
 const msgError = ref(false)
 const busy = ref(false)
 const hasShared = ref(false)
+// line variants (default first): the draft / speed below always belong to the active one
+const vars = ref([])
+const activeId = ref('')
 let suggestIdx = 0
 // ---- strength («Stärke» 1–10) ----------------------------------------------------------------------
 const speed = ref(5)
@@ -235,15 +258,99 @@ const copyLine = (l) => ({
   banks: l.banks.map((b) => [...b]),
   ...(l.portal ? { portal: { ...l.portal }, banksAfter: (l.banksAfter || []).map((b) => [...b]) } : {}),
 })
-async function load() {
-  const shared = await fetchSharedLine(number)
-  hasShared.value = !!shared
-  scene.value = await loadScene(number, undefined, { shared })
+async function load(keepId = '') {
+  const sd = await fetchSharedDoc(number)
+  hasShared.value = !!sd
+  scene.value = await loadScene(number, undefined, { shared: sd ? sd.line : null, sharedVariants: sd ? sd.variants : null })
   if (scene.value) {
-    draft.value = copyLine(scene.value.line)
-    speed.value = isSpeed(scene.value.speed) ? scene.value.speed : suggestSpeed(scene.value, draft.value)
-    speedRough.value = !!scene.value.speedRough
+    vars.value = scene.value.variants.map((v) => ({
+      id: v.id,
+      name: v.name,
+      line: copyLine(v.line),
+      speed: isSpeed(v.speed) ? v.speed : suggestSpeed(scene.value, v.line),
+      rough: !!v.speedRough,
+    }))
+    activate(vars.value.find((v) => v.id === keepId) || vars.value[0])
   }
+}
+function activate(v) {
+  activeId.value = v.id
+  draft.value = copyLine(v.line)
+  speed.value = v.speed
+  speedRough.value = !!v.rough
+  suggestIdx = 0
+}
+/** writes the draft + strength being edited back into the active variant */
+function commit() {
+  const v = vars.value.find((x) => x.id === activeId.value)
+  if (v) {
+    v.line = copyLine(draft.value)
+    v.speed = speed.value
+    v.rough = speedRough.value
+  }
+}
+function selectVariant(id) {
+  if (id === activeId.value) return
+  commit()
+  const v = vars.value.find((x) => x.id === id)
+  if (v) {
+    activate(v)
+    msg.value = ''
+  }
+}
+async function askName(title, value, others) {
+  return promptDialog({
+    title,
+    value,
+    confirmText: 'OK',
+    inputAttributes: { maxlength: String(VARIANT_NAME_MAX) },
+    validate: (t) => variantNameError(t, others),
+  })
+}
+async function addVariant() {
+  if (vars.value.length >= VARIANT_MAX) return say(`Höchstens ${VARIANT_MAX} Varianten pro Bahn.`, true)
+  commit()
+  const names = vars.value.map((v) => v.name)
+  const suggestion = ['Sicher', 'Risiko', 'Variante'].find((n) => !names.includes(n)) || `Variante ${vars.value.length + 1}`
+  const name = await askName('Neue Variante (Kopie der aktuellen Linie)', suggestion, names)
+  if (name === null) return
+  const v = { id: newVariantId(), name: name.trim(), line: copyLine(draft.value), speed: speed.value, rough: speedRough.value }
+  vars.value = [...vars.value, v]
+  activate(v)
+  say(`Variante «${v.name}» angelegt (Kopie der Linie) – jetzt anpassen und speichern.`)
+}
+async function renameVariant() {
+  const v = vars.value.find((x) => x.id === activeId.value)
+  if (!v) return
+  const name = await askName('Variante umbenennen', v.name, vars.value.filter((x) => x !== v).map((x) => x.name))
+  if (name === null) return
+  v.name = name.trim()
+  say('Umbenannt.')
+}
+function makeDefault() {
+  commit()
+  const v = vars.value.find((x) => x.id === activeId.value)
+  if (!v || v === vars.value[0]) return
+  vars.value = [v, ...vars.value.filter((x) => x !== v)]
+  say(`«${v.name}» ist jetzt der Standard und wird zuerst gezeigt.`)
+}
+async function deleteVariant() {
+  if (vars.value.length < 2) return
+  const v = vars.value.find((x) => x.id === activeId.value)
+  const ok = await confirmDialog({ title: `Variante «${v.name}» löschen?`, text: v === vars.value[0] ? 'Die nächste Variante wird zum Standard.' : undefined, confirmText: 'Löschen', danger: true })
+  if (!ok) return
+  const idx = vars.value.indexOf(v)
+  vars.value = vars.value.filter((x) => x !== v)
+  activate(vars.value[Math.min(idx, vars.value.length - 1)])
+  say('Variante gelöscht (erst «Speichern» macht es gültig).')
+}
+/** documents of all variants (default first); error text for the first invalid one */
+function variantDocs() {
+  commit()
+  const docs = variantsToDocs(vars.value)
+  const err = variantsError(scene.value, docs)
+  const off = vars.value.find((v) => !legsOnSurface(scene.value, v.line))
+  return { docs, err: err || (off ? `Variante «${off.name}»: Die Linie verläuft ausserhalb der Bahn oder durch ein Hindernis.` : '') }
 }
 onMounted(() => {
   if (!missing) load()
@@ -330,13 +437,52 @@ function nextExit() {
   onLine({ ...d, portal: { id: d.portal.id, exit: ((d.portal.exit || 0) + 1) % n, ...(d.portal.entry ? { entry: d.portal.entry } : {}) }, banksAfter: [], example: false })
 }
 function saveLocal() {
-  saveLineLocal(number, { ...draft.value, speed: speed.value })
-  saveSpeedLocal(number, speed.value)
-  scene.value = { ...scene.value, line: draft.value, lineSource: 'local' }
-  say('Lokal gespeichert – die Bahn zeigt jetzt diese Linie (nur auf diesem Gerät).')
+  const { docs, err } = variantDocs()
+  if (err) return say(err, true)
+  saveVariantsLocal(number, docs)
+  clearLineLocal(number)
+  clearSpeedLocal(number)
+  scene.value = { ...scene.value, line: vars.value[0].line, lineSource: 'local' }
+  say(`Lokal gespeichert (${docs.length} Variante${docs.length > 1 ? 'n' : ''}) – die Bahn zeigt jetzt diese Linien (nur auf diesem Gerät).`)
 }
 const isDenied = (e) => !!e && (e.code === 'permission-denied' || /permission/i.test(e.message || ''))
 async function saveShared() {
+  commit()
+  // one unnamed «Standard» variant = the classic single line (works with the rules that are live today)
+  if (vars.value.length === 1 && vars.value[0].name === DEFAULT_VARIANT_NAME) return saveSharedSingle()
+  return saveSharedMulti()
+}
+async function saveSharedMulti() {
+  const { docs, err } = variantDocs()
+  if (err) return say(err, true)
+  const ok = await confirmDialog({
+    title: 'Varianten für alle speichern?',
+    text: `Alle sehen bei Bahn ${number} danach: ${docs.map((d, i) => `${d.name}${i === 0 ? ' (Standard)' : ''} · Stärke ${d.line.speed}`).join(', ')}.`,
+    confirmText: 'Für alle speichern',
+  })
+  if (!ok) return
+  busy.value = true
+  try {
+    await saveSharedVariants(number, docs, auth.user?.uid)
+    clearVariantsLocal(number)
+    clearLineLocal(number)
+    clearSpeedLocal(number)
+    await load(activeId.value)
+    say(`Für alle gespeichert (${docs.length} Varianten).`)
+  } catch (e) {
+    // The deployed Firestore rules do not know variants until they are published: keep everything on this device + tell why.
+    const text = isDenied(e)
+      ? 'Mehrere Varianten für alle speichern ist noch nicht freigeschaltet (die Firestore-Regeln dafür sind noch nicht veröffentlicht). Die Varianten sind lokal auf diesem Gerät gespeichert und gelten nur hier.'
+      : e?.message || 'Speichern fehlgeschlagen.'
+    saveVariantsLocal(number, docs)
+    scene.value = { ...scene.value, lineSource: 'local' }
+    say(text, true)
+    alertDialog({ text, icon: 'error' })
+  } finally {
+    busy.value = false
+  }
+}
+async function saveSharedSingle() {
   const doc = lineToDoc({ ...draft.value, example: false, speed: speed.value })
   const err = sharedLineError(scene.value, doc)
   if (err) return say(err, true)
@@ -386,6 +532,7 @@ async function resetShared() {
   try {
     await deleteSharedLine(number)
     clearLineLocal(number)
+    clearVariantsLocal(number)
     clearSpeedLocal(number)
     await load()
     say('Auf die Standard-Linie zurückgesetzt (für alle).')
@@ -408,6 +555,7 @@ async function copyJson() {
 }
 async function reset() {
   clearLineLocal(number)
+  clearVariantsLocal(number)
   clearSpeedLocal(number)
   await load()
   say('Entwurf verworfen.')
@@ -415,6 +563,11 @@ async function reset() {
 </script>
 
 <style scoped>
+.vchips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+.vchip { padding: 0.35rem 0.85rem; border-radius: 9999px; font-size: 0.82rem; font-weight: 700; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.vchip small { font-weight: 600; color: rgba(255, 255, 255, 0.6); margin-left: 0.35em; }
+.vchip .star { color: #ffd23f; margin-left: 0.2em; }
+.vchip[aria-pressed='true'] { background: rgba(93, 255, 170, 0.18); box-shadow: inset 0 0 0 1px rgba(93, 255, 170, 0.55); }
 .btn-sm {
   padding: 0.45rem 0.9rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 700;
   background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);

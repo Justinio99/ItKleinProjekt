@@ -77,3 +77,7 @@ Firestore kennt keine verschachtelten Arrays, daher das Dokument-Format (`lineTo
 - `notes[]`: Unsicherheiten pro Bahn.
 - Eine von Admins «für alle» gespeicherte Linie liegt in Firestore `holeLines/{n}` und ersetzt `line` (Reihenfolge:
   lokaler Entwurf > holeLines > JSON).
+- **Linien-Varianten** (bis zu 4 pro Bahn, z. B. «Standard», «Sicher», «Risiko», je mit eigener Linie und Stärke 1–10; die erste ist
+  der Standard): Firestore `holeLines/{n}.variants = [{ id, name, line }]`, `holeLines/{n}.line` spiegelt immer die Standard-Variante
+  (alte App-Versionen / Regeln ohne Varianten funktionieren weiter). Lokal auf dem Gerät: `localStorage holeVariants:v1:{n}`.
+  Ohne gespeicherte Varianten ist die bisherige einzelne Linie (oder der Vorschlag aus der JSON-Datei) die Variante «Standard».
