@@ -76,7 +76,10 @@
         <path :d="outlineD" fill="none" stroke="rgba(0,0,0,0.28)" :stroke-width="px * 2" />
         <!-- markings on the surface (not solid): plate, steps, slopes, waves, ramps, gates, nets -->
         <g v-for="(f, i) in featureViews" :key="`ft${i}`" :class="['ft', `ft-${f.kind}`, f.tone ? `tone-${f.tone}` : '']" :opacity="f.opacity ?? 1">
-          <path v-for="(d, j) in f.fills" :key="`ff${j}`" :d="d" class="fill" :stroke-width="px * 1.4" />
+          <linearGradient v-if="f.grad" :id="f.grad.id" gradientUnits="userSpaceOnUse" :x1="f.grad.x1" :y1="f.grad.y1" :x2="f.grad.x2" :y2="f.grad.y2">
+            <stop v-for="(stp, si) in f.grad.stops" :key="si" :offset="stp[0]" :stop-color="stp[1]" :stop-opacity="stp[2]" />
+          </linearGradient>
+          <path v-for="(d, j) in f.fills" :key="`ff${j}`" :d="d" class="fill" :style="f.grad ? { fill: `url(#${f.grad.id})` } : null" :stroke-width="px * 1.4" />
           <path v-for="(d, j) in f.lines" :key="`fl${j}`" :d="d" class="line" :stroke-width="px * (f.kind === 'steps' ? 2.6 : 2)" />
           <path v-for="(d, j) in f.dashed" :key="`fd${j}`" :d="d" class="dash" :stroke-width="px * 2" :stroke-dasharray="`${px * 5} ${px * 4}`" />
           <circle v-for="(c, j) in f.dots" :key="`fc${j}`" :cx="c[0]" :cy="c[1]" :r="px * 3.6" class="dot" :stroke-width="px * 1.2" />
@@ -228,6 +231,15 @@
         extrapoliert
       </li>
     </ul>
+    <figure v-if="showControls && waveProfile" class="wave-profile" data-testid="wave-profile">
+      <svg viewBox="0 0 300 46" role="img" aria-label="Seitenansicht der Wellen: zum Kreis hin immer flacher">
+        <path :d="waveProfile.fill" class="wp-fill" />
+        <path :d="waveProfile.line" class="wp-line" />
+        <text x="2" y="44" class="wp-txt">Abschlag</text>
+        <text x="298" y="44" class="wp-txt" text-anchor="end">Kreis</text>
+      </svg>
+      <figcaption>Seitenansicht: {{ waveProfile.n }} Wellen, jede etwas flacher als die vorige</figcaption>
+    </figure>
     <p v-if="showControls && film && showFilmed && scene.filmed.outcome" class="outcome">{{ scene.filmed.outcome }}</p>
     <p v-if="showControls && scene.placementLines" class="outcome placement">Dünne Innenlinie auf der Bahn = Platzierungslinie: Bleibt der Ball hinter der Linie liegen, darf man ihn rechtwinklig auf die Linie setzen (gilt für alle 18 Bahnen).</p>
     <p v-if="showControls && scene.teeShot" class="outcome teeshot"><b>Abschlag:</b> {{ scene.teeShot.text }}</p>
@@ -395,11 +407,32 @@ const arrowPts = (from, to, sz = 7) => {
   const d = nrm([to[0] - from[0], to[1] - from[1]])
   return { shaft: [from, to], head: chevron(to, d, sz) }
 }
+/** Side view of the waves (bump height ∝ wave height), only for holes with waves. */
+const waveProfile = computed(() => {
+  const ws = (props.scene.features || []).filter((f) => f.kind === 'wave' && f.a).sort((a, b) => a.a[0] - b.a[0])
+  if (!ws.length) return null
+  const x0 = line_.value.tee[0]
+  const x1 = props.scene.hole.at[0]
+  const X = (x) => 8 + ((x - x0) / (x1 - x0 || 1)) * 284
+  const base = 34
+  let line = `M 4 ${base}`
+  let prev = 4
+  for (const w of ws) {
+    const c = X(w.a[0])
+    const half = 6 + 10 * (w.height ?? 1)
+    const top = base - 6 - 26 * (w.height ?? 1)
+    line += ` L ${Math.max(prev, c - half).toFixed(1)} ${base} Q ${(c - half / 2).toFixed(1)} ${top.toFixed(1)} ${c.toFixed(1)} ${top.toFixed(1)} Q ${(c + half / 2).toFixed(1)} ${top.toFixed(1)} ${(c + half).toFixed(1)} ${base}`
+    prev = c + half
+  }
+  line += ` L 296 ${base}`
+  return { line, fill: `${line} L 296 ${base + 1} L 4 ${base + 1} Z`, n: ws.length }
+})
+const gid = `hs${Math.random().toString(36).slice(2, 8)}`
 const featureViews = computed(() =>
-  (props.scene.features || []).map((f) => {
+  (props.scene.features || []).map((f, i) => {
     const v = { kind: f.kind, tone: f.tone || '', fills: [], lines: [], dashed: [], dots: [] }
     if (f.kind === 'plate' && f.points) v.fills.push(projRing(f.points))
-    else if ((f.kind === 'zone' || f.kind === 'water' || f.kind === 'groove') && f.points) {
+    else if ((f.kind === 'zone' || f.kind === 'water' || f.kind === 'groove' || f.kind === 'lawn' || f.kind === 'podest') && f.points) {
       v.fills.push(projRing(f.points))
       if (f.kind === 'water') {
         // ripples across the ditch
@@ -415,13 +448,19 @@ const featureViews = computed(() =>
         }
       }
     } else if (f.kind === 'wave' && f.a && f.b) {
-      // hill across the lane: a band whose strength shows the height, crest line in the middle
+      // hill across the lane, shaded like a real bump: light rising flank, bright crest, dark lee side; the higher the
+      // wave, the wider and stronger it is drawn (the waves get lower towards the circle)
       const d = nrm(f.dir)
       const h = Math.max(0.15, Math.min(1, f.height ?? 1))
-      const w = 4 + 8 * h
+      const w = 10 + 20 * h
+      const g0 = P.value(add(f.a, d, -w))
+      const g1 = P.value(add(f.a, d, w))
       v.fills.push(projRing([add(f.a, d, -w), add(f.b, d, -w), add(f.b, d, w), add(f.a, d, w)]))
+      v.grad = {
+        id: `${gid}-w${i}`, x1: g0[0], y1: g0[1], x2: g1[0], y2: g1[1],
+        stops: [[0, '#140a05', 0], [0.28, '#fff0cd', 0.6 + 0.3 * h], [0.5, '#ffffff', 0.85 + 0.15 * h], [0.62, '#1c0905', 0.5 + 0.4 * h], [1, '#140a05', 0]],
+      }
       v.lines.push(projPoly([f.a, f.b]))
-      v.opacity = 0.35 + 0.65 * h
     } else if (f.kind === 'steps' && f.a && f.b) {
       v.lines.push(projPoly([f.a, f.b]))
       const d = nrm(f.dir)
@@ -911,8 +950,16 @@ watch(mode, () => {
 .ob-offlimits .body { fill: #b9bcc0; stroke: #5d666b; stroke-dasharray: 4 3; }
 .ft-water .fill { fill: rgba(86, 178, 236, 0.85); stroke: #cdeeff; stroke-width: 2px; }
 .ft-water .line { stroke: rgba(255, 255, 255, 0.85); }
-.ft-wave .fill { fill: rgba(255, 238, 200, 0.28); stroke: none; }
-.ft-wave .line { stroke: rgba(255, 244, 214, 0.95); }
+.wave-profile { margin: 0.5rem 0 0; }
+.wave-profile svg { width: 100%; height: auto; display: block; }
+.wave-profile figcaption { font-size: 0.72rem; color: rgba(255, 255, 255, 0.55); margin-top: 0.15rem; }
+.wp-fill { fill: rgba(255, 238, 200, 0.22); }
+.wp-line { fill: none; stroke: #fff2c4; stroke-width: 2px; stroke-linejoin: round; }
+.wp-txt { fill: rgba(255, 255, 255, 0.55); font-size: 9px; }
+.ft-wave .fill { stroke: none; }
+.ft-wave .line { stroke: rgba(255, 250, 235, 0.9); stroke-width: 1.4px; }
+.ft-lawn .fill { fill: rgba(70, 178, 88, 0.72); stroke: rgba(22, 96, 44, 0.95); stroke-width: 1.4px; }
+.ft-podest .fill { fill: rgba(255, 255, 255, 0.2); stroke: #fff; stroke-width: 2px; stroke-dasharray: none; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.55)); }
 .ft-hill .fill { fill: rgba(255, 238, 200, 0.18); fill-rule: evenodd; stroke: none; }
 .ft-zone.tone-green .fill { fill: rgba(46, 190, 104, 0.6); stroke: rgba(20, 90, 50, 0.9); stroke-dasharray: none; }
 .ft-net .fill { fill: url(#hs-net); stroke: rgba(255, 255, 255, 0.85); }

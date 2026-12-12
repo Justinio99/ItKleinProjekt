@@ -1,7 +1,7 @@
 {
  "schema": 3,
  "hole": {
-  "at": [448.8, 49.2],
+  "at": [879.6, 49.5],
   "r": 4.5
  },
  "title": "Bahn 18",
@@ -22,33 +22,32 @@
   "notes": "Massstab kalibriert auf Bahnlänge 9.60 m und Kreis Ø 2 m (Angabe); Bahnbreite im Plan ≈ 1.065 m (Aussenkante der Banden), Spielbreite 1 m angenommen."
  },
  "notes": [
-  "Die Bahn ist ein Kanal (4.5 m lang, 1 m breit): das Loch ist in der Rückwand. Rohr/Zielkasten dahinter sind nur eingezeichnet.",
-  "Gesamtlänge im Plan ≈ 4.8 m (Soll 9.60 m, Abweichung -4.8 m): kurzer Kanal."
+  "Der Ball wird über die Steigung (Rampe) gespielt; das Loch liegt hinten im Betonblock. Der Eingang in die Rampe ist dort, wo vorher das Einlochen eingezeichnet war.",
+  "Gesamtlänge im Plan ≈ 9.6 m (Bahn 4.5 m + Rampe 4.2 m + Betonblock 0.5 m)."
  ],
  "surface": {
   "outline": [
-   [0.4, 1.2], [2.8, 4.4], [1.2, 7.5], [1.6, 94.3], [0, 97.4], [453.1, 98.2], [453.1, 6.7], [449.1, 4.8], [452.7, 2.8], [451.9, 0]
+   [0.4, 1.2], [2.8, 4.4], [1.2, 7.5], [1.6, 94.3], [0, 97.4], [453.1, 98.2], [453.1, 55.4], [854.7, 55.4], [854.7, 74.9], [904.6, 74.9], [904.2, 24.2], [854.7, 24.2], [854.7, 44.4], [453.1, 44.4], [449.1, 4.8], [452.7, 2.8], [451.9, 0]
   ]
  },
- "obstacles": [
+ "obstacles": [],
+ "features": [
   {
-   "kind": "tube",
+   "kind": "ramp",
    "points": [
-    [453.9, 50.3], [454.7, 55], [457.4, 54.3], [849.5, 55.4], [851.5, 54.7], [851.5, 44.8], [459, 44.4], [457, 45.9], [455, 44.8]
+    [453.1, 44.4], [854.7, 44.4], [854.7, 55.4], [453.1, 55.4]
    ],
-   "label": "Kanal hinter der Rückwand",
-   "outside": true
+   "dir": [1, 0],
+   "label": "Rampe"
   },
   {
-   "kind": "block",
+   "kind": "plate",
    "points": [
-    [854.7, 24.2], [854.3, 74.9], [904.6, 74.9], [904.2, 24.2]
+    [854.7, 24.2], [904.2, 24.2], [904.6, 74.9], [854.7, 74.9]
    ],
-   "label": "Zielkasten",
-   "outside": true
+   "label": "Betonblock (Loch)"
   }
  ],
- "features": [],
  "portals": [],
  "tee": {
   "at": [30, 49.7]
@@ -58,7 +57,7 @@
   "banks": [],
   "example": true,
   "note": "Vorschlag (Spiegelmethode) – bitte im Editor prüfen",
-  "speed": 4,
+  "speed": 8,
   "speedRough": true
  },
  "context": {
@@ -68,8 +67,8 @@
   "unitM": 0.01065,
   "laneWidthM": 1.065,
   "playWidthM": 1,
-  "teeToHoleM": 4.46,
-  "totalLengthM": 4.78
+  "teeToHoleM": 9.05,
+  "totalLengthM": 9.64
  },
  "placementLines": true
 }

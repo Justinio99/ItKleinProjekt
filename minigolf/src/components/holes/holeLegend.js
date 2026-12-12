@@ -17,10 +17,12 @@ export const LEGEND = {
   ramp: { label: 'Schanze / Rampe (Pfeil = aufwärts)', swatch: '<rect x="1" y="2" width="20" height="10" fill="#e7b04a" stroke="#8a5a10"/><path d="M8 4L12 7L8 10" stroke="#4a2c00" fill="none" stroke-width="1.4"/>' },
   gate: { label: 'Tor', swatch: '<circle cx="4" cy="7" r="2.5" fill="#33363a" stroke="#fff"/><circle cx="18" cy="7" r="2.5" fill="#33363a" stroke="#fff"/><path d="M7 7H15" stroke="#ffe08a" stroke-dasharray="2 2"/>' },
   zone: { label: 'Fläche laut Plan (dunkel = geneigt / Steilkurve, grün = Grünfläche)', swatch: '<rect x="2" y="2" width="18" height="10" fill="rgba(120,18,18,.45)" stroke="#fff" stroke-dasharray="2 2" stroke-width=".8"/>' },
-  wave: { label: 'Welle (Hügel quer, je dunkler desto höher)', swatch: '<rect x="3" y="2" width="6" height="10" fill="rgba(255,238,200,.75)"/><rect x="11" y="2" width="4" height="10" fill="rgba(255,238,200,.45)"/><rect x="17" y="2" width="2" height="10" fill="rgba(255,238,200,.25)"/>' },
+  wave: { label: 'Welle (Hügel quer; je breiter und heller, desto höher)', swatch: '<defs><linearGradient id="w"><stop offset="0" stop-color="#fff0cd" stop-opacity=".2"/><stop offset=".5" stop-color="#fffaf0"/><stop offset=".75" stop-color="#2a0f0a" stop-opacity=".5"/><stop offset="1" stop-opacity="0"/></linearGradient></defs><rect x="1" y="1" width="11" height="12" fill="url(#w)"/><rect x="14" y="3" width="7" height="10" fill="url(#w)" opacity=".6"/>' },
   water: { label: 'Wassergraben (mit Tempo überqueren)', swatch: '<rect x="1" y="3" width="20" height="8" rx="4" fill="#56b2ec" stroke="#cdeeff"/><path d="M5 7q2-2 4 0t4 0t4 0" stroke="#fff" fill="none" stroke-width="1"/>' },
   ride: { label: 'Fahrt in der Steilkurve', swatch: '<path d="M2 11Q8 2 20 4" stroke="#fff" stroke-width="2" fill="none" stroke-dasharray="2 3"/>' },
   groove: { label: 'Führungsrille (Ball muss hindurch)', swatch: '<rect x="2" y="5" width="18" height="4" fill="#96141c" stroke="#ffd9d9"/>' },
+  lawn: { label: 'Rasenfläche', swatch: '<rect x="2" y="2" width="18" height="10" rx="5" fill="#46b258" stroke="#16602c"/>' },
+  podest: { label: 'Podest (erhöhte Fläche)', swatch: '<rect x="2" y="2" width="18" height="10" fill="rgba(255,255,255,.25)" stroke="#fff" stroke-width="1.6"/>' },
   net: { label: 'Netz', swatch: '<rect x="2" y="2" width="18" height="10" fill="none" stroke="#fff"/><path d="M2 2L20 12M20 2L2 12" stroke="#fff" stroke-width=".8"/>' },
 }
 

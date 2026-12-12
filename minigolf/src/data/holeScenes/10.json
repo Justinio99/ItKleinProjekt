@@ -36,8 +36,7 @@
    "a": [194.3, -0.9],
    "b": [194.3, 99.3],
    "dir": [1, 0],
-   "height": 1,
-   "label": "Wellen (zum Kreis hin flacher)"
+   "height": 1
   },
   {
    "kind": "wave",

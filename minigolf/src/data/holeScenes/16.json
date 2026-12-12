@@ -22,7 +22,7 @@
   "notes": "Massstab kalibriert auf Bahnlänge 9.60 m und Kreis Ø 2 m (Angabe); Bahnbreite im Plan ≈ 1.065 m (Aussenkante der Banden), Spielbreite 1 m angenommen."
  },
  "notes": [
-  "Eckblock mit Viertelkreis-Rinne (gespiegelt zu Bahn 9), Steine in der Innenecke.",
+  "Eckblock füllt die ganze Ecke bis zur Bahnkante (keine Steine in der Ecke); durch den Block führt ein Tunnel (Viertelkreis): Eingang unten, Ausgang zur langen Bahn hin.",
   "Gesamtlänge im Plan ≈ 7.9 m (Soll 9.60 m, Abweichung -1.7 m): L-Form (kürzer als eine gerade Bahn)."
  ],
  "surface": {
@@ -34,35 +34,20 @@
   {
    "kind": "block",
    "points": [
-    [540.2, 49.1], [541.4, 49.9], [540.2, 88.7], [541.4, 89.9], [543.7, 89.5], [547.2, 92.2], [553.8, 93], [555.7, 95.7], [560.8, 97.6], [561.9, 100.4], [565, 102.3], [565.4, 104.2], [568.9, 105], [569.3, 110.1], [573.6, 115.1], [573.2, 120.9], [574.8, 124.1], [611.7, 124.4], [613.2, 121.7], [614.8, 122.9], [614.4, 49.1]
-   ],
-   "label": "Eckblock mit Kurvenrinne"
-  },
-  {
-   "kind": "block",
-   "points": [
-    [540.2, 103.5], [539.4, 120.9], [541.7, 124.8], [546, 123.7], [558.8, 124.1], [559.2, 118.2], [557.3, 113.2], [554.2, 111.6], [552.6, 114.3], [551.1, 114.3], [550.7, 112.4], [553, 109.7], [551.5, 107], [548.7, 107.7], [546.8, 105.4], [544.9, 107.4], [543.7, 103.5]
-   ],
-   "label": "Eckblock mit Kurvenrinne"
-  },
-  {
-   "kind": "rock",
-   "points": [
-    [536.3, 119.4], [540.2, 127.9], [538.6, 139.6], [537.9, 141.1], [530.5, 147], [524.3, 147], [519.2, 135.3], [521.6, 129.1], [530.9, 119.8]
-   ],
-   "label": "Steine"
+    [518.1, 143.9], [518.1, 44.3], [617.6, 44.3], [617.9, 143.9]
+   ]
   }
  ],
  "features": [],
  "portals": [
   {
    "id": "rinne",
-   "kind": "channel",
-   "entry": [566.9, 127.2],
+   "kind": "tunnel",
+   "entry": [561, 143.4],
    "exits": [
-    [536.3, 96.9]
+    [517.4, 101]
    ],
-   "label": "Kurvenrinne"
+   "label": "Tunnel"
   }
  ],
  "tee": {
@@ -78,7 +63,7 @@
   "banksAfter": [],
   "example": true,
   "note": "Vorschlag (Spiegelmethode) – bitte im Editor prüfen",
-  "speed": 7,
+  "speed": 6,
   "speedRough": true
  },
  "context": {

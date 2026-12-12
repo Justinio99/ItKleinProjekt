@@ -24,7 +24,8 @@
  "notes": [
   "Dunkle Bänder an den Aussenkurven = Steilkurven: der Ball fährt entlang der Kurven (Fahrt statt Bandenreflexion).",
   "Drei Steingruppen am Innenrand.",
-  "Gesamtlänge im Plan ≈ 9.1 m (Soll 9.60 m, Abweichung -0.5 m): Plan-Bahn weicht von 9.60 m ab."
+  "Gesamtlänge im Plan ≈ 9.1 m (Soll 9.60 m, Abweichung -0.5 m): Plan-Bahn weicht von 9.60 m ab.",
+  "Nach dem Abschlag zuerst an die linke Bande spielen (in Spielrichtung links), dann in die Steilkurve (Angabe)."
  ],
  "surface": {
   "outline": [
@@ -91,7 +92,9 @@
  },
  "line": {
   "tee": [45, 52.5],
-  "banks": [],
+  "banks": [
+   [53.2, -3.3]
+  ],
   "portal": {
    "id": "steilkurve",
    "exit": 0
@@ -99,7 +102,7 @@
   "banksAfter": [],
   "example": true,
   "note": "Vorschlag (Fahrt durch die Steilkurve) – bitte im Editor prüfen",
-  "speed": 8,
+  "speed": 9,
   "speedRough": true
  },
  "context": {
@@ -116,5 +119,6 @@
   "at": [744.9, 67.2],
   "r": 94.5
  },
- "placementLines": true
+ "placementLines": true,
+ "firstBank": [58, -4]
 }

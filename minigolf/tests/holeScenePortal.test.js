@@ -170,7 +170,9 @@ describe('course data: special elements', () => {
     expect(kinds(11, 'offlimits')).toHaveLength(1) // unplayable grey band, acts as bank
     expect(scenes[4].features.filter((f) => f.kind === 'ramp')).toHaveLength(1)
     expect(scenes[6].features.filter((f) => f.kind === 'ramp')).toHaveLength(1)
-    expect(scenes[7].features.filter((f) => f.kind === 'zone')).toHaveLength(0) // green ellipse ignored
+    expect(scenes[7].features.filter((f) => f.kind === 'zone')).toHaveLength(0)
+    expect(scenes[7].features.filter((f) => f.kind === 'lawn')).toHaveLength(1) // Rasenfläche between tee and circle
+    expect(scenes[14].features.filter((f) => f.kind === 'podest')).toHaveLength(1)
     expect(scenes[15].features.filter((f) => f.kind === 'groove' && f.through)).toHaveLength(2)
     expect(kinds(12, 'block')).toHaveLength(1)
     expect(kinds(12, 'rock')).toHaveLength(1)
@@ -178,9 +180,12 @@ describe('course data: special elements', () => {
     expect(kinds(14, 'rock')).toHaveLength(2)
     expect(kinds(15, 'wall')).toHaveLength(2)
     expect(kinds(17, 'block')).toHaveLength(2)
-    expect(kinds(18, 'tube', false)).toHaveLength(1)
+    expect(kinds(16, 'block')).toHaveLength(1) // one corner block, no stones in the corner
+    expect(kinds(16, 'rock')).toHaveLength(0)
+    expect(kinds(18, 'tube', false)).toHaveLength(0) // canal is the ramp now (part of the surface)
+    expect(scenes[18].features.filter((f) => f.kind === 'ramp')).toHaveLength(1)
     expect(scenes[9].portals[0].kind).toBe('channel')
-    expect(scenes[16].portals[0].kind).toBe('channel')
+    expect(scenes[16].portals[0].kind).toBe('tunnel')
     for (const n of [5, 13]) expect(scenes[n].features.some((f) => f.kind === 'zone'), `bahn ${n}`).toBe(true)
   })
   it('bahn 7: tee -> gate -> circle inside boundary lines (out of bounds, not played off)', () => {
@@ -203,13 +208,41 @@ describe('course data: special elements', () => {
       expect(po.kind, `bahn ${n}`).toBe('ride')
       expect(po.via.length, `bahn ${n}`).toBeGreaterThan(1)
       expect(s.features.filter((f) => f.kind === 'zone').length, `bahn ${n}`).toBeGreaterThan(0)
-      expect(s.line.banks).toEqual([])
+      // after the tee the ball is played to the LEFT bank first (Justin, 2026-12-12), then into the Steilkurve
+      expect(s.firstBank, `bahn ${n}`).toBeTruthy()
+      expect(s.line.banks, `bahn ${n}`).toHaveLength(1)
+      expect(Math.hypot(s.line.banks[0][0] - s.firstBank[0], s.line.banks[0][1] - s.firstBank[1]), `bahn ${n}`).toBeLessThan(15)
       expect(s.line.unsolved).toBeUndefined()
       expect(legsOnSurface(s), `bahn ${n}`).toBe(true)
       const types = pathNodes(s).map((x) => x.type)
       expect(types.filter((t) => t === 'curve').length).toBeGreaterThan(1)
       expect(isUnder(pathNodes(s), 2)).toBe(false)
     }
+  })
+  it('bahn 16: the corner block reaches the lane edges and the hole in it is a tunnel', () => {
+    const s = scenes[16]
+    const b = s.obstacles[0]
+    const xs = b.points.map((q) => q[0])
+    const ys = b.points.map((q) => q[1])
+    expect(Math.min(...xs)).toBeCloseTo(518, 0) // left lane edge of the vertical lane
+    expect(Math.max(...xs)).toBeGreaterThan(617) // right edge
+    expect(Math.min(...ys)).toBeLessThan(45) // top edge of the horizontal lane
+    expect(Math.max(...ys)).toBeGreaterThan(143) // bottom edge
+    expect(s.portals[0].kind).toBe('tunnel')
+    expect(s.line.portal.id).toBe(s.portals[0].id)
+    expect(legsOnSurface(s)).toBe(true)
+  })
+  it('bahn 18: ramp from the lane to the concrete block, the hole sits in the block', () => {
+    const s = scenes[18]
+    const plate = s.features.find((f) => f.kind === 'plate')
+    const xs = plate.points.map((q) => q[0])
+    expect(s.hole.at[0]).toBeGreaterThan(Math.min(...xs))
+    expect(s.hole.at[0]).toBeLessThan(Math.max(...xs))
+    const ramp = s.features.find((f) => f.kind === 'ramp')
+    expect(Math.min(...ramp.points.map((q) => q[0]))).toBeLessThan(460) // starts where the hole used to be
+    expect(s.hole.at[0]).toBeGreaterThan(800)
+    expect(legsOnSurface(s)).toBe(true)
+    expect(s.line.speed).toBeGreaterThan(4) // much longer shot than before
   })
   it('every hole lists its uncertainties', () => {
     for (let n = 1; n <= 18; n++) expect(scenes[n].notes.length, `bahn ${n}`).toBeGreaterThan(0)

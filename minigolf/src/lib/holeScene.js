@@ -26,6 +26,7 @@
 //                                                  Bahn 8): the ball needs `minSpeed` to get over it
 //                      groove { points, a, b, through? }   guide groove: with `through` the ball MUST be played through it
 //                                                  (a / b = centres of its short ends; suggestions are constrained to pass it)
+//                      lawn  { points, label? }    Rasenfläche (drawn only, Bahn 7);  podest { points, label? }  raised platform (Bahn 14)
 //                      water { points, minSpeed?, label? }   Wassergraben: NOT solid, the ball has to cross it with
 //                                                  enough speed (Bahn 6)
 //   portals          [{ id, kind:'tunnel'|'tube'|'pipe'|'channel'|'ride', entry:[x,y], exits:[[x,y],…], via?, label? }]
@@ -35,6 +36,9 @@
 //                    the ball disappears at `entry` and comes out at one of the `exits`
 //   teeShot          { text, at?:[x,y], animate:false }  a first stage that is only DESCRIBED (e.g. Bahn 7:
 //                    tee shot up to the circle); the animated line then starts at a typical lie (line.tee)
+//   firstBank        [x,y]  optional: the first part of the suggestion is played over ONE bank on the border edge nearest to
+//                    this point (e.g. «nach dem Abschlag an die linke Bande», Bahn 5 / 13); falls back to the normal suggestion
+//                    when that bank is not possible
 //   hole             { at:[x,y], r }
 //   line             { tee:[x,y], banks:[[x,y],…], portal?:{ id, exit?, entry?, exitAt? }, banksAfter?,
 //                      example?, note? }   <- editable part
@@ -313,11 +317,38 @@ export function grooveMisses(scene, line = scene.line) {
 export const passesGrooves = (scene, line = scene.line) => grooveMisses(scene, line).length === 0
 
 /**
+ * One-bank candidate a -> bank -> b with the bank on the border near `near` (null when not possible). The plan outlines are
+ * hand-traced and wobbly (many tiny edges), so the mirror is taken across the LOCAL border direction: the edges within
+ * 40 units of `near`, each extended a bit; the bank point is then snapped onto the real border.
+ */
+export function bankOnEdgeNear(scene, a, b, near) {
+  let best = null
+  for (const e of borderEdges(scene)) {
+    if (e.oob || dist(closestOnSegment(e.a, e.b, near), near) > 40) continue
+    const d = [(e.b[0] - e.a[0]) / (e.len || 1), (e.b[1] - e.a[1]) / (e.len || 1)]
+    const ext = { ...e, a: [e.a[0] - d[0] * 30, e.a[1] - d[1] * 30], b: [e.b[0] + d[0] * 30, e.b[1] + d[1] * 30], len: e.len + 60 }
+    const p = hitEdge(a, mirrorAcross(ext, b), ext)
+    if (!p) continue
+    const q = snapToBorder(scene, p)
+    if (!q || q.distance > 12 || q.edge.ring !== e.ring || q.edge.index !== e.index) continue
+    const pt = q.point.map((v) => Math.round(v * 10) / 10)
+    if (!segmentOnSurface(scene, a, pt) || !segmentOnSurface(scene, pt, b)) continue
+    const path = dist(a, pt) + dist(pt, b)
+    if (!best || dist(pt, near) < dist(best.point, near)) best = { point: pt, path, edge: e }
+  }
+  return best
+}
+
+/**
  * Best line for one straight part a -> b, respecting obstacles: direct if free, else one bank (mirror
  * method), else two banks. `ok(banks)` can reject candidates (guide grooves). Returns { banks, how: 'direct'|'one'|'two', path } or
  * null (no valid line).
  */
-export function suggestPart(scene, a, b, minEdge = 20, ok = () => true) {
+export function suggestPart(scene, a, b, minEdge = 20, ok = () => true, firstBank = null) {
+  if (firstBank) {
+    const c = bankOnEdgeNear(scene, a, b, firstBank)
+    if (c && ok([c.point])) return { banks: [c.point], how: 'one', path: c.path }
+  }
   if (segmentOnSurface(scene, a, b) && ok([])) return { banks: [], how: 'direct', path: dist(a, b) }
   for (const c of suggestBanksBetween(scene, a, b, minEdge)) if (ok([c.point])) return { banks: [c.point], how: 'one', path: c.path }
   for (const c of suggestTwoBanksBetween(scene, a, b, minEdge, 8)) if (ok(c.points)) return { banks: c.points, how: 'two', path: c.path }
@@ -339,7 +370,7 @@ export function suggestLine(scene, line = scene.line, minEdge = 20) {
   const hole = holeOf(scene, line)
   // guide grooves constrain the line of holes without a portal (the whole line must pass them)
   const ok = !po && grooveFeatures(scene).length ? (banks) => passesGrooves(scene, { tee: line.tee, banks, hole }) : undefined
-  const first = suggestPart(scene, line.tee, po ? po.entry : hole, minEdge, ok)
+  const first = suggestPart(scene, line.tee, po ? po.entry : hole, minEdge, ok, scene.firstBank || null)
   const second = po ? suggestPart(scene, po.exit, hole, minEdge) : null
   const base = { ...line, banks: [], ...(po ? { banksAfter: [] } : {}) }
   delete base.unsolved
@@ -612,6 +643,7 @@ export function isValidScene(s) {
   if ((s.obstacles || []).some((o) => !Array.isArray(o.points) || o.points.length < 3 || !o.points.every(ok))) return false
   if (s.features && (!Array.isArray(s.features) || !s.features.every((f) => validFeature(f, ok)))) return false
   if (s.portals && (!Array.isArray(s.portals) || !s.portals.every((p) => p && p.id && ok(p.entry) && Array.isArray(p.exits) && p.exits.every(ok) && (!p.via || (Array.isArray(p.via) && p.via.every(ok)))))) return false
+  if (s.firstBank && !ok(s.firstBank)) return false
   if (s.teeShot && (typeof s.teeShot.text !== 'string' || (s.teeShot.at && !ok(s.teeShot.at)))) return false
   if (!validLinePortal(s, s.line, ok)) return false
   if (s.line.speed !== undefined && !isSpeed(s.line.speed)) return false

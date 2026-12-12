@@ -22,7 +22,8 @@
   "notes": "Massstab kalibriert auf Bahnlänge 9.60 m und Kreis Ø 2 m (Angabe); Bahnbreite im Plan ≈ 1.065 m (Aussenkante der Banden), Spielbreite 1 m angenommen."
  },
  "notes": [
-  "Zwei Steine an den Knickstellen."
+  "Zwei Steine an den Knickstellen.",
+  "Podest (erhöhte Fläche) nach dem ersten Rohr: gerader Teil hinter dem Knick (Angabe); Höhe und genaue Ausdehnung noch offen."
  ],
  "surface": {
   "outline": [
@@ -45,7 +46,15 @@
    "label": "Steine"
   }
  ],
- "features": [],
+ "features": [
+  {
+   "kind": "podest",
+   "points": [
+    [512.4, 3.1], [723.4, 3.1], [723.4, 103.3], [512.4, 103.3]
+   ],
+   "label": "Podest"
+  }
+ ],
  "portals": [],
  "tee": {
   "at": [36.1, 50]
