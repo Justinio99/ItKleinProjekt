@@ -159,7 +159,8 @@ describe('course data: special elements', () => {
     expect(scenes[6].portals).toHaveLength(0)
     expect(kinds(7, 'wall', false)).toHaveLength(1)
     expect(kinds(8, 'block')).toHaveLength(2)
-    expect(kinds(9, 'rock')).toHaveLength(1)
+    expect(kinds(9, 'rock')).toHaveLength(0) // new plan 13.12.: corner block (main + small piece), no stones
+    expect(kinds(9, 'block')).toHaveLength(2)
     const waves = scenes[10].features.filter((f) => f.kind === 'wave')
     expect(waves).toHaveLength(6)
     for (let i = 1; i < waves.length; i++) expect(waves[i].height, 'lower towards the circle').toBeLessThan(waves[i - 1].height)

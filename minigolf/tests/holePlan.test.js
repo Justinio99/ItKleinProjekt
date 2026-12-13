@@ -86,7 +86,8 @@ describe('bundled plan data (src/data/holeScenes)', () => {
   it('all 18 holes are traced from the plans, with notes on what is uncertain', () => {
     for (let n = 1; n <= 18; n++) {
       expect(scenes[n].confidence, `bahn ${n}`).toBe('plan')
-      expect(scenes[n].source.method).toContain(`minigolfbahn ${n}.pdf`)
+      // Bahn 9: new plan (13.12.2026), reconstructed from the description instead of the old PDF
+      expect(scenes[n].source.method).toContain(n === 9 ? 'Bauplan Bahn 9' : `minigolfbahn ${n}.pdf`)
       expect(scenes[n].notes.length, `bahn ${n}`).toBeGreaterThan(0)
     }
   })
@@ -183,6 +184,24 @@ describe('hazards, rides and boundary lines', () => {
       expect(s.circle.r * 2 * s.scale.unitM, `bahn ${n}`).toBeGreaterThan(1.9)
       expect(s.circle.r * 2 * s.scale.unitM, `bahn ${n}`).toBeLessThan(2.1)
     }
+  })
+  it('bahn 9 (new plan): straight -> corner block with hook channel -> slanted lane -> circle, ~9.6 m', () => {
+    const s = scenes[9]
+    expect(isValidScene(s)).toBe(true)
+    expect(s.scale.unitM).toBeCloseTo(0.01065, 5)
+    expect(Math.abs(s.scale.totalLengthM - 9.6)).toBeLessThan(0.3)
+    expect(s.circle.r * 2 * s.scale.unitM).toBeGreaterThan(1.9)
+    expect(s.circle.r * 2 * s.scale.unitM).toBeLessThan(2.1)
+    expect(s.obstacles.filter((o) => o.kind === 'block')).toHaveLength(2) // main corner block + small piece
+    expect(s.portals[0].kind).toBe('channel')
+    const [x0, y0] = [s.line.tee[0], s.line.tee[1]]
+    expect(y0).toBeCloseTo(50, -1) // tee on the lane centre of the straight
+    expect(s.hole.at[1]).toBeGreaterThan(300) // circle lies below the straight
+    // the straight alone has no open way to the slanted lane: no direct leg tee -> hole
+    expect(segmentOnSurface(s, [x0, y0], s.hole.at)).toBe(false)
+    expect(s.line.unsolved).toBeUndefined()
+    expect(s.line.portal).toEqual({ id: 'rinne', exit: 0 })
+    expect(legsOnSurface(s, s.line)).toBe(true)
   })
   it('the banked-curve holes 5 and 13 get a (ride) suggestion', () => {
     for (const n of [5, 13]) expect(scenes[n].line.unsolved, `bahn ${n}`).toBeUndefined()
