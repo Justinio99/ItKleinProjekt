@@ -240,12 +240,50 @@ describe('course data: special elements', () => {
     expect(s.hole.at[0]).toBeGreaterThan(Math.min(...xs))
     expect(s.hole.at[0]).toBeLessThan(Math.max(...xs))
     const ramp = s.features.find((f) => f.kind === 'ramp')
-    expect(Math.min(...ramp.points.map((q) => q[0]))).toBeLessThan(460) // starts where the hole used to be
+    // 15.12.: the lane is full width up to the two end blocks; the incline is behind the passage between them
+    expect(Math.min(...ramp.points.map((q) => q[0]))).toBeGreaterThan(700)
+    expect(s.obstacles.filter((o) => o.kind === 'block')).toHaveLength(2)
     expect(s.hole.at[0]).toBeGreaterThan(800)
     expect(legsOnSurface(s)).toBe(true)
     expect(s.line.speed).toBeGreaterThan(4) // much longer shot than before
   })
   it('every hole lists its uncertainties', () => {
     for (let n = 1; n <= 18; n++) expect(scenes[n].notes.length, `bahn ${n}`).toBeGreaterThan(0)
+  })
+})
+
+describe('video fixes 15.12.2026 (Bahn 7, 9, 18)', () => {
+  const files = import.meta.glob('../src/data/holeScenes/*.json', { eager: true })
+  const scenes = Object.fromEntries(Object.entries(files).map(([k, m]) => [Number(k.match(/(\d+)\.json$/)[1]), m.default || m]))
+  it('bahn 7: the lawn covers the whole area between tee and the circle', () => {
+    const lawn = scenes[7].features.find((f) => f.kind === 'lawn')
+    const xs = lawn.points.map((q) => q[0])
+    expect(Math.min(...xs)).toBeLessThanOrEqual(40)
+    expect(Math.max(...xs)).toBeGreaterThan(1090) // reaches the circle
+    expect(Math.min(...lawn.points.map((q) => q[1]))).toBeLessThanOrEqual(0.5)
+    expect(Math.max(...lawn.points.map((q) => q[1]))).toBeGreaterThanOrEqual(189)
+  })
+  it('bahn 9: the corner is drawn as separate concrete cubes, the hook channel stays, length and strength unchanged', () => {
+    const s = scenes[9]
+    const cubes = s.obstacles.flatMap((o) => o.cubes || [])
+    expect(cubes.length).toBeGreaterThanOrEqual(3)
+    expect(s.portals[0].id).toBe('rinne')
+    expect(s.line.portal).toEqual({ id: 'rinne', exit: 0 })
+    expect(s.scale.totalLengthM).toBeCloseTo(9.75, 2)
+    expect(s.line.speed).toBe(7)
+    expect(legsOnSurface(s)).toBe(true)
+  })
+  it('bahn 18: full-width lane up to the end blocks, passage ~30 cm, hole behind the incline', () => {
+    const s = scenes[18]
+    const o = s.surface.outline
+    // lane is full width (y 0..98) well beyond the old narrowing at x = 453
+    expect(o.some((q) => Math.abs(q[0] - 790) < 0.1 && q[1] > 97)).toBe(true)
+    const [top, bottom] = s.obstacles
+    const gap = Math.min(...bottom.points.map((q) => q[1])) - Math.max(...top.points.map((q) => q[1]))
+    const cm = gap * s.scale.unitM * 100
+    expect(cm).toBeGreaterThan(25)
+    expect(cm).toBeLessThan(35)
+    expect(s.hole.at[0]).toBeGreaterThan(Math.max(...top.points.map((q) => q[0])))
+    expect(legsOnSurface(s)).toBe(true)
   })
 })

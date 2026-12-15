@@ -24,7 +24,7 @@
  "notes": [
   "Abschlag links, Zielkreis rechts mit Rückwand. Die Linien vom Abschlag zum Kreis sind Begrenzungslinien (Aus): der Ball darf sie nicht überfahren, man spielt aber nicht darüber.",
   "Massstab hier über den Kreisdurchmesser.",
-  "Zwischen dem Abschlag (Betonrechteck) und dem Zielkreis liegt eine Rasenfläche (grüne Ellipse im Plan, Tor darin); sie ändert den Ballweg nicht."
+  "Die ganze Fläche zwischen dem Abschlag (Betonplatte) und dem Pflasterring um den Zielkreis ist Rasen, mit dem Tor darin (Video, 13.12.2026); der Rasen ändert den Ballweg nicht."
  ],
  "surface": {
   "outline": [
@@ -46,8 +46,9 @@
   {
    "kind": "lawn",
    "points": [
-    [501, 95], [500.2, 108.3], [498, 121.3], [494.4, 133.6], [489.4, 145], [483.1, 155.1], [475.9, 163.8], [467.7, 170.7], [458.9, 175.8], [449.5, 179], [440, 180], [430.5, 179], [421.1, 175.8], [412.3, 170.7], [404.1, 163.8], [396.9, 155.1], [390.6, 145], [385.6, 133.6], [382, 121.3], [379.8, 108.3], [379, 95], [379.8, 81.7], [382, 68.7], [385.6, 56.4], [390.6, 45], [396.9, 34.9], [404.1, 26.2], [412.3, 19.3], [421.1, 14.2], [430.5, 11], [440, 10], [449.5, 11], [458.9, 14.2], [467.7, 19.3], [475.9, 26.2], [483.1, 34.9], [489.4, 45], [494.4, 56.4], [498, 68.7], [500.2, 81.7]
-   ]
+    [40, 91], [1095.4, 0], [1083, 188.6], [1070.9, 186.2], [1059.2, 182.2], [1048, 176.7], [1037.8, 169.8], [1028.4, 161.7], [1020.3, 152.3], [1013.4, 142.1], [1007.9, 130.9], [1003.9, 119.2], [1001.5, 107.1], [1000.7, 94.7], [1001.5, 82.3], [1003.9, 70.2], [1007.9, 58.5], [1013.4, 47.4], [1020.3, 37.1], [1028.4, 27.7], [1037.8, 19.6], [1048.1, 12.7], [1059.2, 7.2], [1070.9, 3.2], [1083, 0.8], [1095.4, 189.4], [40, 99]
+   ],
+   "label": "Rasenfläche"
   },
   {
    "kind": "gate",

@@ -22,23 +22,39 @@
   "notes": "Massstab kalibriert auf Bahnlänge 9.60 m und Kreis Ø 2 m (Angabe); Bahnbreite im Plan ≈ 1.065 m (Aussenkante der Banden), Spielbreite 1 m angenommen."
  },
  "notes": [
-  "Der Ball wird über die Steigung (Rampe) gespielt; das Loch liegt hinten im Betonblock. Der Eingang in die Rampe ist dort, wo vorher das Einlochen eingezeichnet war.",
-  "Gesamtlänge im Plan ≈ 9.6 m (Bahn 4.5 m + Rampe 4.2 m + Betonblock 0.5 m)."
+  "Die Bahn ist bis zu den zwei Endblöcken volle Breite (Video, 13.12.2026). Zwischen den Endblöcken liegt ein Durchgang von ~30 cm (Annahme innerhalb 25–35 cm).",
+  "Hinter dem Durchgang steigt die Bahn (Steigung) zum Betonblock an; das Loch liegt hinten im Betonblock.",
+  "Gesamtlänge ≈ 9.6 m wie bisher."
  ],
  "surface": {
   "outline": [
-   [0.4, 1.2], [2.8, 4.4], [1.2, 7.5], [1.6, 94.3], [0, 97.4], [453.1, 98.2], [453.1, 55.4], [854.7, 55.4], [854.7, 74.9], [904.6, 74.9], [904.2, 24.2], [854.7, 24.2], [854.7, 44.4], [453.1, 44.4], [449.1, 4.8], [452.7, 2.8], [451.9, 0]
+   [0.4, 1.2], [2.8, 4.4], [1.2, 7.5], [1.6, 94.3], [0, 97.4], [790, 98.2], [790, 63.6], [854.7, 63.6], [854.7, 74.9], [904.6, 74.9], [904.2, 24.2], [854.7, 24.2], [854.7, 35.4], [790, 35.4], [790, 0], [451.9, 0]
   ]
  },
- "obstacles": [],
+ "obstacles": [
+  {
+   "kind": "block",
+   "points": [
+    [790, 0], [854.7, 0], [854.7, 35.4], [790, 35.4]
+   ],
+   "label": "Endblock"
+  },
+  {
+   "kind": "block",
+   "points": [
+    [790, 63.6], [854.7, 63.6], [854.7, 98.2], [790, 98.2]
+   ],
+   "label": "Endblock"
+  }
+ ],
  "features": [
   {
    "kind": "ramp",
    "points": [
-    [453.1, 44.4], [854.7, 44.4], [854.7, 55.4], [453.1, 55.4]
+    [854.7, 24.2], [879.6, 24.2], [879.6, 74.9], [854.7, 74.9]
    ],
    "dir": [1, 0],
-   "label": "Rampe"
+   "label": "Steigung"
   },
   {
    "kind": "plate",

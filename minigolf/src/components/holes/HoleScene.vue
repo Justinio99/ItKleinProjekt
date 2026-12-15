@@ -87,9 +87,18 @@
 
         <!-- solid obstacles (the ball bounces off them): own colour per kind -->
         <g v-for="(o, i) in obstacleViews" :key="`ob${i}`" :class="`ob ob-${o.kind}`">
-          <path :d="o.d" class="shadow" :transform="`translate(${px * 1.5} ${px * 2.5})`" />
-          <path :d="o.d" class="body" :stroke-width="px * 1.6" stroke-linejoin="round" />
-          <path v-if="o.inner" :d="o.inner" class="inner" />
+          <template v-if="o.cubes.length">
+            <!-- obstacle drawn as separate concrete cubes (Bahn 9); collision still uses the obstacle outline -->
+            <g v-for="(c, j) in o.cubes" :key="`cb${j}`" class="cube">
+              <path :d="c" class="shadow" :transform="`translate(${px * 1.5} ${px * 2.5})`" />
+              <path :d="c" class="body cube-body" :stroke-width="px * 1.6" stroke-linejoin="round" />
+            </g>
+          </template>
+          <template v-else>
+            <path :d="o.d" class="shadow" :transform="`translate(${px * 1.5} ${px * 2.5})`" />
+            <path :d="o.d" class="body" :stroke-width="px * 1.6" stroke-linejoin="round" />
+            <path v-if="o.inner" :d="o.inner" class="inner" />
+          </template>
         </g>
 
         <!-- portals: tunnel / pipe entry and exit(s), underground connection -->
@@ -390,6 +399,7 @@ const obstacleViews = computed(() =>
     kind: o.kind || 'block',
     d: projRing(o.points),
     inner: o.kind === 'planter' ? projRing(shrink(o.points, 0.72)) : o.kind === 'tunnel' ? projRing(shrink(o.points, 0.5)) : '',
+    cubes: Array.isArray(o.cubes) ? o.cubes.map((c) => projRing(c)) : [],
   })),
 )
 const usedPortal = computed(() => portalOf(props.scene, line_.value))
@@ -973,6 +983,7 @@ watch(mode, () => {
 .ob-tunnel .inner { fill: #5a6268; }
 .ob-post .body { fill: #3a3f44; stroke: #111; }
 .ob-tube .body { fill: #6b7ea0; stroke: #2c3b55; }
+.ob .cube-body { fill: #9aa1a6; stroke: #4b5358; }
 .portal.ride .link { stroke: rgba(255, 255, 255, 0.55); stroke-dasharray: 2 5; }
 .portal.ride .entry, .portal.ride .exit, .portal.ride .exit-arrow, .portal.ride circle { display: none; }
 .portal .link { fill: none; stroke: #c9a7ff; stroke-linecap: round; }
