@@ -112,6 +112,7 @@ describe('bundled plan data (src/data/holeScenes)', () => {
       const s = scenes[n]
       if (s.line.unsolved) continue
       expect(legsOnSurface(s), `bahn ${n}`).toBe(true)
+      if (s.drawnBank) continue // Bahn 10: bank point taken from Justin's drawing (16.12.2026), not the mirror method
       for (const a of bankAngles(s)) expect(a.diff, `bahn ${n}`).toBeLessThan(1)
     }
   })

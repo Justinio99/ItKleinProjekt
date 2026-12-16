@@ -39,6 +39,8 @@
 //   firstBank        [x,y]  optional: the first part of the suggestion is played over ONE bank on the border edge nearest to
 //                    this point (e.g. «nach dem Abschlag an die linke Bande», Bahn 5 / 13); falls back to the normal suggestion
 //                    when that bank is not possible
+//   drawnBank        [x,y]  optional: the bundled default line uses ONE bank at this border point (snapped), taken from the
+//                    plan drawing instead of the mirror method (Bahn 10: top bank at the first wave)
 //   hole             { at:[x,y], r }
 //   line             { tee:[x,y], banks:[[x,y],…], portal?:{ id, exit?, entry?, exitAt? }, banksAfter?,
 //                      example?, note? }   <- editable part
@@ -296,7 +298,8 @@ export const UNSOLVED_NOTE = 'Vorschlag nicht berechenbar – bitte im Editor se
 export const SUGGESTED_NOTE = 'Vorschlag (Spiegelmethode) – bitte im Editor prüfen'
 export const RIDE_NOTE = 'Vorschlag (Fahrt durch die Steilkurve) – bitte im Editor prüfen'
 /** Note for a suggested line: the Steilkurven ride has its own wording. */
-export const suggestedNote = (scene, line) => (portalOf(scene, line)?.kind === 'ride' ? RIDE_NOTE : SUGGESTED_NOTE)
+export const DRAWN_NOTE = 'Vorschlag nach Zeichnung (Bande an der ersten Welle) – bitte im Editor prüfen'
+export const suggestedNote = (scene, line) => (scene.drawnBank && !portalOf(scene, line) ? DRAWN_NOTE : portalOf(scene, line)?.kind === 'ride' ? RIDE_NOTE : SUGGESTED_NOTE)
 
 /**
  * Guide grooves (feature kind 'groove' with `through`, e.g. Bahn 15): the ball has to be played through them. A line passes a
@@ -370,6 +373,16 @@ export function suggestLine(scene, line = scene.line, minEdge = 20) {
   const hole = holeOf(scene, line)
   // guide grooves constrain the line of holes without a portal (the whole line must pass them)
   const ok = !po && grooveFeatures(scene).length ? (banks) => passesGrooves(scene, { tee: line.tee, banks, hole }) : undefined
+  // drawnBank: the default line follows a bank point from the plan / drawing (Bahn 10, Justin 16.12.2026:
+  // top bank at the first wave), even when that is not the mirror-method point
+  if (scene.drawnBank && !po) {
+    const q = snapToBorder(scene, scene.drawnBank)
+    if (q && segmentOnSurface(scene, line.tee, q.point) && segmentOnSurface(scene, q.point, hole)) {
+      const l = { ...line, banks: [q.point] }
+      delete l.unsolved
+      return { ok: true, line: l, speed: suggestSpeed(scene, l), parts: [{ banks: l.banks, how: 'one' }] }
+    }
+  }
   const first = suggestPart(scene, line.tee, po ? po.entry : hole, minEdge, ok, scene.firstBank || null)
   const second = po ? suggestPart(scene, po.exit, hole, minEdge) : null
   const base = { ...line, banks: [], ...(po ? { banksAfter: [] } : {}) }

@@ -8,7 +8,7 @@
  "confidence": "plan",
  "unit": "1/100 Bahnbreite im Plan (Bahnbreite = 100 Einheiten), 1 Einheit = 1.06 cm",
  "source": {
-  "method": "Bauplan «minigolfbahn 10.pdf» (Rasterbild) vektorisiert: Umriss, Hindernisse, Abschlag, Loch",
+  "method": "Bauplan «minigolfbahn 10.pdf» (Rasterbild) vektorisiert: Umriss, Hindernisse, Abschlag, Loch; Wellen und Ideallinie nach Justins Zeichnung vom 16.12.2026",
   "scale": {
    "unitM": 0.01065,
    "laneWidthM": 1.065,
@@ -22,7 +22,8 @@
   "notes": "Massstab kalibriert auf Bahnlänge 9.60 m und Kreis Ø 2 m (Angabe); Bahnbreite im Plan ≈ 1.065 m (Aussenkante der Banden), Spielbreite 1 m angenommen."
  },
  "notes": [
-  "Sechs Wellen (Hügel quer zur Bahn), zum Kreis hin immer weniger hoch."
+  "Drei Wellen (Hügel quer zur Bahn): die erste (näher am Abschlag) ist am höchsten und breitesten, die zweite und dritte sind niedriger (Justin, 16.12.2026).",
+  "Ideallinie laut Zeichnung: vom Abschlag schräg an die obere Bande bei der ersten Welle, von dort schräg über die Wellen zurück zum Loch."
  ],
  "surface": {
   "outline": [
@@ -33,45 +34,24 @@
  "features": [
   {
    "kind": "wave",
-   "a": [194.3, -0.9],
-   "b": [194.3, 99.3],
+   "a": [271.4, -0.9],
+   "b": [271.4, 99.3],
    "dir": [1, 0],
    "height": 1
   },
   {
    "kind": "wave",
-   "a": [349.5, -0.4],
-   "b": [349.5, 99.3],
-   "dir": [1, 0],
-   "height": 0.9
-  },
-  {
-   "kind": "wave",
-   "a": [418, 0],
-   "b": [418, 99.3],
-   "dir": [1, 0],
-   "height": 0.7
-  },
-  {
-   "kind": "wave",
-   "a": [514.3, 0],
-   "b": [514.3, 99.3],
+   "a": [418.3, -0.4],
+   "b": [418.3, 99.3],
    "dir": [1, 0],
    "height": 0.6
   },
   {
    "kind": "wave",
-   "a": [555.2, 0],
-   "b": [555.2, 99.8],
+   "a": [516.2, 0],
+   "b": [516.2, 99.3],
    "dir": [1, 0],
    "height": 0.4
-  },
-  {
-   "kind": "wave",
-   "a": [613.2, 0],
-   "b": [613.2, 99.3],
-   "dir": [1, 0],
-   "height": 0.3
   }
  ],
  "portals": [],
@@ -80,9 +60,11 @@
  },
  "line": {
   "tee": [31.2, 49.5],
-  "banks": [],
+  "banks": [
+   [286.7, -0.1]
+  ],
   "example": true,
-  "note": "Vorschlag (Spiegelmethode) – bitte im Editor prüfen",
+  "note": "Vorschlag nach Zeichnung (Bande an der ersten Welle) – bitte im Editor prüfen",
   "speed": 9,
   "speedRough": true
  },
@@ -100,5 +82,6 @@
   "at": [837.2, 50],
   "r": 97.1
  },
- "placementLines": true
+ "placementLines": true,
+ "drawnBank": [286.7, 0]
 }

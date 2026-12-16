@@ -8,7 +8,7 @@
  "confidence": "plan",
  "unit": "1/100 Bahnbreite im Plan (Bahnbreite = 100 Einheiten), 1 Einheit = 1.06 cm",
  "source": {
-  "method": "Neuer Bauplan Bahn 9 (Justin, 13.12.2026), Geometrie aus der Beschreibung des Plans (Pixel ~570x380) rekonstruiert",
+  "method": "Neuer Bauplan Bahn 9 (Justin, 13.12.2026, erneut am 16.12.2026), Geometrie aus dem Planbild (571x388 px) vermessen",
   "scale": {
    "unitM": 0.01065,
    "laneWidthM": 1.065,
@@ -20,9 +20,11 @@
   "notes": "Koordinaten aus der Bildbeschreibung (±5 px ≈ ±6 Einheiten), nicht aus dem Rasterbild vektorisiert. Abschlag (60,47) px, Loch (380,296) px."
  },
  "notes": [
-  "Neuer Plan: gerade Bahn nach rechts, dann Eckhindernis, danach schräge Bahn (~21° von der Senkrechten, nach unten-links) in den Zielkreis.",
-  "An der Ecke stehen im Video mehrere Betonwürfel (ca. drei sichtbar); das Eckhindernis wird deshalb als Betonwürfel gezeichnet. Die Kollisionsform bleibt die des Plans mit Hakenrinne.",
-  "Hakenrinne (~36 Einheiten breit): als «Kurvenrinne» modelliert – der Ball läuft vom Ende der Geraden durch den Haken in die schräge Bahn (aus Justins Zeichnung übernommen, nicht bestätigt).",
+  "Neuer Plan (Justin, 13.12.2026, am 16.12.2026 erneut geschickt): gerade Bahn nach rechts, dann Eckblock (grau) mit hakenförmiger Rinne, danach schräge Bahn in den Zielkreis.",
+  "Die schräge Bahn knickt um mehr als 90° ab: ca. 111° gegenüber der geraden Bahn (im Plan ca. 21° von der Senkrechten nach unten-links, im Modell ca. 21°). Die rechte Kante des Eckblocks ist parallel zur schrägen Bahn.",
+  "Die Ecke wird als grauer Eckblock mit Hakenrinne gezeichnet, wie in Justins Zeichnung (ein grauer Bereich mit Rinne), nicht mehr als einzelne Betonwürfel.",
+  "Hakenrinne (~36 Einheiten breit): als «Kurvenrinne» modelliert – der Ball läuft vom Ende der Geraden durch den Haken in die schräge Bahn.",
+  "Kleines graues Stück unter dem Haken (Ecke Gerade/Schräge) ist ein eigener fester Block: es gibt keine direkte Öffnung von der Geraden in die schräge Bahn.",
   "Gesamtlänge (Abschlag→Loch 8.39 m, mit Anlauf und Kreisradius ≈ 9.75 m) gegen Soll 9.60 m: +0.15 m."
  ],
  "surface": {
@@ -36,30 +38,14 @@
    "points": [
     [500.2, 0], [607.3, 0], [568.9, 100], [543.4, 100], [543.4, 68.7], [542.1, 59.3], [538.5, 50.6], [532.8, 43.1], [525.3, 37.4], [516.6, 33.8], [507.2, 32.5], [487.7, 32.5]
    ],
-   "label": "Betonwürfel an der Ecke",
-   "cubes": [
-    [
-     [489, 0], [543, 0], [543, 31], [489, 31]
-    ],
-    [
-     [551, 0], [608, 0], [596, 40], [539, 40]
-    ],
-    [
-     [546, 44], [594, 44], [570, 101], [522, 101]
-    ]
-   ]
+   "label": "Eckblock mit Hakenrinne"
   },
   {
    "kind": "block",
    "points": [
     [473.9, 68.7], [507.2, 68.7], [507.2, 100], [461.8, 100]
    ],
-   "label": "Betonwürfel an der Ecke",
-   "cubes": [
-    [
-     [466, 62], [504, 62], [504, 101], [466, 101]
-    ]
-   ]
+   "label": "Eckblock (klein)"
   }
  ],
  "features": [],

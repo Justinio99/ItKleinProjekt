@@ -162,7 +162,7 @@ describe('course data: special elements', () => {
     expect(kinds(9, 'rock')).toHaveLength(0) // new plan 13.12.: corner block (main + small piece), no stones
     expect(kinds(9, 'block')).toHaveLength(2)
     const waves = scenes[10].features.filter((f) => f.kind === 'wave')
-    expect(waves).toHaveLength(6)
+    expect(waves).toHaveLength(3) // Justin 16.12.2026: three waves
     for (let i = 1; i < waves.length; i++) expect(waves[i].height, 'lower towards the circle').toBeLessThan(waves[i - 1].height)
     const gug = scenes[8].features.find((f) => f.kind === 'hill')
     expect(gug.rInner).toBeGreaterThan(0)
@@ -263,10 +263,16 @@ describe('video fixes 15.12.2026 (Bahn 7, 9, 18)', () => {
     expect(Math.min(...lawn.points.map((q) => q[1]))).toBeLessThanOrEqual(0.5)
     expect(Math.max(...lawn.points.map((q) => q[1]))).toBeGreaterThanOrEqual(189)
   })
-  it('bahn 9: the corner is drawn as separate concrete cubes, the hook channel stays, length and strength unchanged', () => {
+  it('bahn 9: the corner is drawn as the grey corner block with the hook channel (drawing 16.12.), turn > 90°, length and strength unchanged', () => {
     const s = scenes[9]
     const cubes = s.obstacles.flatMap((o) => o.cubes || [])
-    expect(cubes.length).toBeGreaterThanOrEqual(3)
+    expect(cubes).toHaveLength(0)
+    expect(s.obstacles.map((o) => o.label)).toEqual(['Eckblock mit Hakenrinne', 'Eckblock (klein)'])
+    // second lane goes down and to the left: direction change from the straight lane is about 111° (> 90°)
+    const o = s.surface.outline
+    const turn = 90 + (Math.atan2(o[1][0] - o[2][0], o[2][1] - o[1][1]) * 180) / Math.PI
+    expect(turn).toBeGreaterThan(105)
+    expect(turn).toBeLessThan(115)
     expect(s.portals[0].id).toBe('rinne')
     expect(s.line.portal).toEqual({ id: 'rinne', exit: 0 })
     expect(s.scale.totalLengthM).toBeCloseTo(9.75, 2)
@@ -284,6 +290,25 @@ describe('video fixes 15.12.2026 (Bahn 7, 9, 18)', () => {
     expect(cm).toBeGreaterThan(25)
     expect(cm).toBeLessThan(35)
     expect(s.hole.at[0]).toBeGreaterThan(Math.max(...top.points.map((q) => q[0])))
+    expect(legsOnSurface(s)).toBe(true)
+  })
+})
+
+describe('drawings 16.12.2026 (Bahn 9, 10)', () => {
+  const files = import.meta.glob('../src/data/holeScenes/*.json', { eager: true })
+  const scenes = Object.fromEntries(Object.entries(files).map(([k, m]) => [Number(k.match(/(\d+)\.json$/)[1]), m.default || m]))
+  it('bahn 10: three waves, the first highest, default line over the top bank at the first wave', () => {
+    const s = scenes[10]
+    const waves = s.features.filter((f) => f.kind === 'wave')
+    expect(waves).toHaveLength(3)
+    expect(waves[0].height).toBeGreaterThan(waves[1].height)
+    expect(waves[1].height).toBeGreaterThan(waves[2].height)
+    expect(s.line.banks).toHaveLength(1)
+    const [bx, by] = s.line.banks[0]
+    expect(by).toBeLessThan(5) // top bank
+    expect(Math.abs(bx - waves[0].a[0])).toBeLessThan(30) // at the first wave
+    expect(s.line.speed).toBeGreaterThanOrEqual(1)
+    expect(s.line.speed).toBeLessThanOrEqual(10)
     expect(legsOnSurface(s)).toBe(true)
   })
 })
